@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/services/discogs_queue_service.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Core Services
+  await SupabaseService.instance.initialize();
+  await DiscogsQueueService.instance.initialize();
+
   runApp(const MyApp());
 }
 

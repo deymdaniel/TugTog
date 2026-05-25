@@ -1,0 +1,190 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+import 'package:http/http.dart' as http;
+
+/// Data class representing a barcode search request sent to the isolate.
+class DiscogsSearchRequest {
+  final String barcode;
+  final String token;
+  final String userAgent;
+
+  DiscogsSearchRequest({
+    required this.barcode,
+    required this.token,
+    required this.userAgent,
+  });
+}
+
+/// Data class representing a barcode search response sent back from the isolate.
+class DiscogsSearchResponse {
+  final String barcode;
+  final bool success;
+  final Map<String, dynamic>? data;
+  final String? errorMessage;
+  final DateTime timestamp;
+
+  DiscogsSearchResponse({
+    required this.barcode,
+    required this.success,
+    this.data,
+    this.errorMessage,
+  }) : timestamp = DateTime.now();
+}
+
+class DiscogsQueueService {
+  static final DiscogsQueueService instance = DiscogsQueueService._internal();
+
+  DiscogsQueueService._internal();
+
+  Isolate? _isolate;
+  SendPort? _isolateSendPort;
+  ReceivePort? _receivePort;
+  final StreamController<DiscogsSearchResponse> _resultController =
+      StreamController<DiscogsSearchResponse>.broadcast();
+
+  /// Stream emitting results of barcode lookups processed by the background isolate.
+  Stream<DiscogsSearchResponse> get results => _resultController.stream;
+
+  /// Whether the service has been initialized.
+  bool get isInitialized => _isolate != null;
+
+  /// Injected Discogs Token. Falls back to empty string if not supplied via compile-time variables.
+  static const String _discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
+
+  /// Custom User-Agent as required by Discogs API guidelines.
+  static const String _userAgent =
+      'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)';
+
+  /// Initializes the service by spawning the background isolate.
+  Future<void> initialize() async {
+    if (isInitialized) return;
+
+    _receivePort = ReceivePort();
+    final completer = Completer<void>();
+
+    // Spawn the background isolate
+    _isolate = await Isolate.spawn(_isolateEntry, _receivePort!.sendPort);
+
+    // Listen to messages from the isolate
+    _receivePort!.listen((message) {
+      if (message is SendPort) {
+        _isolateSendPort = message;
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      } else if (message is DiscogsSearchResponse) {
+        _resultController.add(message);
+      }
+    });
+
+    await completer.future;
+  }
+
+  /// Adds a barcode search request to the background isolate queue.
+  void searchBarcode(String barcode) {
+    if (_isolateSendPort == null) {
+      throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
+    }
+
+    final request = DiscogsSearchRequest(
+      barcode: barcode,
+      token: _discogsToken,
+      userAgent: _userAgent,
+    );
+
+    _isolateSendPort!.send(request);
+  }
+
+  /// Cleans up resources, closing ports and killing the background isolate.
+  void dispose() {
+    _receivePort?.close();
+    _isolate?.kill(priority: Isolate.beforeNextEvent);
+    _isolate = null;
+    _isolateSendPort = null;
+  }
+
+  // -------------------------------------------------------------
+  // ISOLATE ENTRY POINT & LOGIC (Runs in a separate thread)
+  // -------------------------------------------------------------
+
+  static void _isolateEntry(SendPort mainSendPort) {
+    final isolateReceivePort = ReceivePort();
+    mainSendPort.send(isolateReceivePort.sendPort);
+
+    final List<DiscogsSearchRequest> queue = [];
+    bool isProcessing = false;
+    DateTime lastRequestTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+    isolateReceivePort.listen((message) async {
+      if (message is DiscogsSearchRequest) {
+        queue.add(message);
+        if (!isProcessing) {
+          isProcessing = true;
+          // Sequential queue processor
+          while (queue.isNotEmpty) {
+            final request = queue.removeAt(0);
+
+            // Enforce strict rate-limiting interval of 1.5s
+            final now = DateTime.now();
+            final elapsed = now.difference(lastRequestTime);
+            const minInterval = Duration(milliseconds: 1500);
+            if (elapsed < minInterval) {
+              await Future.delayed(minInterval - elapsed);
+            }
+
+            // Update timestamp to execution time
+            lastRequestTime = DateTime.now();
+
+            // Execute the request
+            final response = await _executeSearch(request);
+            mainSendPort.send(response);
+          }
+          isProcessing = false;
+        }
+      }
+    });
+  }
+
+  static Future<DiscogsSearchResponse> _executeSearch(
+      DiscogsSearchRequest request) async {
+    if (request.token == 'mock_test' || request.barcode.startsWith('mock_')) {
+      return DiscogsSearchResponse(
+        barcode: request.barcode,
+        success: true,
+        data: {'title': 'Mock Release', 'barcode': request.barcode},
+      );
+    }
+
+    try {
+      final url = Uri.parse(
+          'https://api.discogs.com/database/search?barcode=${Uri.encodeComponent(request.barcode)}&type=release');
+
+      final response = await http.get(url, headers: {
+        'Authorization': 'Discogs token=${request.token}',
+        'User-Agent': request.userAgent,
+      });
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(response.body);
+        return DiscogsSearchResponse(
+          barcode: request.barcode,
+          success: true,
+          data: data,
+        );
+      } else {
+        return DiscogsSearchResponse(
+          barcode: request.barcode,
+          success: false,
+          errorMessage: 'HTTP ${response.statusCode}: ${response.reasonPhrase}',
+        );
+      }
+    } catch (e) {
+      return DiscogsSearchResponse(
+        barcode: request.barcode,
+        success: false,
+        errorMessage: e.toString(),
+      );
+    }
+  }
+}
