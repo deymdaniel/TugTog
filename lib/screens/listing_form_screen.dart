@@ -84,27 +84,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       if (client.auth.currentUser == null) {
         setState(() {
           _isSubmitting = false;
-          _errorMessage = 'Signing in to local development profile...';
+          _errorMessage = 'Authentication error: User must be logged in to publish.';
         });
-
-        // Quick sign-up/login of a local test account for development
-        try {
-          await client.auth.signUp(
-            email: 'dev_test@tugtog.com',
-            password: 'password123',
-            data: {'username': 'dev_seller'},
-          );
-        } catch (_) {
-          // If already registered, sign in
-          await client.auth.signInWithPassword(
-            email: 'dev_test@tugtog.com',
-            password: 'password123',
-          );
-        }
-
-        setState(() {
-          _isSubmitting = true;
-        });
+        return;
       }
 
       final sellerId = client.auth.currentUser!.id;

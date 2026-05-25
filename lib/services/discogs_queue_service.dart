@@ -3,29 +3,37 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'package:http/http.dart' as http;
 
-/// Data class representing a barcode search request sent to the isolate.
+/// Data class representing a search request sent to the isolate.
 class DiscogsSearchRequest {
-  final String barcode;
+  final String? barcode;
+  final String? query;
+  final String? catno;
   final String token;
   final String userAgent;
 
   DiscogsSearchRequest({
-    required this.barcode,
+    this.barcode,
+    this.query,
+    this.catno,
     required this.token,
     required this.userAgent,
   });
 }
 
-/// Data class representing a barcode search response sent back from the isolate.
+/// Data class representing a search response sent back from the isolate.
 class DiscogsSearchResponse {
-  final String barcode;
+  final String? barcode;
+  final String? query;
+  final String? catno;
   final bool success;
   final Map<String, dynamic>? data;
   final String? errorMessage;
   final DateTime timestamp;
 
   DiscogsSearchResponse({
-    required this.barcode,
+    this.barcode,
+    this.query,
+    this.catno,
     required this.success,
     this.data,
     this.errorMessage,
@@ -43,7 +51,7 @@ class DiscogsQueueService {
   final StreamController<DiscogsSearchResponse> _resultController =
       StreamController<DiscogsSearchResponse>.broadcast();
 
-  /// Stream emitting results of barcode lookups processed by the background isolate.
+  /// Stream emitting results of lookups processed by the background isolate.
   Stream<DiscogsSearchResponse> get results => _resultController.stream;
 
   /// Whether the service has been initialized.
@@ -89,6 +97,36 @@ class DiscogsQueueService {
 
     final request = DiscogsSearchRequest(
       barcode: barcode,
+      token: _discogsToken,
+      userAgent: _userAgent,
+    );
+
+    _isolateSendPort!.send(request);
+  }
+
+  /// Adds a text query search request to the background isolate queue.
+  void searchQuery(String query) {
+    if (_isolateSendPort == null) {
+      throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
+    }
+
+    final request = DiscogsSearchRequest(
+      query: query,
+      token: _discogsToken,
+      userAgent: _userAgent,
+    );
+
+    _isolateSendPort!.send(request);
+  }
+
+  /// Adds a catalog number search request to the background isolate queue.
+  void searchCatalogNumber(String catno) {
+    if (_isolateSendPort == null) {
+      throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
+    }
+
+    final request = DiscogsSearchRequest(
+      catno: catno,
       token: _discogsToken,
       userAgent: _userAgent,
     );
@@ -148,17 +186,44 @@ class DiscogsQueueService {
 
   static Future<DiscogsSearchResponse> _executeSearch(
       DiscogsSearchRequest request) async {
-    if (request.token == 'mock_test' || request.barcode.startsWith('mock_')) {
+    final bool isBarcode = request.barcode != null;
+    final bool isCatno = request.catno != null;
+    final String searchParam = isBarcode
+        ? request.barcode!
+        : (isCatno ? request.catno! : request.query!);
+
+    if (request.token == 'mock_test' || searchParam.startsWith('mock_')) {
       return DiscogsSearchResponse(
         barcode: request.barcode,
+        query: request.query,
+        catno: request.catno,
         success: true,
-        data: {'title': 'Mock Release', 'barcode': request.barcode},
+        data: {
+          'results': [
+            {
+              'title': searchParam.contains(' - ') ? searchParam : 'Mock Artist - $searchParam',
+              'id': 12345,
+              'year': '2024',
+              'genre': ['Rock'],
+              'cover_image': null
+            }
+          ]
+        },
       );
     }
 
     try {
-      final url = Uri.parse(
-          'https://api.discogs.com/database/search?barcode=${Uri.encodeComponent(request.barcode)}&type=release');
+      final Uri url;
+      if (isBarcode) {
+        url = Uri.parse(
+            'https://api.discogs.com/database/search?barcode=${Uri.encodeComponent(request.barcode!)}&type=release');
+      } else if (isCatno) {
+        url = Uri.parse(
+            'https://api.discogs.com/database/search?catno=${Uri.encodeComponent(request.catno!)}&type=release');
+      } else {
+        url = Uri.parse(
+            'https://api.discogs.com/database/search?q=${Uri.encodeComponent(request.query!)}&type=release');
+      }
 
       final response = await http.get(url, headers: {
         'Authorization': 'Discogs token=${request.token}',
@@ -169,12 +234,16 @@ class DiscogsQueueService {
         final Map<String, dynamic> data = json.decode(response.body);
         return DiscogsSearchResponse(
           barcode: request.barcode,
+          query: request.query,
+          catno: request.catno,
           success: true,
           data: data,
         );
       } else {
         return DiscogsSearchResponse(
           barcode: request.barcode,
+          query: request.query,
+          catno: request.catno,
           success: false,
           errorMessage: 'HTTP ${response.statusCode}: ${response.reasonPhrase}',
         );
@@ -182,6 +251,8 @@ class DiscogsQueueService {
     } catch (e) {
       return DiscogsSearchResponse(
         barcode: request.barcode,
+        query: request.query,
+        catno: request.catno,
         success: false,
         errorMessage: e.toString(),
       );

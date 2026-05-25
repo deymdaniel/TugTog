@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/services/discogs_queue_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'premium_paywall_screen.dart';
+
 
 class SpineOcrScreen extends StatefulWidget {
   const SpineOcrScreen({super.key});
@@ -17,6 +20,7 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
   bool _isLoading = false;
   String? _errorMessage;
   List<OcrSpineItem> _detectedItems = [];
+  StreamSubscription<DiscogsSearchResponse>? _discogsSubscription;
 
   CameraController? _cameraController;
   bool _isCameraInitialized = false;
@@ -26,7 +30,9 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
   void initState() {
     super.initState();
     _initializeCamera();
+    _discogsSubscription = DiscogsQueueService.instance.results.listen(_handleDiscogsResult);
   }
+
 
   Future<void> _initializeCamera() async {
     try {
@@ -68,7 +74,145 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
   @override
   void dispose() {
     _cameraController?.dispose();
+    _discogsSubscription?.cancel();
     super.dispose();
+  }
+
+
+  Future<void> _performOcrAnalysis(String imageBase64, {int retryCount = 0}) async {
+    try {
+      final client = SupabaseService.instance.client;
+
+      // Ensure logged in for RLS
+      if (client.auth.currentUser == null) {
+        throw Exception('User must be logged in to perform OCR analysis.');
+      }
+
+      // Call Deno Edge Function
+      final response = await client.functions.invoke(
+        'spine-ocr',
+        body: {'imageBase64': imageBase64},
+      );
+
+      // Handle successful detection
+      if (response.status == 200) {
+        final Map<String, dynamic> body = response.data as Map<String, dynamic>;
+        final List<dynamic> spines = body['spines'] ?? [];
+
+        setState(() {
+          _isLoading = false;
+          _detectedItems = spines.map((title) {
+            final raw = title.toString();
+            final parts = raw.split(' - ');
+            final artist = parts.isNotEmpty ? parts[0].trim() : 'Unknown Artist';
+            final album = parts.length > 1 ? parts[1].trim() : raw.trim();
+
+            final bool isBarcode = RegExp(r'^\d+$').hasMatch(raw) && raw.length >= 8;
+            final bool isCatalogNumber = !isBarcode && (
+              RegExp(r'^[a-z]{2,4}\s?\d{3,6}$', caseSensitive: false).hasMatch(raw) || 
+              RegExp(r'^[a-z0-9]{3,8}-\d{4,6}$', caseSensitive: false).hasMatch(raw) || 
+              RegExp(r'^[a-z0-9-]{5,15}$', caseSensitive: false).hasMatch(raw)
+            );
+
+            // Queue the appropriate Discogs search query
+            if (isBarcode) {
+              DiscogsQueueService.instance.searchBarcode(raw);
+            } else if (isCatalogNumber) {
+              DiscogsQueueService.instance.searchCatalogNumber(raw);
+            } else {
+              DiscogsQueueService.instance.searchQuery(raw);
+            }
+
+            return OcrSpineItem(
+              rawTitle: raw,
+              displayArtist: artist,
+              displayTitle: album,
+              isSelected: true,
+              priceController: TextEditingController(text: '350.00'), // Default 350 PHP
+              isSearchingDiscogs: true,
+            );
+          }).toList();
+        });
+      } else {
+
+        throw Exception('Edge function returned status ${response.status}: ${response.data}');
+      }
+    } catch (e) {
+      final client = SupabaseService.instance.client;
+      if ((e.toString().contains('401') || e.toString().contains('Invalid token or user session')) && retryCount < 1) {
+        // Auto-recover once by signing out and retrying
+        try {
+          await client.auth.signOut();
+        } catch (_) {
+          // Ignore errors since token is already invalid
+        }
+        await _performOcrAnalysis(imageBase64, retryCount: retryCount + 1);
+        return;
+      }
+
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      if (e.toString().contains('402') || e.toString().contains('limit_exceeded')) {
+        _showPaywall();
+      } else {
+        setState(() {
+          _errorMessage = 'OCR Analysis Error: ${e.toString()}';
+        });
+      }
+    }
+  }
+
+  void _handleDiscogsResult(DiscogsSearchResponse response) {
+    if (!mounted) return;
+
+    final searchKey = response.barcode ?? response.catno ?? response.query;
+    if (searchKey == null) return;
+
+    setState(() {
+      int itemIndex = -1;
+      for (int i = 0; i < _detectedItems.length; i++) {
+        if (_detectedItems[i].rawTitle == searchKey) {
+          itemIndex = i;
+          break;
+        }
+      }
+
+      if (itemIndex != -1) {
+        final item = _detectedItems[itemIndex];
+        item.isSearchingDiscogs = false;
+
+        if (response.success && response.data != null) {
+          final results = response.data!['results'] as List?;
+          if (results != null && results.isNotEmpty) {
+            final result = results.first as Map;
+            final int? discogsId = result['id'] as int?;
+
+            // Check duplicate
+            final hasDuplicate = discogsId != null && _detectedItems.any((other) => other != item && other.discogsId == discogsId);
+            if (hasDuplicate) {
+              _detectedItems.removeAt(itemIndex);
+              return;
+            }
+
+            final String fullTitle = result['title'] as String? ?? '';
+            final parts = fullTitle.split(' - ');
+            if (parts.length > 1) {
+              item.displayArtist = parts[0].trim();
+              item.displayTitle = parts[1].trim();
+            } else if (fullTitle.isNotEmpty) {
+              item.displayTitle = fullTitle.trim();
+            }
+            item.coverArtUrl = result['cover_image']?.toString();
+            item.discogsId = discogsId;
+            item.releaseYear = int.tryParse(result['year']?.toString() ?? '');
+            item.genres = List<String>.from(result['genre'] ?? []);
+          }
+        }
+      }
+    });
   }
 
   Future<void> _captureAndAnalyze() async {
@@ -79,24 +223,6 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
     });
 
     try {
-      final client = SupabaseService.instance.client;
-
-      // Ensure logged in for RLS
-      if (client.auth.currentUser == null) {
-        try {
-          await client.auth.signUp(
-            email: 'dev_test@tugtog.com',
-            password: 'password123',
-            data: {'username': 'dev_seller'},
-          );
-        } catch (_) {
-          await client.auth.signInWithPassword(
-            email: 'dev_test@tugtog.com',
-            password: 'password123',
-          );
-        }
-      }
-
       String imageBase64;
 
       if (_isCameraInitialized && _cameraController != null) {
@@ -109,49 +235,12 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
         imageBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
       }
 
-      // Call Deno Edge Function with mock headers
-      final response = await client.functions.invoke(
-        'spine-ocr',
-        body: {'imageBase64': imageBase64},
-        headers: {
-          'x-mock-vision': 'true', // Triggers mock OCR response inside function Deno code
-        },
-      );
-
-      // Handle successful detection
-      if (response.status == 200) {
-        final Map<String, dynamic> body = json.decode(utf8.decode(response.data as List<int>));
-        final List<dynamic> spines = body['spines'] ?? [];
-
-        setState(() {
-          _isLoading = false;
-          _detectedItems = spines.map((title) {
-            return OcrSpineItem(
-              title: title.toString(),
-              isSelected: true,
-              priceController: TextEditingController(text: '350.00'), // Default 350 PHP
-            );
-          }).toList();
-        });
-      }
+      await _performOcrAnalysis(imageBase64);
     } catch (e) {
       setState(() {
         _isLoading = false;
+        _errorMessage = 'Camera capture failed: ${e.toString()}';
       });
-
-      final client = SupabaseService.instance.client;
-      if (e.toString().contains('401') || e.toString().contains('Invalid token or user session')) {
-        await client.auth.signOut();
-        setState(() {
-          _errorMessage = 'Session invalid (database was likely reset). Signed out. Try capturing again!';
-        });
-      } else if (e.toString().contains('402') || e.toString().contains('limit_exceeded')) {
-        _showPaywall();
-      } else {
-        setState(() {
-          _errorMessage = 'OCR Analysis Error: ${e.toString()}';
-        });
-      }
     }
   }
 
@@ -171,70 +260,15 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
         _detectedItems = [];
       });
 
-      final client = SupabaseService.instance.client;
-
-      // Ensure logged in for RLS
-      if (client.auth.currentUser == null) {
-        try {
-          await client.auth.signUp(
-            email: 'dev_test@tugtog.com',
-            password: 'password123',
-            data: {'username': 'dev_seller'},
-          );
-        } catch (_) {
-          await client.auth.signInWithPassword(
-            email: 'dev_test@tugtog.com',
-            password: 'password123',
-          );
-        }
-      }
-
       final bytes = await file.readAsBytes();
       final imageBase64 = base64Encode(bytes);
 
-      // Call Deno Edge Function with mock headers
-      final response = await client.functions.invoke(
-        'spine-ocr',
-        body: {'imageBase64': imageBase64},
-        headers: {
-          'x-mock-vision': 'true', // Triggers mock OCR response inside function Deno code
-        },
-      );
-
-      // Handle successful detection
-      if (response.status == 200) {
-        final Map<String, dynamic> body = json.decode(utf8.decode(response.data as List<int>));
-        final List<dynamic> spines = body['spines'] ?? [];
-
-        setState(() {
-          _isLoading = false;
-          _detectedItems = spines.map((title) {
-            return OcrSpineItem(
-              title: title.toString(),
-              isSelected: true,
-              priceController: TextEditingController(text: '350.00'), // Default 350 PHP
-            );
-          }).toList();
-        });
-      }
+      await _performOcrAnalysis(imageBase64);
     } catch (e) {
       setState(() {
         _isLoading = false;
+        _errorMessage = 'Gallery pick failed: ${e.toString()}';
       });
-
-      final client = SupabaseService.instance.client;
-      if (e.toString().contains('401') || e.toString().contains('Invalid token or user session')) {
-        await client.auth.signOut();
-        setState(() {
-          _errorMessage = 'Session invalid (database was likely reset). Signed out. Try picking again!';
-        });
-      } else if (e.toString().contains('402') || e.toString().contains('limit_exceeded')) {
-        _showPaywall();
-      } else {
-        setState(() {
-          _errorMessage = 'OCR Analysis Error: ${e.toString()}';
-        });
-      }
     }
   }
 
@@ -264,20 +298,21 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
 
       // Loop and insert each listing into the listings table
       for (final item in selectedItems) {
-        final parts = item.title.split(' - ');
-        final artist = parts.isNotEmpty ? parts[0].trim() : 'Unknown Artist';
-        final title = parts.length > 1 ? parts[1].trim() : item.title.trim();
         final priceCents = (double.parse(item.priceController.text) * 100).toInt();
 
         await client.from('listings').insert({
           'seller_id': sellerId,
-          'title': title,
-          'artist': artist,
+          'title': item.displayTitle,
+          'artist': item.displayArtist,
           'media_type': 'CD',
+          'release_year': item.releaseYear,
+          'genre': item.genres,
           'condition_grade': 'VG+', // Default Goldmine
           'grading_method': 'Visual Grade Only',
           'price_cents': priceCents,
           'quantity': 1,
+          'cover_art_url': item.coverArtUrl,
+          'discogs_id': item.discogsId,
           'is_sold': false,
         });
       }
@@ -303,6 +338,7 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
       });
     }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -451,6 +487,13 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
   }
 
   Widget _buildResultsList(ThemeData theme) {
+    // Discogs token/headers setup for authenticated network images
+    const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
+    final Map<String, String> imageHeaders = {
+      if (discogsToken.isNotEmpty) 'Authorization': 'Discogs token=$discogsToken',
+      'User-Agent': 'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)',
+    };
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -468,7 +511,7 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
                   child: Row(
                     children: [
                       // Checkbox selection
@@ -481,29 +524,80 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
                           });
                         },
                       ),
-                      const SizedBox(width: 8),
-                      // CD title details
+                      const SizedBox(width: 4),
+
+                      // CD Cover Art / Spinner
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppColors.border, width: 1.5),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: item.isSearchingDiscogs
+                            ? const Padding(
+                                padding: EdgeInsets.all(12.0),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : item.coverArtUrl != null
+                                ? Image.network(
+                                    item.coverArtUrl!,
+                                    headers: imageHeaders,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => const Icon(
+                                      Icons.album,
+                                      size: 24,
+                                      color: AppColors.foreground,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.album,
+                                    size: 24,
+                                    color: AppColors.foreground,
+                                  ),
+                      ),
+                      const SizedBox(width: 12),
+
+                      // CD details
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              item.title,
+                              item.displayTitle,
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const Text(
-                              'Condition: VG+ (Goldmine)',
-                              style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                            Text(
+                              item.displayArtist,
+                              style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
+                            if (item.releaseYear != null)
+                              Text(
+                                'Year: ${item.releaseYear} | VG+ (Goldmine)',
+                                style: const TextStyle(fontSize: 9, color: AppColors.textSecondary),
+                              )
+                            else
+                              const Text(
+                                'Condition: VG+ (Goldmine)',
+                                style: TextStyle(fontSize: 9, color: AppColors.textSecondary),
+                              ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
+
                       // Editable Price field for bulk list
                       SizedBox(
-                        width: 80,
+                        width: 75,
                         child: TextField(
                           controller: item.priceController,
                           keyboardType: TextInputType.number,
@@ -527,14 +621,30 @@ class _SpineOcrScreenState extends State<SpineOcrScreen> {
 }
 
 class OcrSpineItem {
-  final String title;
+  final String rawTitle;
+  String displayArtist;
+  String displayTitle;
   bool isSelected;
   final TextEditingController priceController;
+  
+  // Discogs fields
+  int? discogsId;
+  String? coverArtUrl;
+  int? releaseYear;
+  List<String> genres;
+  bool isSearchingDiscogs;
 
   OcrSpineItem({
-    required this.title,
+    required this.rawTitle,
+    required this.displayArtist,
+    required this.displayTitle,
     required this.isSelected,
     required this.priceController,
+    this.discogsId,
+    this.coverArtUrl,
+    this.releaseYear,
+    this.genres = const [],
+    this.isSearchingDiscogs = false,
   });
 }
 

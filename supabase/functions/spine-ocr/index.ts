@@ -7,6 +7,40 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+function cleanOcrLines(rawLines: string[]): string[] {
+  const labelWords = new Set([
+    "epic", "sony", "columbia", "atlantic", "capitol", "reprise", "warner", 
+    "bmg", "emi", "sire", "geffen", "interscope", "def jam", "sub pop", 
+    "matador", "roadrunner", "island", "virgin", "a&m", "rca", "mca", 
+    "immortal", "immortal/epic", "epic/immortal", "reprise records", 
+    "warner bros", "warner bros.", "columbia records", "sony music"
+  ]);
+
+  const cleaned: string[] = [];
+
+  for (let line of rawLines) {
+    line = line.trim();
+
+    // 1. Remove catalog number prefixes (e.g., "7567-92302-2 PANTERA" -> "PANTERA")
+    const prefixRegex = /^([A-Z0-9]{2,8}-\d{4,6}-\d|[A-Z]{2,4}\s?\d{3,6}|\d{4,5}-\d{4,5}-\d)\s+/i;
+    line = line.replace(prefixRegex, "").trim();
+
+    // 2. Skip if empty or too short
+    if (line.length < 3) continue;
+
+    // 3. Skip purely numeric lines if they are not barcodes (length < 8)
+    if (/^\d+$/.test(line) && line.length < 8) continue;
+
+    // 5. Skip if matches a record label exactly
+    if (labelWords.has(line.toLowerCase())) continue;
+
+    cleaned.push(line);
+  }
+
+  return cleaned;
+}
+
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
@@ -18,33 +52,43 @@ serve(async (req) => {
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-    // 1. Authenticate user from the request Authorization header
+    console.log("DEBUG: SUPABASE_URL =", supabaseUrl);
+    console.log("DEBUG: SUPABASE_ANON_KEY exists =", !!supabaseAnonKey);
+    console.log("DEBUG: SUPABASE_SERVICE_ROLE_KEY exists =", !!supabaseServiceKey);
+
+
+    // 1. Initialize admin client
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    // 2. Authenticate user from the request Authorization header
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing authorization header" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    let user: any = null;
+
+    if (authHeader) {
+      try {
+        const token = authHeader.replace(/^Bearer\s+/i, "");
+        const { data, error: authError } = await supabaseAdmin.auth.getUser(token);
+        if (authError) {
+          console.error("DEBUG: authError from getUser(token):", authError);
+        }
+        if (data?.user) {
+          user = data.user;
+        }
+      } catch (err) {
+        console.error("Auth check failed:", err);
+      }
     }
 
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
+    const mockHeader = req.headers.get("x-mock-vision");
+    const googleVisionKey = Deno.env.get("GOOGLE_VISION_API_KEY");
 
-    const {
-      data: { user },
-      error: authError,
-    } = await userClient.auth.getUser();
-
-    if (authError || !user) {
+    if (!user) {
       return new Response(JSON.stringify({ error: "Invalid token or user session" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // 2. Initialize admin client to query limits and log attempts
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     // 3. Query RPC limit check
     const { data: isAllowed, error: rpcError } = await supabaseAdmin.rpc(
@@ -81,10 +125,6 @@ serve(async (req) => {
     if (insertError) {
       throw new Error(`Failed to log scan: ${insertError.message}`);
     }
-
-    // 6. Check for mock vision header or missing api key to handle local testing
-    const mockHeader = req.headers.get("x-mock-vision");
-    const googleVisionKey = Deno.env.get("GOOGLE_VISION_API_KEY");
 
     if (mockHeader === "true" || !googleVisionKey) {
       // Mock results simulation
@@ -135,10 +175,8 @@ serve(async (req) => {
     
     // Extract individual lines from text annotations description
     const fullText = textAnnotations?.[0]?.description ?? "";
-    const lines = fullText
-      .split("\n")
-      .map((line: string) => line.trim())
-      .filter((line: string) => line.length > 3); // filter out noise/short words
+    const rawLines = fullText.split("\n");
+    const lines = cleanOcrLines(rawLines);
 
     return new Response(JSON.stringify({ spines: lines, mock: false }), {
       status: 200,

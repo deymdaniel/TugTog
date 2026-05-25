@@ -40,7 +40,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
 
   void _handleSearchResult(DiscogsSearchResponse response) {
     // Only handle response if it matches the last barcode we sent
-    if (response.barcode != _lastScannedBarcode) return;
+    if (response.barcode == null || response.barcode != _lastScannedBarcode) return;
 
     setState(() {
       _isLoading = false;
@@ -55,7 +55,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         context,
         MaterialPageRoute(
           builder: (context) => ListingFormScreen(
-            barcode: response.barcode,
+            barcode: response.barcode!,
             discogsData: response.data!,
           ),
         ),
