@@ -66,5 +66,7 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>TugTog needs camera access to scan barcodes on physical music media CDs and Vinyls.</string>
 </dict>
 </plist>
