@@ -24,7 +24,9 @@ class SupabaseService {
       } else if (Platform.isAndroid) {
         url = 'http://10.0.2.2:54321'; // Android emulator gateway to host localhost
       } else {
-        url = 'http://localhost:54321'; // iOS simulator and desktop
+        // Fallback to host Mac IP so physical iOS devices on the local Wi-Fi can connect.
+        // If your host IP changes, pass --dart-define=SUPABASE_URL=http://<new-ip>:54321
+        url = 'http://192.168.0.203:54321';
       }
     }
 
