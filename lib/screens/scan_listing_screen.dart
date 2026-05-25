@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'listing_form_screen.dart';
+import 'spine_ocr_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
   const ScanListingScreen({super.key});
@@ -93,6 +94,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
       appBar: AppBar(
         title: const Text('SCAN ALBUM BARCODE'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.camera_alt),
+            tooltip: 'AI Spine OCR Scan',
+            onPressed: () {
+              _scannerController.stop();
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SpineOcrScreen()),
+              ).then((_) => _scannerController.start());
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.flash_on),
             tooltip: 'Toggle Flash',
