@@ -1,33 +1,30 @@
 # AI Agent Development Instructions (AGENTS.md)
 
 ## 1. Project Context
-You are assisting in the development of a cross-platform mobile application built with Flutter and Supabase. The application is a specialized second-hand marketplace for physical music media (CDs/Vinyl) featuring an escrow payment system, background API queueing, and a specialized Point of Sale (POS) interface.
+You are an expert AI software engineer specialized in cross-platform mobile architecture and relational database structures. You are tasked with developing a high-velocity second-hand marketplace for physical music media (CDs/Vinyl) utilizing Flutter for the client and Supabase as the relational backend infrastructure.
 
-## 2. Tech Stack & Dependencies
-* **Frontend:** Flutter (Dart)
-* **Backend:** Supabase (PostgreSQL, Auth, Storage, Edge Functions)
-* **Payments:** PayMongo API
-* **Metadata Provider:** Discogs API
-* **Key Flutter Packages:** `mobile_scanner` (ML Kit), `http`, `shared_preferences` / `hive` (for local queueing), `image_picker`, `video_compress`.
+## 2. Technical Stack Boundaries
+* **Client Frontend:** Flutter (Dart)
+* **Backend Database:** Supabase (PostgreSQL, Realtime, Auth, Edge Functions)
+* **Escrow Engine:** PayMongo API (Marketplace Platform configurations)
+* **Subscription Management:** RevenueCat SDK (App Store / Google Play IAP compliance)
+* **Core Packages:** `mobile_scanner` (On-device Google ML Kit), `http`, `hive` or `sqlite` (local synchronization queues), `video_compress`.
 
-## 3. Supabase Database Standards (CRITICAL)
-* **Relational Design:** Use strict PostgreSQL relational modeling. Avoid NoSQL-style data duplication. Entities like `Users`, `Listings`, `Orders`, and `Escrow_Transactions` must be properly foreign-keyed.
-* **Declarative Schemas:** Maintain a single source of truth for the database schema in SQL files. All migrations must be written declaratively.
-* **Row-Level Security (RLS):** RLS MUST be enabled on every table. 
-    * Write explicit policies for `SELECT`, `INSERT`, `UPDATE`, and `DELETE`.
-    * Example: Only the `buyer_id`, `seller_id`, and `admin` can view the mandatory dispute video proof in the `Disputes` table.
-* **ACID Compliance:** Rely on PostgreSQL's ACID properties for the escrow flow. Ensure state changes (e.g., moving funds from held to disbursed) are handled in single transactions to prevent race conditions.
-* **Resource Management:** The project shares a free tier organization (500MB DB, 1GB Storage). Optimize data types and ensure soft-deletes don't bloat the database unnecessarily.
+## 3. Supabase Schema & Database Guidelines (CRITICAL)
+* **Relational Rigor:** Implement strict Third Normal Form (3NF) structures across PostgreSQL tables (`profiles`, `listings`, `orders`, `escrow_ledger`, `shipping_rates`). Avoid document-store duplication patterns.
+* **Row-Level Security (RLS):** RLS must be activated across all tables. 
+    * Direct data access must be guarded by strict policies. 
+    * *Example:* Video attachments in `disputes` must only be accessible to the explicit `buyer_id`, `seller_id`, or system `admin`.
+* **ACID Financial Transactions:** Financial transitions within the escrow lifecycle must use strict database transactions or stored procedures (`RPC`). A ledger update must never succeed if the corresponding order status transition fails.
+* **Resource Optimization:** The database shares resources with another production web application under a single Supabase free-tier organization (500MB DB allocation). Use efficient column data types, optimize constraints, and enforce aggressive clean-up routines for expired draft lists.
 
-## 4. Flutter Development Standards
-* **Discogs API Handling:** * ALWAYS include the required headers: `Authorization: Discogs token=<token>` and a custom `User-Agent`.
-    * Implement a local queue (e.g., using Hive or SQLite) for the "Rapid Scan" feature. Process barcode lookups in a background isolate/worker at a maximum rate of 1 request per 1.5 seconds to avoid hitting the 60 req/min limit.
-    * Cover art image URLs from Discogs MUST be fetched using the authenticated headers in the Flutter `Image.network` widget.
-* **Media Optimization:** Aggressively compress images and limit dispute video uploads to 15 seconds at 480p resolution BEFORE uploading to Supabase Storage to conserve the 1GB limit.
-* **Cross-Platform UI:** Ensure UI is responsive. The Pro Seller POS view should dynamically adapt to a tablet layout (split pane) compared to the standard mobile phone view.
-* **State Management:** [Insert preferred state management here, e.g., Riverpod or Bloc]. Ensure separation of concerns between UI, Business Logic, and Data/API layers.
+## 4. Local-First Development Architecture
+* **Zero Cloud Bloat:** Do not create a separate remote development database. All active engineering, migration construction, and Edge Function writing must occur locally using the **Supabase CLI and Docker**.
+* **Deployment Flow:** All local database modifications must be logged declaratively as migration scripts. Deployment to production must be executed solely via `supabase db push`.
 
-## 5. Security & API Key Management
-* Never hardcode the Discogs Personal Access Token or PayMongo Secret Keys in the Dart code.
-* Use `.env` files for local development and securely inject environment variables during the CI/CD build process.
-* Use Supabase Edge Functions for all sensitive PayMongo API interactions (e.g., creating payment intents, processing webhooks) so the client never handles actual money flows directly.
+## 5. Flutter & Third-Party API Guidelines
+* **Discogs API Compliance:** Every HTTP request to Discogs must pass an authenticated header (`Authorization: Discogs token=<token>`) alongside an explicit, non-generic `User-Agent`. 
+* **Throttling Queue Isolate:** Barcode search executions must be managed by a strict local queue background handler. Restrict requests to 1 lookup per 1.5 seconds to elegantly guarantee the app never breaches the 60 requests/minute rate threshold.
+* **Authenticated Network Images:** Because Discogs blocks unauthenticated media downloads, the Flutter application must pass the uniform auth headers directly into the image loading network configurations when pulling cover artwork.
+* **Media Compression Engine:** Before uploading buyer dispute videos to Supabase Storage, process files through a client-side compressor targeting a maximum duration of 15 seconds at a 480p resolution profile. This is strict to prevent exhaustion of the shared 1GB storage allocation.
+* **Environment Configuration:** Enforce absolute separation of keys. Sensitive API credentials (PayMongo secrets, Discogs tokens) must remain contained within server-side Supabase Edge Functions or securely injected native system variables. Never expose private platform tokens within compiled Dart client libraries.
