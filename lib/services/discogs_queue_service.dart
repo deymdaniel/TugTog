@@ -104,6 +104,30 @@ class DiscogsQueueService {
     });
 
     await completer.future;
+
+    // Load and resume pending requests from Hive box on startup
+    if (_queueBox != null && _queueBox!.isNotEmpty) {
+      for (var key in _queueBox!.keys) {
+        final jsonString = _queueBox!.get(key);
+        if (jsonString != null) {
+          try {
+            final Map<String, dynamic> map = jsonDecode(jsonString);
+            final request = DiscogsSearchRequest(
+              id: map['id'],
+              barcode: map['barcode'],
+              query: map['query'],
+              catno: map['catno'],
+              token: _discogsToken,
+              userAgent: _userAgent,
+            );
+            _isolateSendPort!.send(request);
+          } catch (e) {
+            // If data is corrupted, clear it to prevent infinite failure loops
+            await _queueBox!.delete(key);
+          }
+        }
+      }
+    }
   }
 
   /// Adds a barcode search request to the background isolate queue.
