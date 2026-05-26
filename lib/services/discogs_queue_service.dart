@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'package:http/http.dart' as http;
+import 'package:hive/hive.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 /// Data class representing a search request sent to the isolate.
 class DiscogsSearchRequest {
@@ -59,6 +61,7 @@ class DiscogsQueueService {
   Isolate? _isolate;
   SendPort? _isolateSendPort;
   ReceivePort? _receivePort;
+  Box<String>? _queueBox;
   final StreamController<DiscogsSearchResponse> _resultController =
       StreamController<DiscogsSearchResponse>.broadcast();
 
@@ -79,6 +82,8 @@ class DiscogsQueueService {
   Future<void> initialize() async {
     if (isInitialized) return;
 
+    _queueBox = await Hive.openBox<String>('discogs_queue');
+
     _receivePort = ReceivePort();
     final completer = Completer<void>();
 
@@ -86,13 +91,14 @@ class DiscogsQueueService {
     _isolate = await Isolate.spawn(_isolateEntry, _receivePort!.sendPort);
 
     // Listen to messages from the isolate
-    _receivePort!.listen((message) {
+    _receivePort!.listen((message) async {
       if (message is SendPort) {
         _isolateSendPort = message;
         if (!completer.isCompleted) {
           completer.complete();
         }
       } else if (message is DiscogsSearchResponse) {
+        await _queueBox?.delete(message.id);
         _resultController.add(message);
       }
     });
@@ -101,7 +107,7 @@ class DiscogsQueueService {
   }
 
   /// Adds a barcode search request to the background isolate queue.
-  void searchBarcode(String barcode) {
+  Future<void> searchBarcode(String barcode) async {
     if (_isolateSendPort == null) {
       throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
     }
@@ -114,11 +120,12 @@ class DiscogsQueueService {
       userAgent: _userAgent,
     );
 
+    await _queueBox?.put(id, jsonEncode(request.toJson()));
     _isolateSendPort!.send(request);
   }
 
   /// Adds a text query search request to the background isolate queue.
-  void searchQuery(String query) {
+  Future<void> searchQuery(String query) async {
     if (_isolateSendPort == null) {
       throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
     }
@@ -131,11 +138,12 @@ class DiscogsQueueService {
       userAgent: _userAgent,
     );
 
+    await _queueBox?.put(id, jsonEncode(request.toJson()));
     _isolateSendPort!.send(request);
   }
 
   /// Adds a catalog number search request to the background isolate queue.
-  void searchCatalogNumber(String catno) {
+  Future<void> searchCatalogNumber(String catno) async {
     if (_isolateSendPort == null) {
       throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
     }
@@ -148,6 +156,7 @@ class DiscogsQueueService {
       userAgent: _userAgent,
     );
 
+    await _queueBox?.put(id, jsonEncode(request.toJson()));
     _isolateSendPort!.send(request);
   }
 
@@ -157,6 +166,8 @@ class DiscogsQueueService {
     _isolate?.kill(priority: Isolate.beforeNextEvent);
     _isolate = null;
     _isolateSendPort = null;
+    _queueBox?.close();
+    _queueBox = null;
   }
 
   // -------------------------------------------------------------
