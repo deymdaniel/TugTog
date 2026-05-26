@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 /// Data class representing a search request sent to the isolate.
 class DiscogsSearchRequest {
+  final String id;
   final String? barcode;
   final String? query;
   final String? catno;
@@ -12,16 +13,25 @@ class DiscogsSearchRequest {
   final String userAgent;
 
   DiscogsSearchRequest({
+    required this.id,
     this.barcode,
     this.query,
     this.catno,
     required this.token,
     required this.userAgent,
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'barcode': barcode,
+        'query': query,
+        'catno': catno,
+      };
 }
 
 /// Data class representing a search response sent back from the isolate.
 class DiscogsSearchResponse {
+  final String id;
   final String? barcode;
   final String? query;
   final String? catno;
@@ -31,6 +41,7 @@ class DiscogsSearchResponse {
   final DateTime timestamp;
 
   DiscogsSearchResponse({
+    required this.id,
     this.barcode,
     this.query,
     this.catno,
@@ -95,7 +106,9 @@ class DiscogsQueueService {
       throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
     }
 
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
     final request = DiscogsSearchRequest(
+      id: id,
       barcode: barcode,
       token: _discogsToken,
       userAgent: _userAgent,
@@ -110,7 +123,9 @@ class DiscogsQueueService {
       throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
     }
 
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
     final request = DiscogsSearchRequest(
+      id: id,
       query: query,
       token: _discogsToken,
       userAgent: _userAgent,
@@ -125,7 +140,9 @@ class DiscogsQueueService {
       throw StateError('DiscogsQueueService is not initialized or isolate has not established ports.');
     }
 
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
     final request = DiscogsSearchRequest(
+      id: id,
       catno: catno,
       token: _discogsToken,
       userAgent: _userAgent,
@@ -194,6 +211,7 @@ class DiscogsQueueService {
 
     if (request.token == 'mock_test' || searchParam.startsWith('mock_')) {
       return DiscogsSearchResponse(
+        id: request.id,
         barcode: request.barcode,
         query: request.query,
         catno: request.catno,
@@ -233,6 +251,7 @@ class DiscogsQueueService {
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
         return DiscogsSearchResponse(
+          id: request.id,
           barcode: request.barcode,
           query: request.query,
           catno: request.catno,
@@ -241,6 +260,7 @@ class DiscogsQueueService {
         );
       } else {
         return DiscogsSearchResponse(
+          id: request.id,
           barcode: request.barcode,
           query: request.query,
           catno: request.catno,
@@ -250,6 +270,7 @@ class DiscogsQueueService {
       }
     } catch (e) {
       return DiscogsSearchResponse(
+        id: request.id,
         barcode: request.barcode,
         query: request.query,
         catno: request.catno,
