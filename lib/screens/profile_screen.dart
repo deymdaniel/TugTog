@@ -77,10 +77,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final client = SupabaseService.instance.client;
-    final user = client.auth.currentUser;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    dynamic user;
+    try {
+      user = SupabaseService.instance.client.auth.currentUser;
+    } catch (_) {}
 
     if (user != null) {
       final String email = user.email ?? '';

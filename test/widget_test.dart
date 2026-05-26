@@ -9,12 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tugtog/main.dart';
 
 void main() {
-  testWidgets('App starts with ScanListingScreen and displays title', (WidgetTester tester) async {
+  testWidgets('App starts with MainNavigationScreen and displays discover title', (WidgetTester tester) async {
     // Build our app and trigger a frame.
     await tester.pumpWidget(const MyApp());
 
-    // Verify that the scan header is present.
-    expect(find.text('SCAN ALBUM BARCODE'), findsOneWidget);
-    expect(find.text('OR ENTER BARCODE MANUALLY'), findsOneWidget);
+    // Verify that the discover header is present.
+    expect(find.text('DISCOVER MEDIA'), findsOneWidget);
   });
 }
