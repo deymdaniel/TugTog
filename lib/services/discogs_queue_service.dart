@@ -185,12 +185,12 @@ class DiscogsQueueService {
   }
 
   /// Cleans up resources, closing ports and killing the background isolate.
-  void dispose() {
+  Future<void> dispose() async {
     _receivePort?.close();
     _isolate?.kill(priority: Isolate.beforeNextEvent);
     _isolate = null;
     _isolateSendPort = null;
-    _queueBox?.close();
+    await _queueBox?.close();
     _queueBox = null;
   }
 

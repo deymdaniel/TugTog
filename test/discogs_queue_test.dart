@@ -1,17 +1,26 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
 
 void main() {
-  group('DiscogsQueueService Throttling Tests', () {
+  group('DiscogsQueueService Throttling and Persistence Tests', () {
     late DiscogsQueueService service;
+    late Directory tempDir;
 
-    setUp(() {
+    setUp(() async {
+      tempDir = Directory.systemTemp.createTempSync('hive_tests');
+      Hive.init(tempDir.path);
       service = DiscogsQueueService.instance;
     });
 
-    tearDown(() {
-      service.dispose();
+    tearDown(() async {
+      await service.dispose();
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
     });
 
     test('Isolate queues and throttles lookups to 1.5s intervals', () async {
@@ -48,6 +57,49 @@ void main() {
       // Verify each request is delayed by at least 1.5 seconds (allowing ~100ms for isolate overhead/jitter)
       expect(diff1.inMilliseconds, greaterThanOrEqualTo(1400));
       expect(diff2.inMilliseconds, greaterThanOrEqualTo(1400));
+    });
+
+    test('Leftover requests in Hive box are processed and cleared on initialize', () async {
+      // 1. Manually open box and insert a pending request
+      final box = await Hive.openBox<String>('discogs_queue');
+      final request = DiscogsSearchRequest(
+        id: 'mock_pending_id',
+        barcode: 'mock_pending_barcode',
+        token: 'mock_test',
+        userAgent: 'test_agent',
+      );
+      await box.put(request.id, jsonEncode(request.toJson()));
+      await box.close();
+
+      // Ensure it is saved and box is closed
+      expect(Hive.isBoxOpen('discogs_queue'), isFalse);
+
+      // 2. Initialize service - this should load the pending request from Hive
+      final List<DiscogsSearchResponse> results = [];
+      final completer = Completer<void>();
+
+      final subscription = service.results.listen((response) {
+        results.add(response);
+        completer.complete();
+      });
+
+      await service.initialize();
+
+      // Wait for the pending request to be processed
+      await completer.future.timeout(const Duration(seconds: 10));
+      await subscription.cancel();
+
+      // 3. Verify it was processed and returned correctly
+      expect(results.length, equals(1));
+      expect(results[0].id, equals('mock_pending_id'));
+      expect(results[0].barcode, equals('mock_pending_barcode'));
+      expect(results[0].success, isTrue);
+
+      // 4. Verify the item has been deleted from Hive
+      final reopenedBox = await Hive.openBox<String>('discogs_queue');
+      expect(reopenedBox.containsKey('mock_pending_id'), isFalse);
+      expect(reopenedBox.isEmpty, isTrue);
+      await reopenedBox.close();
     });
   });
 }
