@@ -1,26 +1,104 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/services/supabase_service.dart';
+import 'checkout_screen.dart';
 
-class ListingDetailScreen extends StatelessWidget {
+class ListingDetailScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
 
   const ListingDetailScreen({super.key, required this.listing});
+
+  @override
+  State<ListingDetailScreen> createState() => _ListingDetailScreenState();
+}
+
+class _ListingDetailScreenState extends State<ListingDetailScreen> {
+  bool _isFavorited = false;
+  bool _isLoadingFav = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkIfFavorited();
+  }
+
+  Future<void> _checkIfFavorited() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) return;
+
+    setState(() => _isLoadingFav = true);
+    try {
+      final client = SupabaseService.instance.client;
+      final response = await client
+          .from('favorites')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('listing_id', widget.listing['id'])
+          .maybeSingle();
+
+      if (mounted) {
+        setState(() {
+          _isFavorited = response != null;
+          _isLoadingFav = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingFav = false);
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in to favorite listings.')),
+      );
+      return;
+    }
+
+    final client = SupabaseService.instance.client;
+    final nextState = !_isFavorited;
+
+    setState(() => _isFavorited = nextState);
+
+    try {
+      if (nextState) {
+        await client.from('favorites').insert({
+          'user_id': user.id,
+          'listing_id': widget.listing['id'],
+        });
+      } else {
+        await client
+            .from('favorites')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('listing_id', widget.listing['id']);
+      }
+    } catch (e) {
+      setState(() => _isFavorited = !nextState);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update favorite: $e')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     
-    final double price = (listing['price_cents'] as int) / 100;
-    final coverUrl = listing['cover_art_url'] as String?;
-    final title = listing['title'] as String? ?? 'Unknown Title';
-    final artist = listing['artist'] as String? ?? 'Unknown Artist';
-    final mediaType = listing['media_type'] as String? ?? 'CD';
-    final grade = listing['condition_grade'] as String? ?? 'VG+';
-    final method = listing['grading_method'] as String? ?? 'Visual Grade Only';
-    final genres = List<String>.from(listing['genre'] ?? []);
-    final year = listing['release_year'] as int?;
+    final double price = (widget.listing['price_cents'] as int) / 100;
+    final coverUrl = widget.listing['cover_art_url'] as String?;
+    final title = widget.listing['title'] as String? ?? 'Unknown Title';
+    final artist = widget.listing['artist'] as String? ?? 'Unknown Artist';
+    final mediaType = widget.listing['media_type'] as String? ?? 'CD';
+    final grade = widget.listing['condition_grade'] as String? ?? 'VG+';
+    final method = widget.listing['grading_method'] as String? ?? 'Visual Grade Only';
+    final genres = List<String>.from(widget.listing['genre'] ?? []);
+    final year = widget.listing['release_year'] as int?;
 
     // Discogs token/headers setup for authenticated network images
     const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
@@ -32,6 +110,26 @@ class ListingDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('ALBUM DETAILS'),
+        actions: [
+          _isLoadingFav
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: Icon(
+                    _isFavorited ? Icons.favorite : Icons.favorite_border,
+                    color: _isFavorited ? Colors.redAccent : null,
+                  ),
+                  onPressed: _toggleFavorite,
+                ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -40,7 +138,7 @@ class ListingDetailScreen extends StatelessWidget {
           children: [
             // Hero Image Card
             Hero(
-              tag: 'cover_${listing['id']}',
+              tag: 'cover_${widget.listing['id']}',
               child: Card(
                 clipBehavior: Clip.antiAlias,
                 child: Container(
@@ -144,8 +242,19 @@ class ListingDetailScreen extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Checkout is currently locked. Buy flow coming soon!')),
+                      final user = SupabaseService.instance.client.auth.currentUser;
+                      if (user == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Please sign in or create an account in the Profile tab to purchase.')),
+                        );
+                        return;
+                      }
+                      
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CheckoutScreen(listing: widget.listing),
+                        ),
                       );
                     },
                     child: const Text('BUY NOW'),
