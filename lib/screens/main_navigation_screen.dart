@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'marketplace_feed_screen.dart';
+import 'explore_screen.dart';
 import 'scan_listing_screen.dart';
 import 'profile_screen.dart';
 
@@ -18,8 +19,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   final List<Widget> _screens = const [
     MarketplaceFeedScreen(),
-    ScanListingScreen(),
+    ExploreScreen(),
     ProfileScreen(),
+    ScanListingScreen(),
   ];
 
   @override
@@ -31,40 +33,109 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: Stack(
         children: [
           // IndexedStack preserves state of tabs (especially scanner camera)
-          IndexedStack(
-            index: _currentIndex,
-            children: _screens,
-          ),
-          
-          // Floating Frosted Glass Bottom Navigation Bar
+          IndexedStack(index: _currentIndex, children: _screens),
+
+          // Floating Frosted Glass Bottom Navigation Bar & List Button
           Positioned(
-            left: 16,
-            right: 16,
-            bottom: 24,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: (isDark ? Colors.black : Colors.white).withOpacity(0.65),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: (isDark ? AppColors.darkBorder : AppColors.border).withOpacity(0.4),
-                      width: 1.5,
+            left: 20,
+            right: 20,
+            bottom: 20, // <-- EDIT THIS to move nav up or down
+            child: Row(
+              children: [
+                // Translucent Pill (Home, Explore, Profile)
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(40),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                      child: Container(
+                        height: 72,
+                        padding: const EdgeInsets.all(
+                          6,
+                        ), // <-- EDIT THIS to change inner pill padding
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withOpacity(0.08)
+                              : Colors.black.withOpacity(0.03),
+                          borderRadius: BorderRadius.circular(40),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withOpacity(0.1)
+                                : Colors.black.withOpacity(0.05),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _buildNavItem(0, LucideIcons.home, 'Home', isDark),
+                            _buildNavItem(
+                              1,
+                              LucideIcons.compass,
+                              'Explore',
+                              isDark,
+                            ),
+                            _buildNavItem(
+                              2,
+                              LucideIcons.user,
+                              'Profile',
+                              isDark,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildNavItem(0, LucideIcons.disc, 'Browse', isDark),
-                      _buildNavItem(1, LucideIcons.scan, 'Scan/List', isDark),
-                      _buildNavItem(2, LucideIcons.user, 'Profile', isDark),
-                    ],
+                ),
+                const SizedBox(width: 12),
+
+                // Colored Circle (List)
+                GestureDetector(
+                  onTap: () => setState(() => _currentIndex = 3),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(36),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        height: 72,
+                        width: 72,
+                        decoration: BoxDecoration(
+                          color: _currentIndex == 3
+                              ? (isDark
+                                    ? AppColors.darkPrimary.withOpacity(0.25)
+                                    : AppColors.primary.withOpacity(0.15))
+                              : (isDark
+                                    ? Colors.white.withOpacity(0.08)
+                                    : Colors.black.withOpacity(0.03)),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _currentIndex == 3
+                                ? (isDark
+                                      ? AppColors.darkPrimary.withOpacity(0.5)
+                                      : AppColors.primary.withOpacity(0.3))
+                                : (isDark
+                                      ? Colors.white.withOpacity(0.1)
+                                      : Colors.black.withOpacity(0.05)),
+                            width: 1,
+                          ),
+                        ),
+                        child: Icon(
+                          LucideIcons.plus,
+                          color: _currentIndex == 3
+                              ? (isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary)
+                              : (isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary),
+                          size: 26,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -75,38 +146,57 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget _buildNavItem(int index, IconData icon, String label, bool isDark) {
     final isSelected = _currentIndex == index;
     final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
-    final inactiveColor = isDark ? AppColors.darkTextSecondary.withOpacity(0.6) : AppColors.textSecondary.withOpacity(0.6);
+    final inactiveColor = isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.textSecondary;
 
-    return InkWell(
-      onTap: () => setState(() => _currentIndex = index),
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected 
-              ? (isDark ? AppColors.darkPrimary : AppColors.primary).withOpacity(0.12)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: isSelected ? activeColor : inactiveColor,
-              size: 24,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? activeColor : inactiveColor,
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _currentIndex = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: isSelected
+                ? (isDark
+                      ? AppColors.darkPrimary.withOpacity(0.2)
+                      : AppColors.primary.withOpacity(0.12))
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(
+              34,
+            ), // Concentric to the outer 40 radius minus padding
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(
+                  begin: isSelected ? 1.0 : 0.0,
+                  end: isSelected ? 1.0 : 0.0,
+                ),
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) {
+                  return Icon(
+                    icon,
+                    color: Color.lerp(inactiveColor, activeColor, value),
+                    size: 22.0 + (value * 2.0),
+                  );
+                },
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
+                child: Text(label),
+              ),
+            ],
+          ),
         ),
       ),
     );

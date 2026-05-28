@@ -139,20 +139,21 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             // Hero Image Card
             Hero(
               tag: 'cover_${widget.listing['id']}',
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  height: 320,
-                  color: isDark ? Colors.black26 : Colors.grey.shade100,
-                  child: coverUrl != null
-                      ? Image.network(
-                          coverUrl,
-                          headers: imageHeaders,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, err, stack) => const Icon(LucideIcons.disc, size: 90),
-                        )
-                      : const Icon(LucideIcons.disc, size: 90),
+              child: Container(
+                height: 320,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                  borderRadius: BorderRadius.circular(16),
                 ),
+                clipBehavior: Clip.antiAlias,
+                child: coverUrl != null
+                    ? Image.network(
+                        coverUrl,
+                        headers: imageHeaders,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, err, stack) => const Icon(LucideIcons.disc, size: 90),
+                      )
+                    : const Icon(LucideIcons.disc, size: 90),
               ),
             ),
             const SizedBox(height: 16),
@@ -270,14 +271,10 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   Widget _buildMetadataChip(String text, bool isDark) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: (isDark ? AppColors.darkBorder : AppColors.border).withOpacity(0.2),
-          width: 1,
-        ),
+        color: isDark ? Colors.white12 : Colors.black.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         text,

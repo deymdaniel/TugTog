@@ -215,12 +215,34 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('DISCOVER MEDIA'),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(LucideIcons.zap, color: Colors.white, size: 16),
+            ),
+            const SizedBox(width: 8),
+            const Text('Browse', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
+          ],
+        ),
         actions: [
           IconButton(
-            icon: const Icon(LucideIcons.refreshCw, size: 20),
-            onPressed: _fetchListings,
+            icon: const Icon(LucideIcons.heart, size: 24),
+            onPressed: () {
+              Navigator.pushNamed(context, '/likes');
+            },
           ),
+          IconButton(
+            icon: const Icon(LucideIcons.bell, size: 24),
+            onPressed: () {
+              Navigator.pushNamed(context, '/notifications');
+            },
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
@@ -230,25 +252,6 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Column(
               children: [
-                TextField(
-                  controller: _searchController,
-                  onChanged: (val) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Search title or artist...',
-                    prefixIcon: const Icon(LucideIcons.search, size: 18),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(LucideIcons.x, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {});
-                            },
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                
                 // Adaptive Filter Layout
                 isIOS 
                     ? SizedBox(
@@ -317,8 +320,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                           child: Text(_errorMessage!, textAlign: TextAlign.center),
                         ),
                       )
-                    : showHomepage
-                        ? SingleChildScrollView(
+                    : SingleChildScrollView(
                             padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,23 +438,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                                       ),
                               ],
                             ),
-                          )
-                        : _filteredListings.isEmpty
-                            ? const Center(child: Text('No albums matching filters.'))
-                            : GridView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), // Padding to clear floating nav bar
-                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 0.68,
-                                ),
-                                itemCount: _filteredListings.length,
-                                itemBuilder: (context, index) {
-                                  final listing = _filteredListings[index];
-                                  return _buildListingCard(listing, isDark, isIOS);
-                                },
-                              ),
+                          ),
           ),
         ],
       ),
@@ -496,7 +482,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
             // Cover Image with Favorite Button
             Expanded(
               child: Container(
-                color: isDark ? Colors.black26 : Colors.grey.shade100,
+                margin: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -512,19 +503,26 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                           )
                         : const Icon(LucideIcons.disc, size: 48),
                     Positioned(
-                      top: 4,
-                      right: 4,
+                      top: 8,
+                      right: 8,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.black38,
+                          color: Colors.white,
                           shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: IconButton(
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           padding: EdgeInsets.zero,
                           icon: Icon(
                             isFavorited ? Icons.favorite : Icons.favorite_border,
-                            color: isFavorited ? Colors.redAccent : Colors.white,
+                            color: isFavorited ? Colors.redAccent : Colors.grey.shade400,
                             size: 18,
                           ),
                           onPressed: () => _toggleFavorite(listingId),
