@@ -21,7 +21,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     MarketplaceFeedScreen(),
     ExploreScreen(),
     ProfileScreen(),
-    ScanListingScreen(),
   ];
 
   @override
@@ -91,44 +90,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
                 // Colored Circle (List)
                 GestureDetector(
-                  onTap: () => setState(() => _currentIndex = 3),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ScanListingScreen(),
+                      ),
+                    );
+                  },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(36),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
+                      child: Container(
                         height: 72,
                         width: 72,
                         decoration: BoxDecoration(
-                          color: _currentIndex == 3
-                              ? (isDark
-                                    ? AppColors.darkPrimary.withOpacity(0.25)
-                                    : AppColors.primary.withOpacity(0.15))
-                              : (isDark
-                                    ? Colors.white.withOpacity(0.08)
-                                    : Colors.black.withOpacity(0.03)),
+                          color: isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: _currentIndex == 3
-                                ? (isDark
-                                      ? AppColors.darkPrimary.withOpacity(0.5)
-                                      : AppColors.primary.withOpacity(0.3))
-                                : (isDark
-                                      ? Colors.white.withOpacity(0.1)
-                                      : Colors.black.withOpacity(0.05)),
+                            color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3),
                             width: 1,
                           ),
                         ),
                         child: Icon(
                           LucideIcons.plus,
-                          color: _currentIndex == 3
-                              ? (isDark
-                                    ? AppColors.darkPrimary
-                                    : AppColors.primary)
-                              : (isDark
-                                    ? AppColors.darkTextSecondary
-                                    : AppColors.textSecondary),
+                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
                           size: 26,
                         ),
                       ),

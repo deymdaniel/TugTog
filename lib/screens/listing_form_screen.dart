@@ -119,7 +119,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       // Navigate back to scanner after short delay
       Future.delayed(const Duration(milliseconds: 1500), () {
         if (mounted) {
-          Navigator.pop(context);
+          Navigator.pop(context, {'published': true});
         }
       });
     } catch (e) {
@@ -141,10 +141,23 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       'User-Agent': 'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)',
     };
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('CREATE LISTING'),
-      ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        Navigator.pop(context, {
+          'title': _titleController.text,
+          'artist': _artistController.text,
+          'year': _yearController.text,
+          'price': _priceController.text.isNotEmpty ? _priceController.text : null,
+          'condition': _conditionGrade,
+          'grading_method': _gradingMethod,
+        });
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('CREATE LISTING'),
+        ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -435,6 +448,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
