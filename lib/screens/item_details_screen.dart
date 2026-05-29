@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'checkout_screen.dart';
 
 class ItemDetailsScreen extends StatefulWidget {
@@ -415,6 +416,38 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               ),
             ),
             const SizedBox(height: 24),
+            
+            // Discogs Attribution
+            Center(
+              child: GestureDetector(
+                onTap: () async {
+                  final url = Uri.parse('https://www.discogs.com');
+                  if (await canLaunchUrl(url)) {
+                    await launchUrl(url, mode: LaunchMode.externalApplication);
+                  }
+                },
+                child: RichText(
+                  text: TextSpan(
+                    text: 'Data provided by ',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.white54 : Colors.black54,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: 'Discogs',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
 
           ],
         ),

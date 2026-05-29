@@ -62,3 +62,7 @@ A localized, cross-platform mobile marketplace dedicated to second-hand physical
 * **Phase 2 (FB Group Migration):** Directly pitch high-volume sellers in local collector groups by presenting the time-saving properties of the Barcode Rapid-Scan Queue.
 * **Phase 3 (Database Pre-Caching & Wishlists):** Use the Discogs API to populate a searchable, rich music database before listings go live. Users can "Wishlist" unavailable items, creating a concentrated demand pool that auto-notifies buyers the second a copy is scanned into the system.
 * **Phase 4 (The Scheduled Drop):** Leverage anchor sellers to advertise coordinated, exclusive inventory "drops" on the platform to drive immediate user acquisition and high-velocity marketplace testing.
+
+### 7. API Compliance & Attribution Requirements
+* **Discogs Data Attribution:** Must display "Data provided by Discogs" with a hyperlink to discogs.com adjacent to data pulled from the API (implemented on listing details).
+* **Settings Page Notice (Pending):** Once the Settings/About page is created, it MUST include the exact string: *"This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC."*
