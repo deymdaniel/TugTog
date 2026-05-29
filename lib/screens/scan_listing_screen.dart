@@ -55,10 +55,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   void _onSheetScroll() {
     if (_sheetController.size > 0.55 && !_isScannerPaused) {
       _isScannerPaused = true;
-      _scannerController.stop();
     } else if (_sheetController.size <= 0.55 && _isScannerPaused) {
       _isScannerPaused = false;
-      _scannerController.start();
     }
   }
 
@@ -163,7 +161,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                   MobileScanner(
                     controller: _scannerController,
                     onDetect: (capture) {
-                      if (_isLoading) return;
+                      if (_isLoading || _isScannerPaused) return;
                       final List<Barcode> barcodes = capture.barcodes;
                       for (final barcode in barcodes) {
                         if (barcode.rawValue != null) {
@@ -296,6 +294,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
             initialChildSize: 0.5,
             minChildSize: 0.5,
             maxChildSize: 0.88,
+            snap: true,
+            snapSizes: const [0.5, 0.88],
             builder: (context, scrollController) {
               _listScrollController = scrollController;
               return Container(
@@ -318,14 +318,28 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                   padding: const EdgeInsets.only(top: 12, bottom: 40),
                   children: [
                     // Drag Handle
-                    Center(
+                    GestureDetector(
+                      onTap: () {
+                        if (_sheetController.isAttached) {
+                          if (_sheetController.size < 0.88) {
+                            _sheetController.animateTo(0.88, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+                          } else {
+                            _collapseSheet();
+                          }
+                        }
+                      },
+                      behavior: HitTestBehavior.opaque,
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 24),
-                        width: 40,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white30 : Colors.black26,
-                          borderRadius: BorderRadius.circular(10),
+                        padding: const EdgeInsets.only(top: 8, bottom: 24),
+                        child: Center(
+                          child: Container(
+                            width: 40,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white30 : Colors.black26,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -453,7 +467,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                             Center(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 24,
+                                  vertical: 40,
                                 ),
                                 child: Column(
                                   children: [
