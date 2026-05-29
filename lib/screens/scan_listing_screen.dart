@@ -516,6 +516,11 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                         item['condition'] == null ||
                                         item['grading_method'] == null);
 
+                                final String rawCondition = item['condition'] ?? 'No Cond';
+                                final String compactCondition = rawCondition.contains('(') ? rawCondition.split('(').last.replaceAll(')', '').trim() : rawCondition;
+                                final String rawMethod = item['grading_method'] ?? 'No Grading';
+                                final String compactMethod = rawMethod == 'Visual Grade Only' ? 'Visual' : (rawMethod == 'Play-Tested' ? 'Tested' : rawMethod);
+
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: GestureDetector(
@@ -636,90 +641,67 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                       TextOverflow.ellipsis,
                                                 ),
                                                 const SizedBox(height: 6),
-                                                Row(
+                                                Wrap(
+                                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                                  spacing: 6,
+                                                  runSpacing: 4,
                                                   children: [
                                                     if (item['price'] != null)
                                                       Text(
                                                         '₱${item['price']}',
                                                         style: const TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.bold,
+                                                          fontWeight: FontWeight.bold,
                                                           fontSize: 13,
-                                                          color:
-                                                              AppColors.primary,
+                                                          color: AppColors.primary,
                                                         ),
                                                       )
                                                     else
                                                       Container(
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 6,
-                                                              vertical: 2,
-                                                            ),
+                                                        padding: const EdgeInsets.symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2,
+                                                        ),
                                                         decoration: BoxDecoration(
-                                                          color: Colors
-                                                              .redAccent
-                                                              .withOpacity(
-                                                                0.15,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                4,
-                                                              ),
+                                                          color: Colors.redAccent.withOpacity(0.15),
+                                                          borderRadius: BorderRadius.circular(4),
                                                         ),
                                                         child: const Text(
                                                           'No Price',
                                                           style: TextStyle(
-                                                            fontWeight:
-                                                                FontWeight.bold,
+                                                            fontWeight: FontWeight.bold,
                                                             fontSize: 10,
-                                                            color: Colors
-                                                                .redAccent,
+                                                            color: Colors.redAccent,
                                                           ),
                                                         ),
                                                       ),
-                                                    const SizedBox(width: 8),
                                                     Container(
                                                       width: 3,
                                                       height: 3,
-                                                      decoration:
-                                                          const BoxDecoration(
-                                                            shape:
-                                                                BoxShape.circle,
-                                                            color: AppColors
-                                                                .textSecondary,
-                                                          ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Text(
-                                                      item['condition'] ??
-                                                          'No Cond',
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        color: AppColors
-                                                            .textSecondary,
+                                                      decoration: const BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: AppColors.textSecondary,
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      compactCondition,
+                                                      style: const TextStyle(
+                                                        fontSize: 12,
+                                                        color: AppColors.textSecondary,
+                                                      ),
+                                                    ),
                                                     Container(
                                                       width: 3,
                                                       height: 3,
-                                                      decoration:
-                                                          const BoxDecoration(
-                                                            shape:
-                                                                BoxShape.circle,
-                                                            color: AppColors
-                                                                .textSecondary,
-                                                          ),
+                                                      decoration: const BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: AppColors.textSecondary,
+                                                      ),
                                                     ),
-                                                    const SizedBox(width: 8),
                                                     Text(
-                                                      item['grading_method'] ??
-                                                          'No Grading',
+                                                      compactMethod,
                                                       style: const TextStyle(
                                                         fontSize: 12,
-                                                        color: AppColors
-                                                            .textSecondary,
+                                                        color: AppColors.textSecondary,
                                                       ),
                                                     ),
                                                   ],

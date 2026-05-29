@@ -320,7 +320,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                           child: Text(_errorMessage!, textAlign: TextAlign.center),
                         ),
                       )
-                    : SingleChildScrollView(
+                    : RefreshIndicator(
+                        onRefresh: _fetchListings,
+                        child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,6 +442,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                               ],
                             ),
                           ),
+                      ),
           ),
         ],
       ),
