@@ -14,10 +14,7 @@ A localized, cross-platform mobile marketplace dedicated to second-hand physical
 #### 3.1. Velocity Listing & Quality Grading Systems
 * **On-Device Barcode Scanning (Free Tier):** Leverages Google ML Kit (`mobile_scanner`) to extract barcodes entirely on-device at no infrastructure cost. Matches barcodes against the internal metadata cache first, falling back to the Discogs API to auto-populate title, artist, release year, genre, and cover art.
 * **Global Metadata Caching:** Implements a shared database cache (`cached_releases`) that saves metadata whenever a unique CD is scanned. Subsequent scans of the same barcode pull data locally from Supabase, eliminating reliance on the Discogs API and mitigating external rate limits.
-* **AI Spine OCR Scanning (Premium Tier):** Utilizes Google Cloud Vision API to read titles from a stacked photo of 10–15 CD spines simultaneously. 
-    * *Free Allowance:* Non-paying users receive exactly 3 free spine scans per calendar month to sample the utility. 
-    * *Pro Lock:* Exceeding 3 scans prompts an up-sell wall to the Pro Seller Tier.
-* **Rapid-Scan Background Queue:** To respect Discogs’ strict 60 requests/minute rate limit, cold-lookup items are queued locally (via Hive/SQLite) and processed sequentially in the background at a safe interval (1 request per 1.5 seconds).
+* **Rapid-Scan Background Queue & Batch Publisher:** To respect Discogs’ strict 60 requests/minute rate limit, cold-lookup items are queued locally. Users can scan multiple items in rapid succession, manually edit prices and conditions offline, and then execute a single "List All" batch upload to the database.
 * **Unified Condition Grading & 2-Way Review Metric:** A standard, forced-choice tap grid based on the Goldmine Standard (Mint, VG+, Good). Sellers must explicitly tag items as "Play-Tested" or "Visual Grade Only". Buyers provide an explicit "Grading Accuracy" score during reviews to enforce grading integrity.
 
 #### 3.2. Secure Escrow & Automated Dispute Engine
@@ -31,7 +28,8 @@ A localized, cross-platform mobile marketplace dedicated to second-hand physical
 * **Query-Driven Feeds:** The mobile landing homepage relies on simple, high-performance query-driven feeds:
     * *Just Dropped:* Horizontal scrolling feed showing listings sorted in reverse chronological order for immediate FOMO tracking.
     * *Staff Picks:* Horizontal scrolling feed showing high-value/highly-sought items flagged by the platform admin (`is_staff_pick = true`).
-    * *Browse by Genre:* A grid category list showcasing core genre tags fetched from Discogs API to direct user discovery.
+    * *Browse by Genre (Discovery Engine):* A grid category list showcasing core genre tags fetched from Discogs API to direct user discovery. Clicking a genre triggers a hybrid search spanning official tags and user notes, catching micro-genres perfectly.
+    * *Deep Search Engine:* Search text is heavily sanitized (punctuation removed) and matched against title, artist, genre arrays, and seller notes simultaneously.
 
 #### 3.4. "Like / Favorite" Engagement Loop
 * **Engagement & Save Utility:** Buyers can favorite/like any active listing to save it for future checkout consideration.
@@ -56,11 +54,11 @@ A localized, cross-platform mobile marketplace dedicated to second-hand physical
 
 ### 5. Monetization Strategy
 * **Marketplace Commission:** A fixed 3% to 5% processing fee deducted automatically from completed escrow transactions.
-* **Pro Subscription Tier:** A flat monthly/annual SaaS fee to unlock unlimited Spine OCR scanning, multi-channel bulk inventory management synchronization, and advanced seller analytics.
+* **Pro Subscription Tier:** A flat monthly/annual SaaS fee to unlock multi-channel bulk inventory management synchronization and advanced seller analytics.
 * **Compliance Split:** To conform to App Store guidelines, marketplace transactions for physical goods are processed directly via PayMongo (QR Ph/Cards), while digital Pro subscriptions are routed through native In-App Purchases (via RevenueCat) to avoid app rejection.
 
 ### 6. Cold Start & Launch Roadmap
 * **Phase 1 (Concierge Supply Seeding):** Physically visit targeted anchor brick-and-mortar record shops. Pre-populate their digital stores by manually scanning their backstock using the app's rapid scanning tools in exchange for lifetime premium access.
-* **Phase 2 (FB Group Migration):** Directly pitch high-volume sellers in local collector groups by presenting the time-saving properties of the Spine OCR scanner.
+* **Phase 2 (FB Group Migration):** Directly pitch high-volume sellers in local collector groups by presenting the time-saving properties of the Barcode Rapid-Scan Queue.
 * **Phase 3 (Database Pre-Caching & Wishlists):** Use the Discogs API to populate a searchable, rich music database before listings go live. Users can "Wishlist" unavailable items, creating a concentrated demand pool that auto-notifies buyers the second a copy is scanned into the system.
 * **Phase 4 (The Scheduled Drop):** Leverage anchor sellers to advertise coordinated, exclusive inventory "drops" on the platform to drive immediate user acquisition and high-velocity marketplace testing.

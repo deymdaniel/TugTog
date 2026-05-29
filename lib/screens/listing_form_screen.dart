@@ -9,10 +9,21 @@ class ListingFormScreen extends StatefulWidget {
   final String barcode;
   final Map<dynamic, dynamic> discogsData;
 
+  final String? initialPrice;
+  final String? initialCondition;
+  final String? initialGradingMethod;
+  final bool? initialDoesSkip;
+  final String? initialNotes;
+
   const ListingFormScreen({
     super.key,
     required this.barcode,
     required this.discogsData,
+    this.initialPrice,
+    this.initialCondition,
+    this.initialGradingMethod,
+    this.initialDoesSkip,
+    this.initialNotes,
   });
 
   @override
@@ -80,8 +91,18 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     _titleController = TextEditingController(text: title);
     _artistController = TextEditingController(text: artist);
     _yearController = TextEditingController(text: yearStr);
-    _priceController = TextEditingController();
-    _notesController = TextEditingController();
+    _priceController = TextEditingController(text: widget.initialPrice ?? '');
+    _notesController = TextEditingController(text: widget.initialNotes ?? '');
+    _tagController = TextEditingController();
+    _tagFocusNode = FocusNode();
+    
+    if (widget.initialCondition != null) {
+      _conditionGrade = widget.initialCondition!;
+    }
+    if (widget.initialGradingMethod != null) {
+      _gradingMethod = widget.initialGradingMethod!;
+    }
+    _doesSkip = widget.initialDoesSkip;
 
     _genres = List<String>.from(result['genre'] ?? []);
     _discogsId = result['id'] as int?;
@@ -400,6 +421,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
           'price': _priceController.text.isNotEmpty ? _priceController.text : null,
           'condition': _conditionGrade,
           'grading_method': _gradingMethod,
+          'does_skip': _doesSkip,
+          'notes': _notesController.text,
         });
       },
       child: Scaffold(

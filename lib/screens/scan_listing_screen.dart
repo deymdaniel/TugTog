@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
+import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'listing_form_screen.dart';
-import 'spine_ocr_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
   const ScanListingScreen({super.key});
@@ -534,6 +534,11 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                               ListingFormScreen(
                                                 barcode: item['barcode'],
                                                 discogsData: data,
+                                                initialPrice: item['price']?.toString(),
+                                                initialCondition: item['condition'],
+                                                initialGradingMethod: item['grading_method'],
+                                                initialDoesSkip: item['does_skip'],
+                                                initialNotes: item['notes'],
                                               ),
                                         ),
                                       ).then((result) {
@@ -549,6 +554,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                   result['condition'];
                                               item['grading_method'] =
                                                   result['grading_method'];
+                                              item['does_skip'] = result['does_skip'];
+                                              item['notes'] = result['notes'];
                                             });
                                           }
                                         }
@@ -787,9 +794,14 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                         context,
                                         MaterialPageRoute(
                                           builder: (context) =>
-                                              const ListingFormScreen(
+                                              ListingFormScreen(
                                                 barcode: '',
-                                                discogsData: {},
+                                                discogsData: const {},
+                                                initialPrice: item['price']?.toString(),
+                                                initialCondition: item['condition'],
+                                                initialGradingMethod: item['grading_method'],
+                                                initialDoesSkip: item['does_skip'],
+                                                initialNotes: item['notes'],
                                               ),
                                         ),
                                       ).then((result) {
@@ -805,6 +817,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                   result['condition'];
                                               item['grading_method'] =
                                                   result['grading_method'];
+                                              item['does_skip'] = result['does_skip'];
+                                              item['notes'] = result['notes'];
                                             });
                                           }
                                         }
@@ -939,14 +953,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                   );
                                 } else {
                                   setState(() => _showValidationErrors = false);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'All items ready to publish!',
-                                      ),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
+                                  _publishAll();
                                 }
                               },
                               style: ElevatedButton.styleFrom(
@@ -979,5 +986,92 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _publishAll() async {
+    final client = SupabaseService.instance.client;
+    final sellerId = client.auth.currentUser?.id;
+    if (sellerId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Error: Not logged in.'), backgroundColor: Colors.redAccent),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final allItems = [..._queuedItems, ..._manualItems];
+      for (final item in allItems) {
+        final data = item['data'] ?? {};
+        final results = data['results'] as List?;
+        final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
+        
+        final fullTitle = result['title'] as String? ?? 'Unknown Release';
+        String title = fullTitle;
+        String artist = 'Unknown Artist';
+        if (fullTitle.contains(' - ')) {
+          final parts = fullTitle.split(' - ');
+          artist = parts.first.trim();
+          title = parts.sublist(1).join(' - ').trim();
+        }
+
+        int? releaseYear;
+        final yearStr = result['year']?.toString();
+        if (yearStr != null) {
+           releaseYear = int.tryParse(yearStr);
+        }
+        
+        final genres = List<String>.from(result['genre'] ?? []);
+        final discogsId = result['id'] as int?;
+        final coverArtUrl = result['cover_image'] as String?;
+        final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();
+
+        await client.from('listings').insert({
+          'seller_id': sellerId,
+          'title': title,
+          'artist': artist,
+          'media_type': 'CD',
+          'release_year': releaseYear,
+          'genre': genres,
+          'barcode': item['barcode'],
+          'condition_grade': item['condition'],
+          'grading_method': item['grading_method'],
+          'price_cents': priceCents,
+          'quantity': 1,
+          'cover_art_url': coverArtUrl,
+          'discogs_id': discogsId,
+          'is_sold': false,
+          'does_skip': item['does_skip'],
+          'notes': item['notes'] ?? '',
+        });
+      }
+
+      setState(() {
+        _queuedItems.clear();
+        _manualItems.clear();
+        _isLoading = false;
+        _showValidationErrors = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully published ${allItems.length} listings!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error publishing listings: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
   }
 }
