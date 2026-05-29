@@ -16,6 +16,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  bool _isAddButtonPressed = false;
 
   final List<Widget> _screens = const [
     MarketplaceFeedScreen(),
@@ -31,7 +32,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // IndexedStack preserves state of tabs (especially scanner camera)
+          // Instant IndexedStack preserves state of tabs
           IndexedStack(index: _currentIndex, children: _screens),
 
           // Floating Frosted Glass Bottom Navigation Bar & List Button
@@ -90,33 +91,52 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
                 // Colored Circle (List)
                 GestureDetector(
+                  onTapDown: (_) => setState(() => _isAddButtonPressed = true),
+                  onTapUp: (_) => setState(() => _isAddButtonPressed = false),
+                  onTapCancel: () => setState(() => _isAddButtonPressed = false),
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (context) => const ScanListingScreen(),
+                      PageRouteBuilder(
+                        pageBuilder: (context, animation, secondaryAnimation) => const ScanListingScreen(),
+                        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                          const begin = Offset(0.0, 1.0); // Slide up from bottom
+                          const end = Offset.zero;
+                          const curve = Curves.easeOutCubic;
+                          final tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                          return SlideTransition(
+                            position: animation.drive(tween),
+                            child: child,
+                          );
+                        },
+                        transitionDuration: const Duration(milliseconds: 300),
                       ),
                     );
                   },
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(36),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                      child: Container(
-                        height: 72,
-                        width: 72,
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3),
-                            width: 1,
+                  child: AnimatedScale(
+                    scale: _isAddButtonPressed ? 0.85 : 1.0,
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeOutBack,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(36),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                        child: Container(
+                          height: 72,
+                          width: 72,
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3),
+                              width: 1,
+                            ),
                           ),
-                        ),
-                        child: Icon(
-                          LucideIcons.plus,
-                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                          size: 26,
+                          child: Icon(
+                            LucideIcons.plus,
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            size: 26,
+                          ),
                         ),
                       ),
                     ),

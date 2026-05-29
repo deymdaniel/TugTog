@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/bouncing_button.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -240,11 +241,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
 
                   // Actions
-                  ElevatedButton(
+                  BouncingButton(
                     onPressed: _isLoading ? null : _handleAuth,
                     child: _isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : Text(_isSignUp ? 'SIGN UP' : 'SIGN IN'),
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(_isSignUp ? 'SIGN UP' : 'SIGN IN', style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(height: 16),
 

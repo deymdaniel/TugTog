@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/bouncing_button.dart';
 
 class ListingFormScreen extends StatefulWidget {
   final String barcode;
@@ -14,6 +15,7 @@ class ListingFormScreen extends StatefulWidget {
   final String? initialGradingMethod;
   final bool? initialDoesSkip;
   final String? initialNotes;
+  final List<String>? initialGenres;
 
   const ListingFormScreen({
     super.key,
@@ -24,6 +26,7 @@ class ListingFormScreen extends StatefulWidget {
     this.initialGradingMethod,
     this.initialDoesSkip,
     this.initialNotes,
+    this.initialGenres,
   });
 
   @override
@@ -104,7 +107,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     }
     _doesSkip = widget.initialDoesSkip;
 
-    _genres = List<String>.from(result['genre'] ?? []);
+    if (widget.initialGenres != null && widget.initialGenres!.isNotEmpty) {
+      _genres = List<String>.from(widget.initialGenres!);
+    } else {
+      _genres = List<String>.from(result['genre'] ?? []);
+    }
     _discogsId = result['id'] as int?;
 
     final coverArtUrl = result['cover_image'] as String?;
@@ -423,6 +430,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
           'grading_method': _gradingMethod,
           'does_skip': _doesSkip,
           'notes': _notesController.text,
+          'genres': _genres,
         });
       },
       child: Scaffold(
@@ -813,10 +821,17 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                   ),
 
                 // Submit Button
-                ElevatedButton(
+                BouncingButton(
                   onPressed: _isSubmitting ? null : _publishListing,
                   child: _isSubmitting
-                      ? const CircularProgressIndicator(color: Colors.white)
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
                       : const Text(
                           'PUBLISH LISTING',
                           style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5),

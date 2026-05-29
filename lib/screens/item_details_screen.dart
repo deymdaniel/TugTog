@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'checkout_screen.dart';
 
@@ -400,15 +401,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         ],
                       ),
                     ),
-                    ElevatedButton(
+                    BouncingButton(
                       onPressed: () {
                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Follow feature coming soon!')));
                       },
-                      style: ElevatedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        minimumSize: Size.zero,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      borderRadius: 20,
                       child: const Text('Follow', style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
@@ -481,7 +479,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             ),
             const SizedBox(width: 24),
             Expanded(
-              child: ElevatedButton(
+              child: BouncingButton(
                 onPressed: () {
                   final user = SupabaseService.instance.client.auth.currentUser;
                   if (user == null) {
@@ -498,10 +496,8 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     ),
                   );
                 },
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                borderRadius: 12,
                 child: const Text('BUY NOW', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ),
             ),

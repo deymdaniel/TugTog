@@ -5,6 +5,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/bouncing_button.dart';
 import 'listing_form_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
@@ -32,6 +33,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   // Local state for the queues
   final List<Map<String, dynamic>> _queuedItems = [];
   final List<Map<String, dynamic>> _manualItems = [];
+
+  int get totalItems => _queuedItems.length + _manualItems.length;
 
   @override
   void initState() {
@@ -539,6 +542,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                 initialGradingMethod: item['grading_method'],
                                                 initialDoesSkip: item['does_skip'],
                                                 initialNotes: item['notes'],
+                                                initialGenres: item['genres'] != null ? List<String>.from(item['genres']) : null,
                                               ),
                                         ),
                                       ).then((result) {
@@ -556,6 +560,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                   result['grading_method'];
                                               item['does_skip'] = result['does_skip'];
                                               item['notes'] = result['notes'];
+                                              item['title'] = result['title'];
+                                              item['artist'] = result['artist'];
+                                              item['genres'] = result['genres'];
                                             });
                                           }
                                         }
@@ -802,6 +809,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                 initialGradingMethod: item['grading_method'],
                                                 initialDoesSkip: item['does_skip'],
                                                 initialNotes: item['notes'],
+                                                initialGenres: item['genres'] != null ? List<String>.from(item['genres']) : null,
                                               ),
                                         ),
                                       ).then((result) {
@@ -819,6 +827,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                   result['grading_method'];
                                               item['does_skip'] = result['does_skip'];
                                               item['notes'] = result['notes'];
+                                              item['title'] = result['title'];
+                                              item['artist'] = result['artist'];
+                                              item['genres'] = result['genres'];
                                             });
                                           }
                                         }
@@ -925,56 +936,57 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                           const SizedBox(height: 20),
                           if (_queuedItems.isNotEmpty ||
                               _manualItems.isNotEmpty)
-                            ElevatedButton(
-                              onPressed: () {
-                                bool hasErrors = false;
-                                for (var item in _queuedItems) {
-                                  if (item['price'] == null ||
-                                      item['condition'] == null ||
-                                      item['grading_method'] == null)
-                                    hasErrors = true;
-                                }
-                                for (var item in _manualItems) {
-                                  if (item['price'] == null ||
-                                      item['condition'] == null ||
-                                      item['grading_method'] == null)
-                                    hasErrors = true;
-                                }
+                            BouncingButton(
+                              onPressed: _isLoading
+                                  ? null
+                                  : () {
+                                      bool hasErrors = false;
+                                      for (var item in _queuedItems) {
+                                        if (item['price'] == null ||
+                                            item['condition'] == null ||
+                                            item['grading_method'] == null) {
+                                          hasErrors = true;
+                                        }
+                                      }
+                                      for (var item in _manualItems) {
+                                        if (item['price'] == null ||
+                                            item['condition'] == null ||
+                                            item['grading_method'] == null) {
+                                          hasErrors = true;
+                                        }
+                                      }
 
-                                if (hasErrors) {
-                                  setState(() => _showValidationErrors = true);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Please add missing info to highlighted listings.',
+                                      if (hasErrors) {
+                                        setState(() => _showValidationErrors = true);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Please add missing info to highlighted listings.',
+                                            ),
+                                            backgroundColor: Colors.redAccent,
+                                          ),
+                                        );
+                                      } else {
+                                        setState(() => _showValidationErrors = false);
+                                        _publishAll();
+                                      }
+                                    },
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
                                       ),
-                                      backgroundColor: Colors.redAccent,
+                                    )
+                                  : Text(
+                                      'List $totalItems Items',
+                                      style: const TextStyle(
+                                          fontSize: 16, fontWeight: FontWeight.bold),
                                     ),
-                                  );
-                                } else {
-                                  setState(() => _showValidationErrors = false);
-                                  _publishAll();
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                              child: Text(
-                                'LIST ALL (${_queuedItems.length + _manualItems.length})',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1,
-                                ),
-                              ),
                             ),
-                          const SizedBox(height: 40),
+                          const SizedBox(height: 100),
                         ],
                       ),
                     ),
@@ -1008,13 +1020,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
         
         final fullTitle = result['title'] as String? ?? 'Unknown Release';
-        String title = fullTitle;
-        String artist = 'Unknown Artist';
+        String parsedTitle = fullTitle;
+        String parsedArtist = 'Unknown Artist';
         if (fullTitle.contains(' - ')) {
           final parts = fullTitle.split(' - ');
-          artist = parts.first.trim();
-          title = parts.sublist(1).join(' - ').trim();
+          parsedArtist = parts.first.trim();
+          parsedTitle = parts.sublist(1).join(' - ').trim();
         }
+        
+        final title = item['title'] ?? parsedTitle;
+        final artist = item['artist'] ?? parsedArtist;
 
         int? releaseYear;
         final yearStr = result['year']?.toString();
@@ -1022,7 +1037,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
            releaseYear = int.tryParse(yearStr);
         }
         
-        final genres = List<String>.from(result['genre'] ?? []);
+        final genres = item['genres'] != null ? List<String>.from(item['genres']) : List<String>.from(result['genre'] ?? []);
         final discogsId = result['id'] as int?;
         final coverArtUrl = result['cover_image'] as String?;
         final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();

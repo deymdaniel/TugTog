@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/bouncing_button.dart';
 import 'order_status_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -420,12 +421,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               // Action button
               _isSubmitting
                   ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton.icon(
+                  : BouncingButton(
                       onPressed: _proceedToPayment,
-                      icon: const Icon(LucideIcons.creditCard),
-                      label: const Text('PROCEED TO PAYMENT'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(LucideIcons.creditCard, size: 20),
+                          SizedBox(width: 8),
+                          Text('PROCEED TO PAYMENT'),
+                        ],
                       ),
                     ),
             ],
