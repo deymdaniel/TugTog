@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
-import 'listing_detail_screen.dart';
+import 'item_details_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -22,7 +22,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Set<String> _favoritedIds = {};
   String? _selectedGenre;
   final List<String> _genres = const [
-    'Rock', 'Electronic', 'Pop', 'Jazz', 'Funk / Soul', 'Hip Hop', 'Classical', 'Reggae', 'Blues'
+    'Rock', 'Pop', 'Hip Hop', 'Electronic', 'Jazz', 'R&B / Soul', 'Classical', 'Blues', 
+    'Reggae', 'Funk', 'Country', 'Folk', 'Metal', 'Punk', 'Alternative', 'Indie', 
+    'Post-Hardcore', 'Latin', 'World', 'Soundtrack', 'Experimental', 'Ambient', 'Ska', 'Disco', 
+    'Gospel', 'Vocal', 'K-Pop', 'J-Pop', 'New Age'
   ];
   bool _isLoading = true;
   bool _isFeedsLoading = true;
@@ -189,20 +192,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<Map<String, dynamic>> get _filteredListings {
     var list = _listings;
+    
+    // Normalization helper: removes punctuation and standardizes spacing
+    String sanitize(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+
     if (_selectedGenre != null) {
+      final genreQuery = sanitize(_selectedGenre!);
       list = list.where((l) {
-        final genres = List<String>.from(l['genre'] ?? []);
-        return genres.contains(_selectedGenre);
+        final genresList = List<String>.from(l['genre'] ?? []).map((g) => sanitize(g)).toList();
+        final notes = sanitize(l['notes'] as String? ?? '');
+        return genresList.contains(genreQuery) || notes.contains(genreQuery);
       }).toList();
     }
 
-    final query = _searchController.text.trim().toLowerCase();
+    final query = sanitize(_searchController.text);
     if (query.isEmpty) return list;
 
     return list.where((l) {
-      final title = (l['title'] as String? ?? '').toLowerCase();
-      final artist = (l['artist'] as String? ?? '').toLowerCase();
-      return title.contains(query) || artist.contains(query);
+      final title = sanitize(l['title'] as String? ?? '');
+      final artist = sanitize(l['artist'] as String? ?? '');
+      final notes = sanitize(l['notes'] as String? ?? '');
+      final genresList = List<String>.from(l['genre'] ?? []).map((g) => sanitize(g)).toList();
+      
+      return title.contains(query) || 
+             artist.contains(query) || 
+             notes.contains(query) || 
+             genresList.any((g) => g.contains(query));
     }).toList();
   }
 
@@ -256,23 +271,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   controller: _searchController,
                   onChanged: (val) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'Try searching "Jordan Shoes"',
+                    hintText: 'Search artists, albums, genres, tags...',
                     prefixIcon: const Icon(LucideIcons.search, size: 20),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_searchController.text.isNotEmpty)
-                          IconButton(
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
                             icon: const Icon(LucideIcons.x, size: 16),
                             onPressed: () {
                               _searchController.clear();
                               setState(() {});
                             },
-                          ),
-                        const Icon(LucideIcons.mic, size: 20),
-                        const SizedBox(width: 12),
-                      ],
-                    ),
+                          )
+                        : null,
                     filled: true,
                     fillColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
                     border: OutlineInputBorder(
@@ -352,7 +361,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           child: Text(_errorMessage!, textAlign: TextAlign.center),
                         ),
                       )
-                    : _filteredListings.isEmpty
+                    : showHomepage 
+                        ? _buildEmptyState(isDark)
+                        : _filteredListings.isEmpty
                             ? const Center(child: Text('No albums matching filters.'))
                             : GridView.builder(
                                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), // Padding to clear floating nav bar
@@ -374,180 +385,242 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildListingCard(Map<String, dynamic> l, bool isDark, bool isIOS) {
+  Widget _buildEmptyState(bool isDark) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.tag, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
+              const SizedBox(width: 8),
+              const Text(
+                'BROWSE BY GENRE',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 12,
+            children: _genres.map((genre) {
+              return ActionChip(
+                label: Text(genre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                backgroundColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                onPressed: () {
+                  setState(() {
+                    _selectedGenre = genre;
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildListingCard(Map<String, dynamic> l, bool isDark, bool isIOS, {String? heroTagPrefix}) {
     final double price = (l['price_cents'] as int) / 100;
     final coverUrl = l['cover_art_url'] as String?;
     final title = l['title'] as String? ?? '';
     final artist = l['artist'] as String? ?? '';
     final mediaType = l['media_type'] as String? ?? 'CD';
-    final grade = l['condition_grade'] as String? ?? 'VG+';
+    String grade = l['condition_grade'] as String? ?? 'VG+';
+    if (grade.contains('(') && grade.contains(')')) {
+      grade = grade.split('(').last.replaceAll(')', '').trim();
+    }
+    final gradingMethod = l['grading_method'] as String?;
+    final doesSkip = l['does_skip'] as bool?;
+    
     final profiles = l['profiles'] as Map?;
     final sellerName = profiles != null ? (profiles['username'] as String? ?? 'seller') : 'seller';
+    
     final listingId = l['id'] as String;
     final isFavorited = _favoritedIds.contains(listingId);
+    
+    int favoriteCount = 0;
+    final favoritesData = l['favorites'];
+    if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
+      favoriteCount = favoritesData[0]['count'] as int? ?? 0;
+    }
+    if (isFavorited && favoriteCount == 0) favoriteCount = 1;
 
-    // Discogs token/headers setup for authenticated network images
     const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
     final Map<String, String> imageHeaders = {
       if (discogsToken.isNotEmpty) 'Authorization': 'Discogs token=$discogsToken',
       'User-Agent': 'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)',
     };
 
+    final String heroTag = heroTagPrefix != null ? '${heroTagPrefix}_${l['id']}' : 'explore_cover_${l['id']}';
+
     return Card(
+      elevation: 0,
+      color: isDark ? AppColors.darkSurface : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () async {
           await Navigator.push(
             context,
             isIOS
-                ? CupertinoPageRoute(builder: (context) => ListingDetailScreen(listing: l))
-                : MaterialPageRoute(builder: (context) => ListingDetailScreen(listing: l)),
+                ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag))
+                : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag)),
           );
           _fetchFavorites();
         },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Cover Image with Favorite Button
             Expanded(
-              child: Container(
-                margin: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    coverUrl != null
-                        ? Hero(
-                            tag: 'cover_${l['id']}',
-                            child: Image.network(
-                              coverUrl,
-                              headers: imageHeaders,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, err, stack) => const Icon(LucideIcons.disc, size: 48),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  coverUrl != null
+                      ? Hero(
+                          tag: heroTag,
+                          child: Image.network(
+                            coverUrl,
+                            headers: imageHeaders,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, err, stack) => Container(
+                              color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                              child: const Icon(LucideIcons.disc, size: 48),
                             ),
-                          )
-                        : const Icon(LucideIcons.disc, size: 48),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: IconButton(
-                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          padding: EdgeInsets.zero,
-                          icon: Icon(
-                            isFavorited ? Icons.favorite : Icons.favorite_border,
-                            color: isFavorited ? Colors.redAccent : Colors.grey.shade400,
-                            size: 18,
                           ),
-                          onPressed: () => _toggleFavorite(listingId),
+                        )
+                      : Container(
+                          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                          child: const Icon(LucideIcons.disc, size: 48),
+                        ),
+                  
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: () => _toggleFavorite(listingId),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.65),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white24, width: 0.5),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isFavorited ? Icons.favorite : Icons.favorite_border,
+                              color: isFavorited ? Colors.redAccent : Colors.white,
+                              size: 14,
+                            ),
+                            if (favoriteCount > 0) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                '$favoriteCount',
+                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ]
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            
-            // Text Details
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  Text(
-                    artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 6),
-                  
-                  // Media Type + Condition Badges
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          mediaType,
-                          style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                            width: 1,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          grade,
-                          style: TextStyle(
-                            fontSize: 8, 
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  
-                  // Price and Seller details
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '₱${price.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          '@$sellerName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(fontSize: 8, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
             ),
+            
+            Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        ),
+                        Text(
+                          artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        _buildMicroBadge(mediaType, isDark, primary: false),
+                        _buildMicroBadge(grade, isDark, primary: true),
+                        if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null))
+                          _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
+                        if (doesSkip != null)
+                          _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '₱${price.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '@$sellerName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMicroBadge(String text, bool isDark, {bool primary = false, Color? color}) {
+    final bgColor = primary 
+      ? (isDark ? AppColors.darkPrimary.withOpacity(0.15) : AppColors.primary.withOpacity(0.1))
+      : (isDark ? Colors.white10 : Colors.black.withOpacity(0.05));
+    final textColor = color ?? (primary 
+      ? (isDark ? AppColors.darkPrimary : AppColors.primary)
+      : (isDark ? Colors.grey.shade300 : Colors.grey.shade800));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(4),
+        border: primary ? Border.all(color: textColor.withOpacity(0.5), width: 0.5) : null,
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
       ),
     );
   }
