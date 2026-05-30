@@ -33,8 +33,11 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     
     final coverUrl = widget.listing['cover_art_url'] as String?;
     final extraImages = List<String>.from(widget.listing['image_urls'] ?? []);
-    if (coverUrl != null && coverUrl.isNotEmpty) _carouselImages.add(coverUrl);
-    _carouselImages.addAll(extraImages.where((url) => url.isNotEmpty));
+    if (extraImages.isNotEmpty) {
+      _carouselImages.addAll(extraImages.where((url) => url.isNotEmpty));
+    } else if (coverUrl != null && coverUrl.isNotEmpty) {
+      _carouselImages.add(coverUrl);
+    }
     
     _fetchSellerRating();
   }

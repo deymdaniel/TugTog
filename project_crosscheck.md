@@ -32,7 +32,7 @@ This report audits the TugTog codebase against the specifications outlined in [p
 | **Condition Grading** | Goldmine grid (Mint, VG+, Good); explicit Play-Tested vs Visual tag requirement. | ✅ COMPLETED | `listing_form_screen.dart` |
 | **Discogs Auth Headers** | Auth header (`Discogs token=<token>`) + custom non-generic `User-Agent`. | ✅ COMPLETED | `discogs_queue_service.dart` |
 | **Authenticated Images** | Pass uniform auth headers directly into image loading network configurations. | ✅ COMPLETED | Various Network Image configurations |
-| **Listing Image Uploads** | Upload 1-5 photos to Supabase Storage (`listing_images`) before saving to DB. | ⏳ PENDING | `listing_form_screen.dart` (Needs Update) |
+| **Listing Image Uploads** | Upload 1-5 photos to Supabase Storage (`listing_images`) before saving to DB. | ✅ COMPLETED | `listing_form_screen.dart` |
 
 ---
 

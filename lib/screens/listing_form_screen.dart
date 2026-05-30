@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 
 class ListingFormScreen extends StatefulWidget {
@@ -64,8 +67,16 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   @override
   void initState() {
     super.initState();
-    _tagController = TextEditingController();
+    _tagController = TextEditingController(text: '\u200B');
     _tagFocusNode = FocusNode();
+    _tagFocusNode.addListener(() {
+      if (!_tagFocusNode.hasFocus) {
+        final text = _tagController.text.replaceAll('\u200B', '').trim();
+        if (text.isNotEmpty) {
+          _onTagChanged('${_tagController.text} ');
+        }
+      }
+    });
     _parseDiscogsData();
   }
 
@@ -96,8 +107,6 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     _yearController = TextEditingController(text: yearStr);
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
     _notesController = TextEditingController(text: widget.initialNotes ?? '');
-    _tagController = TextEditingController();
-    _tagFocusNode = FocusNode();
     
     if (widget.initialCondition != null) {
       _conditionGrade = widget.initialCondition!;
@@ -124,10 +133,81 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     final int remaining = 5 - _images.length;
     if (remaining <= 0) return;
     
-    final List<XFile> pickedFiles = await _picker.pickMultiImage();
-    if (pickedFiles.isNotEmpty) {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Take Photos (Continuous)'),
+              onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Gallery'),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (action == null) return;
+
+    if (action == 'camera') {
+      final List<XFile>? cameraPhotos = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => InAppCameraScreen(maxPhotos: remaining),
+        ),
+      );
+      if (cameraPhotos != null && cameraPhotos.isNotEmpty) {
+        setState(() {
+          _images.addAll(cameraPhotos);
+        });
+      }
+      return;
+    }
+
+    // Gallery flow
+    final files = await _picker.pickMultiImage();
+    if (files.isEmpty) return;
+    
+    List<XFile> pickedFiles = files.take(remaining).toList();
+
+    List<XFile> croppedFiles = [];
+    for (var file in pickedFiles) {
+      final croppedFile = await ImageCropper().cropImage(
+        sourcePath: file.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        compressQuality: 70,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Crop Photo',
+            toolbarColor: AppColors.primary,
+            toolbarWidgetColor: Colors.white,
+            initAspectRatio: CropAspectRatioPreset.square,
+            lockAspectRatio: true,
+          ),
+          IOSUiSettings(
+            title: 'Crop Photo',
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
+          ),
+        ],
+      );
+
+      if (croppedFile != null) {
+        croppedFiles.add(XFile(croppedFile.path));
+      }
+    }
+
+    if (croppedFiles.isNotEmpty) {
       setState(() {
-        _images.addAll(pickedFiles.take(remaining));
+        _images.addAll(croppedFiles);
       });
     }
   }
@@ -172,14 +252,30 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   }
 
   void _onTagChanged(String val) {
+    if (val.isEmpty) {
+      if (_genres.isNotEmpty) {
+        final lastTag = _genres.last;
+        setState(() {
+          _genres.removeLast();
+        });
+        _tagController.text = '\u200B$lastTag';
+        _tagController.selection = TextSelection.fromPosition(TextPosition(offset: _tagController.text.length));
+      } else {
+        _tagController.text = '\u200B';
+        _tagController.selection = TextSelection.fromPosition(const TextPosition(offset: 1));
+      }
+      return;
+    }
+
     if (val.endsWith(' ')) {
-      final tag = val.trim();
+      final tag = val.replaceAll('\u200B', '').trim();
       if (tag.isNotEmpty && !_genres.contains(tag)) {
         setState(() {
           _genres.add(tag);
         });
       }
-      _tagController.clear();
+      _tagController.text = '\u200B';
+      _tagController.selection = TextSelection.fromPosition(const TextPosition(offset: 1));
     }
   }
 
@@ -220,9 +316,27 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       final priceCents = (double.parse(_priceController.text) * 100).toInt();
       final releaseYear = int.tryParse(_yearController.text);
 
-      // TODO: Handle Supabase Storage upload for local XFiles in _images here.
-      // For now, we extract only the network URLs for the DB payload.
-      List<String> imageUrls = _images.whereType<String>().toList();
+      List<String> imageUrls = [];
+      
+      for (int i = 0; i < _images.length; i++) {
+        final img = _images[i];
+        if (img is String) {
+          imageUrls.add(img);
+        } else if (img is XFile) {
+          final fileExt = img.path.split('.').last.toLowerCase();
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final filePath = '$sellerId/${timestamp}_$i.$fileExt';
+          
+          await client.storage.from('listing_images').upload(
+            filePath,
+            File(img.path),
+          );
+          
+          final publicUrl = client.storage.from('listing_images').getPublicUrl(filePath);
+          imageUrls.add(publicUrl);
+        }
+      }
+
       String? primaryCoverArt = imageUrls.isNotEmpty ? imageUrls.first : null;
 
       // 2. Perform insert query

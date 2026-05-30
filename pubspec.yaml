@@ -47,6 +47,8 @@ dependencies:
   image_picker: ^1.2.2
   url_launcher: ^6.3.2
   dotted_border: ^3.1.0
+  image_cropper: ^12.2.1
+  image: ^4.8.0
 
 dev_dependencies:
   flutter_test:
