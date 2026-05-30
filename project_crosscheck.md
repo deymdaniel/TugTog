@@ -33,6 +33,7 @@ This report audits the TugTog codebase against the specifications outlined in [p
 | **Discogs Auth Headers** | Auth header (`Discogs token=<token>`) + custom non-generic `User-Agent`. | ✅ COMPLETED | `discogs_queue_service.dart` |
 | **Authenticated Images** | Pass uniform auth headers directly into image loading network configurations. | ✅ COMPLETED | Various Network Image configurations |
 | **Listing Image Uploads** | Upload 1-5 photos to Supabase Storage (`listing_images`) before saving to DB. | ✅ COMPLETED | `listing_form_screen.dart` |
+| **High-Velocity Bulk Listing** | Multi-select queue, batch actions, glassy action bar, defaults configurator. | ✅ COMPLETED | `scan_listing_screen.dart` |
 
 ---
 

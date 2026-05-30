@@ -20,6 +20,7 @@ class ListingFormScreen extends StatefulWidget {
   final bool? initialDoesSkip;
   final String? initialNotes;
   final List<String>? initialGenres;
+  final String? initialCustomImage;
 
   const ListingFormScreen({
     super.key,
@@ -31,6 +32,7 @@ class ListingFormScreen extends StatefulWidget {
     this.initialDoesSkip,
     this.initialNotes,
     this.initialGenres,
+    this.initialCustomImage,
   });
 
   @override
@@ -124,9 +126,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     }
     _discogsId = result['id'] as int?;
 
-    final coverArtUrl = result['cover_image'] as String?;
-    if (coverArtUrl != null && coverArtUrl.isNotEmpty) {
-      _images.add(coverArtUrl);
+    if (widget.initialCustomImage != null) {
+      _images.add(XFile(widget.initialCustomImage!));
+    } else {
+      final coverArtUrl = result['cover_image'] as String?;
+      if (coverArtUrl != null && coverArtUrl.isNotEmpty) {
+        _images.add(coverArtUrl);
+      }
     }
   }
 

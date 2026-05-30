@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:camera/camera.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:image/image.dart' as img;
@@ -100,6 +101,7 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
         setState(() {
           _capturedImages.add(XFile(processedPath));
         });
+        HapticFeedback.mediumImpact();
       }
     } catch (e) {
       if (mounted) {
@@ -159,27 +161,7 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildGlassButton(LucideIcons.arrowLeft, () => Navigator.pop(context, <XFile>[])),
-                  if (_capturedImages.isNotEmpty)
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context, _capturedImages),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: AppColors.primary.withOpacity(0.5)),
-                            ),
-                            child: const Text('Done', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 48), // Placeholder to balance layout
+                  const SizedBox(width: 48),
                 ],
               ),
             ),
@@ -287,40 +269,85 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
             // Shutter Area
             Container(
               height: 140,
-              alignment: Alignment.center,
-              child: _capturedImages.length >= widget.maxPhotos
-                  ? const Text('Max photos reached', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold))
-                  : GestureDetector(
-                      onTap: _takePhoto,
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withOpacity(0.1),
-                          border: Border.all(color: Colors.white.withOpacity(0.4), width: 4),
-                        ),
-                        child: Center(
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: _isProcessing ? Colors.white30 : Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                if (!_isProcessing)
-                                  BoxShadow(
-                                    color: Colors.white.withOpacity(0.3),
-                                    blurRadius: 15,
-                                    spreadRadius: 2,
-                                  ),
-                              ],
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Center: Shutter Button or Done Button
+                  _capturedImages.length >= widget.maxPhotos
+                      ? GestureDetector(
+                          onTap: () => Navigator.pop(context, _capturedImages),
+                          child: ClipOval(
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                              child: Container(
+                                padding: const EdgeInsets.all(24),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withOpacity(0.2),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: AppColors.primary.withOpacity(0.5), width: 2),
+                                ),
+                                child: const Icon(LucideIcons.check, color: AppColors.primary, size: 40),
+                              ),
                             ),
-                            child: _isProcessing ? const CircularProgressIndicator(color: AppColors.primary) : null,
+                          ),
+                        )
+                      : GestureDetector(
+                          onTap: _takePhoto,
+                          child: Container(
+                            width: 84,
+                            height: 84,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withOpacity(0.1),
+                              border: Border.all(color: Colors.white.withOpacity(0.4), width: 4),
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: _isProcessing ? Colors.white30 : Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    if (!_isProcessing)
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.3),
+                                        blurRadius: 15,
+                                        spreadRadius: 2,
+                                      ),
+                                  ],
+                                ),
+                                child: _isProcessing ? const CircularProgressIndicator(color: AppColors.primary) : null,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                  // Right: Done Button (if has images but not maxed)
+                  if (_capturedImages.isNotEmpty && _capturedImages.length < widget.maxPhotos)
+                    Positioned(
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context, _capturedImages),
+                        child: ClipOval(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withOpacity(0.2),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.primary.withOpacity(0.5)),
+                              ),
+                              child: const Icon(LucideIcons.check, color: AppColors.primary, size: 32),
+                            ),
                           ),
                         ),
                       ),
                     ),
+                ],
+              ),
             ),
           ],
         ),

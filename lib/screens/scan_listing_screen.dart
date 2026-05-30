@@ -7,6 +7,13 @@ import 'package:tugtog/services/discogs_queue_service.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/models/scan_defaults.dart';
+import 'package:tugtog/widgets/scan_defaults_configurator.dart';
+import 'package:tugtog/widgets/queue_item_card.dart';
+import 'package:tugtog/widgets/batch_action_bar.dart';
+import 'package:tugtog/screens/in_app_camera_screen.dart';
+import 'package:camera/camera.dart';
+import 'dart:io';
 import 'listing_form_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
@@ -30,6 +37,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   String? _loadingStatus;
   String? _errorMessage;
   String? _lastScannedBarcode;
+
+  ScanDefaults? _scanDefaults;
+  final Set<int> _selectedIndexes = {};
 
   // Local state for the queues
   final List<Map<String, dynamic>> _queuedItems = [];
@@ -100,8 +110,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           'barcode': response.barcode,
           'data': response.data,
           'scannedAt': DateTime.now(),
+          'price': _scanDefaults?.price,
+          'condition': _scanDefaults?.condition,
+          'grading_method': _scanDefaults?.gradingMethod,
+          'notes': _scanDefaults?.notes,
         });
       });
+
+      if (_scanDefaults?.takePhotoAfterScan == true) {
+        _editPhoto(0);
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -116,6 +134,359 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
       });
       _scannerController.start();
     }
+  }
+
+  void _editPrice(int index, String? initialPrice) {
+    HapticFeedback.selectionClick();
+    final controller = TextEditingController(text: initialPrice ?? '');
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return Container(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 24,
+            right: 24,
+            top: 24,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Set Price',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  autofocus: true,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    prefixText: '₱ ',
+                    filled: true,
+                    fillColor: isDark
+                        ? Colors.white.withOpacity(0.05)
+                        : Colors.black.withOpacity(0.03),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onSubmitted: (val) {
+                    Navigator.pop(context, val);
+                  },
+                ),
+                const SizedBox(height: 24),
+                BouncingButton(
+                  onPressed: () {
+                    Navigator.pop(context, controller.text);
+                  },
+                  child: const Text('SAVE PRICE'),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        );
+      },
+    ).then((value) {
+      if (value != null) {
+        setState(() {
+          _queuedItems[index]['price'] = value.toString().isEmpty ? null : double.tryParse(value);
+        });
+      }
+    });
+  }
+
+  void _editCondition(int index, String? initialCondition) {
+    HapticFeedback.selectionClick();
+    final grades = [
+      'Mint (M)',
+      'Near Mint (NM)',
+      'Very Good Plus (VG+)',
+      'Very Good (VG)',
+      'Good (G)',
+      'Fair (F)',
+      'Poor (P)'
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Set Condition',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: grades.map((grade) {
+                    final isSelected = grade == initialCondition;
+                    return InkWell(
+                      onTap: () {
+                        Navigator.pop(context, grade);
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary
+                              : (isDark
+                                  ? Colors.white.withOpacity(0.05)
+                                  : Colors.black.withOpacity(0.03)),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          grade,
+                          style: TextStyle(
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark ? Colors.white70 : Colors.black87),
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
+    ).then((value) {
+      if (value != null) {
+        setState(() {
+          _queuedItems[index]['condition'] = value;
+        });
+      }
+    });
+  }
+
+  void _editPhoto(int index) async {
+    HapticFeedback.selectionClick();
+    _scannerController.stop();
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const InAppCameraScreen(maxPhotos: 1),
+      ),
+    );
+    _scannerController.start();
+
+    if (result != null && result is List<XFile> && result.isNotEmpty) {
+      setState(() {
+        _queuedItems[index]['custom_image'] = result.first.path;
+      });
+    }
+  }
+
+  void _batchEditPrice() {
+    HapticFeedback.selectionClick();
+    final controller = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return Container(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 24,
+            right: 24,
+            top: 24,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Set Price for Selected',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  autofocus: true,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    prefixText: '₱ ',
+                    filled: true,
+                    fillColor: isDark
+                        ? Colors.white.withOpacity(0.05)
+                        : Colors.black.withOpacity(0.03),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onSubmitted: (val) {
+                    Navigator.pop(context, val);
+                  },
+                ),
+                const SizedBox(height: 24),
+                BouncingButton(
+                  onPressed: () {
+                    Navigator.pop(context, controller.text);
+                  },
+                  child: Text('APPLY TO ${_selectedIndexes.length} ITEMS'),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        );
+      },
+    ).then((value) {
+      if (value != null && value.toString().isNotEmpty) {
+        final price = double.tryParse(value.toString());
+        setState(() {
+          for (final index in _selectedIndexes) {
+            _queuedItems[index]['price'] = price;
+          }
+          _selectedIndexes.clear();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Price applied to selected items')),
+        );
+      }
+    });
+  }
+
+  void _batchEditCondition() {
+    HapticFeedback.selectionClick();
+    final grades = [
+      'Mint (M)',
+      'Near Mint (NM)',
+      'Very Good Plus (VG+)',
+      'Very Good (VG)',
+      'Good (G)',
+      'Fair (F)',
+      'Poor (P)'
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF18181B) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Set Condition for Selected',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: grades.map((grade) {
+                    return InkWell(
+                      onTap: () {
+                        Navigator.pop(context, grade);
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withOpacity(0.05)
+                              : Colors.black.withOpacity(0.03),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          grade,
+                          style: TextStyle(
+                            color: isDark ? Colors.white70 : Colors.black87,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
+    ).then((value) {
+      if (value != null) {
+        setState(() {
+          for (final index in _selectedIndexes) {
+            _queuedItems[index]['condition'] = value;
+          }
+          _selectedIndexes.clear();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Condition applied to selected items')),
+        );
+      }
+    });
+  }
+
+  void _batchDelete() {
+    HapticFeedback.lightImpact();
+    setState(() {
+      final sortedIndexes = _selectedIndexes.toList()..sort((a, b) => b.compareTo(a));
+      for (final index in sortedIndexes) {
+        _queuedItems.removeAt(index);
+      }
+      _selectedIndexes.clear();
+    });
   }
 
   void _submitBarcode(String barcode) {
@@ -288,7 +659,44 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 44), // Balance the back button
+                GestureDetector(
+                  onTap: () async {
+                    _scannerController.stop();
+                    final result = await showModalBottomSheet<ScanDefaults>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) => ScanDefaultsConfigurator(
+                        initialDefaults: _scanDefaults,
+                      ),
+                    );
+                    _scannerController.start();
+                    if (result != null) {
+                      setState(() {
+                        _scanDefaults = result;
+                      });
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
+                          ? AppColors.primary
+                          : Colors.black.withOpacity(0.4),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
+                            ? Colors.white24
+                            : Colors.transparent,
+                      ),
+                    ),
+                    child: const Icon(
+                      LucideIcons.settings2,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -521,219 +929,80 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                         item['condition'] == null ||
                                         item['grading_method'] == null);
 
-                                final String rawCondition = item['condition'] ?? 'No Cond';
-                                final String compactCondition = rawCondition.contains('(') ? rawCondition.split('(').last.replaceAll(')', '').trim() : rawCondition;
-                                final String rawMethod = item['grading_method'] ?? 'No Grading';
-                                final String compactMethod = rawMethod == 'Visual Grade Only' ? 'Visual' : (rawMethod == 'Play-Tested' ? 'Tested' : rawMethod);
-
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      // Complete listing process
-                                      _scannerController.stop();
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              ListingFormScreen(
-                                                barcode: item['barcode'],
-                                                discogsData: data,
-                                                initialPrice: item['price']?.toString(),
-                                                initialCondition: item['condition'],
-                                                initialGradingMethod: item['grading_method'],
-                                                initialDoesSkip: item['does_skip'],
-                                                initialNotes: item['notes'],
-                                                initialGenres: item['genres'] != null ? List<String>.from(item['genres']) : null,
-                                              ),
-                                        ),
-                                      ).then((result) {
-                                        if (result != null && result is Map) {
-                                          if (result['published'] == true) {
-                                            setState(() {
-                                              _queuedItems.removeAt(index);
-                                            });
-                                          } else {
-                                            setState(() {
-                                              item['price'] = result['price'];
-                                              item['condition'] =
-                                                  result['condition'];
-                                              item['grading_method'] =
-                                                  result['grading_method'];
-                                              item['does_skip'] = result['does_skip'];
-                                              item['notes'] = result['notes'];
-                                              item['title'] = result['title'];
-                                              item['artist'] = result['artist'];
-                                              item['genres'] = result['genres'];
-                                            });
-                                          }
-                                        }
-                                        if (_sheetController.size <= 0.55) {
-                                          _scannerController.start();
-                                        }
-                                      });
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: isInvalid
-                                            ? Colors.redAccent.withOpacity(0.05)
-                                            : (isDark
-                                                  ? Colors.white.withOpacity(
-                                                      0.05,
-                                                    )
-                                                  : Colors.black.withOpacity(
-                                                      0.03,
-                                                    )),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: isInvalid
-                                              ? Colors.redAccent
-                                              : (isDark
-                                                    ? Colors.white10
-                                                    : Colors.black.withOpacity(
-                                                        0.05,
-                                                      )),
+                                return QueueItemCard(
+                                  item: item,
+                                  isSelected: _selectedIndexes.contains(index),
+                                  isSelectionMode: _selectedIndexes.isNotEmpty,
+                                  isInvalid: isInvalid,
+                                  onSelect: () {
+                                    setState(() {
+                                      if (_selectedIndexes.contains(index)) {
+                                        _selectedIndexes.remove(index);
+                                      } else {
+                                        _selectedIndexes.add(index);
+                                      }
+                                    });
+                                  },
+                                  onLongPress: () {
+                                    HapticFeedback.heavyImpact();
+                                    setState(() {
+                                      _selectedIndexes.add(index);
+                                    });
+                                  },
+                                  onPriceTapped: () => _editPrice(index, item['price']?.toString()),
+                                  onConditionTapped: () => _editCondition(index, item['condition']),
+                                  onPhotoTapped: () => _editPhoto(index),
+                                  onDelete: () {
+                                    setState(() {
+                                      _queuedItems.removeAt(index);
+                                      _selectedIndexes.remove(index);
+                                    });
+                                  },
+                                  onTap: () {
+                                    // Complete listing process
+                                    _scannerController.stop();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => ListingFormScreen(
+                                          barcode: item['barcode'],
+                                          discogsData: data,
+                                          initialPrice: item['price']?.toString(),
+                                          initialCondition: item['condition'],
+                                          initialGradingMethod: item['grading_method'],
+                                          initialDoesSkip: item['does_skip'],
+                                          initialNotes: item['notes'],
+                                          initialGenres: item['genres'] != null
+                                              ? List<String>.from(item['genres'])
+                                              : null,
+                                          initialCustomImage: item['custom_image'],
                                         ),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          GestureDetector(
-                                            onTap: () {
-                                              setState(() {
-                                                _queuedItems.removeAt(index);
-                                              });
-                                            },
-                                            child: const Padding(
-                                              padding: EdgeInsets.only(
-                                                right: 12,
-                                              ),
-                                              child: Icon(
-                                                LucideIcons.trash2,
-                                                color: Colors.redAccent,
-                                                size: 20,
-                                              ),
-                                            ),
-                                          ),
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            child: coverUrl != null
-                                                ? Image.network(
-                                                    coverUrl,
-                                                    width: 50,
-                                                    height: 50,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder:
-                                                        (_, __, ___) =>
-                                                            Container(
-                                                              width: 50,
-                                                              height: 50,
-                                                              color:
-                                                                  Colors.grey,
-                                                            ),
-                                                  )
-                                                : Container(
-                                                    width: 50,
-                                                    height: 50,
-                                                    color: Colors.grey,
-                                                  ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  fullTitle,
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 14,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Wrap(
-                                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                                  spacing: 6,
-                                                  runSpacing: 4,
-                                                  children: [
-                                                    if (item['price'] != null)
-                                                      Text(
-                                                        '₱${item['price']}',
-                                                        style: const TextStyle(
-                                                          fontWeight: FontWeight.bold,
-                                                          fontSize: 13,
-                                                          color: AppColors.primary,
-                                                        ),
-                                                      )
-                                                    else
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 2,
-                                                        ),
-                                                        decoration: BoxDecoration(
-                                                          color: Colors.redAccent.withOpacity(0.15),
-                                                          borderRadius: BorderRadius.circular(4),
-                                                        ),
-                                                        child: const Text(
-                                                          'No Price',
-                                                          style: TextStyle(
-                                                            fontWeight: FontWeight.bold,
-                                                            fontSize: 10,
-                                                            color: Colors.redAccent,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    Container(
-                                                      width: 3,
-                                                      height: 3,
-                                                      decoration: const BoxDecoration(
-                                                        shape: BoxShape.circle,
-                                                        color: AppColors.textSecondary,
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      compactCondition,
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        color: AppColors.textSecondary,
-                                                      ),
-                                                    ),
-                                                    Container(
-                                                      width: 3,
-                                                      height: 3,
-                                                      decoration: const BoxDecoration(
-                                                        shape: BoxShape.circle,
-                                                        color: AppColors.textSecondary,
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      compactMethod,
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        color: AppColors.textSecondary,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const Icon(
-                                            LucideIcons.chevronRight,
-                                            size: 20,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+                                    ).then((result) {
+                                      if (result != null && result is Map) {
+                                        if (result['published'] == true) {
+                                          setState(() {
+                                            _queuedItems.removeAt(index);
+                                            _selectedIndexes.remove(index);
+                                          });
+                                        } else {
+                                          setState(() {
+                                            item['price'] = result['price'];
+                                            item['condition'] = result['condition'];
+                                            item['grading_method'] = result['grading_method'];
+                                            item['does_skip'] = result['does_skip'];
+                                            item['notes'] = result['notes'];
+                                            item['title'] = result['title'];
+                                            item['artist'] = result['artist'];
+                                            item['genres'] = result['genres'];
+                                          });
+                                        }
+                                      }
+                                      if (_sheetController.size <= 0.55) {
+                                        _scannerController.start();
+                                      }
+                                    });
+                                  },
                                 );
                               },
                             ),
@@ -997,6 +1266,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
               );
             },
           ),
+          BatchActionBar(
+            selectedCount: _selectedIndexes.length,
+            onClearSelection: () {
+              setState(() => _selectedIndexes.clear());
+            },
+            onEditPrice: _batchEditPrice,
+            onEditCondition: _batchEditCondition,
+            onDelete: _batchDelete,
+          ),
         ],
       ),
     );
@@ -1044,6 +1322,18 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         final coverArtUrl = result['cover_image'] as String?;
         final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();
 
+        String? customImageUrl;
+        if (item['custom_image'] != null) {
+          final file = File(item['custom_image']);
+          final fileName = '${DateTime.now().millisecondsSinceEpoch}_custom.jpg';
+          final filePath = '$sellerId/$fileName';
+          await client.storage.from('listing_images').upload(
+            filePath,
+            file,
+          );
+          customImageUrl = client.storage.from('listing_images').getPublicUrl(filePath);
+        }
+
         await client.from('listings').insert({
           'seller_id': sellerId,
           'title': title,
@@ -1057,6 +1347,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           'price_cents': priceCents,
           'quantity': 1,
           'cover_art_url': coverArtUrl,
+          'image_urls': customImageUrl != null ? [customImageUrl] : [],
           'discogs_id': discogsId,
           'is_sold': false,
           'does_skip': item['does_skip'],
