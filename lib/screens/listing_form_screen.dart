@@ -8,6 +8,7 @@ import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
 
 class ListingFormScreen extends StatefulWidget {
   final String barcode;
@@ -364,6 +365,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         _isSubmitting = false;
         _successMessage = 'Listing published successfully!';
       });
+      HapticFeedback.mediumImpact();
 
       // Navigate back to scanner after short delay
       Future.delayed(const Duration(milliseconds: 1500), () {
@@ -423,7 +425,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
               Positioned(
                 top: 4,
                 right: 4,
-                child: GestureDetector(
+                child: InteractiveCard(
+                  scaleDownTo: 0.8,
                   onTap: () => _removeImage(slotIndex),
                   child: Container(
                     padding: const EdgeInsets.all(4),
@@ -552,6 +555,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
           title: const Text('LISTING DETAILS'),
         ),
         body: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16.0),
           child: Form(
             key: _formKey,

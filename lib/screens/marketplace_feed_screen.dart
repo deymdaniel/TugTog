@@ -2,11 +2,14 @@ import 'dart:io' show Platform;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/screens/item_details_screen.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
-import 'item_details_screen.dart';
+import 'package:tugtog/widgets/empty_state_view.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
   const MarketplaceFeedScreen({super.key});
@@ -272,7 +275,72 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
           // Main Feed Grid / Loading / Error / Homepage
           Expanded(
             child: _isLoading || _isFeedsLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
+                    child: Shimmer.fromColors(
+                      baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
+                      highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Staff Picks Header Skeleton
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(
+                              children: [
+                                Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
+                                const SizedBox(width: 8),
+                                Container(width: 120, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Horizontal List Skeleton
+                          SizedBox(
+                            height: 280,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              itemCount: 3,
+                              itemBuilder: (_, __) => Container(
+                                width: 170,
+                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                child: _buildSkeletonCard(isDark),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          // Fresh Arrivals Header Skeleton
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(
+                              children: [
+                                Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
+                                const SizedBox(width: 8),
+                                Container(width: 140, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Grid Skeleton
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.62,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                            itemCount: 4,
+                            itemBuilder: (_, __) => _buildSkeletonCard(isDark),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
                 : _errorMessage != null
                     ? Center(
                         child: Padding(
@@ -316,7 +384,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                                           width: 170,
                                           margin: const EdgeInsets.symmetric(horizontal: 4),
                                           child: _buildListingCard(l, isDark, isIOS, heroTagPrefix: 'staff_pick'),
-                                        );
+                                        ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
                                       },
                                     ),
                                   ),
@@ -340,8 +408,11 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                                 const SizedBox(height: 12),
                                 _listings.isEmpty
                                     ? const Padding(
-                                        padding: EdgeInsets.all(16.0),
-                                        child: Text('No new drops yet.'),
+                                        padding: EdgeInsets.only(top: 24.0, bottom: 24.0),
+                                        child: EmptyStateView(
+                                          title: 'No new drops yet',
+                                          message: 'Check back later or adjust your filters.',
+                                        ),
                                       )
                                     : GridView.builder(
                                         shrinkWrap: true,
@@ -356,7 +427,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                                         itemCount: _listings.length,
                                         itemBuilder: (context, index) {
                                           final l = _listings[index];
-                                          return _buildListingCard(l, isDark, isIOS, heroTagPrefix: 'just_dropped');
+                                          return _buildListingCard(l, isDark, isIOS, heroTagPrefix: 'just_dropped')
+                                              .animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
                                         },
                                       ),
                               ],
@@ -449,7 +521,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: GestureDetector(
+                    child: InteractiveCard(
+                      scaleDownTo: 0.85,
                       onTap: () => _toggleFavorite(listingId),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -567,6 +640,39 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
       child: Text(
         text,
         style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
+      ),
+    );
+  }
+
+  Widget _buildSkeletonCard(bool isDark) {
+    return Card(
+      elevation: 0,
+      color: Colors.transparent, // Must be transparent so the whole card doesn't shimmer as one block
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              color: Colors.white,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(height: 16, width: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                const SizedBox(height: 6),
+                Container(height: 12, width: 80, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

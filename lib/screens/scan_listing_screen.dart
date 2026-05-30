@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
@@ -92,6 +93,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
     if (response.success && response.data != null) {
       // Re-enable camera scanning
       _scannerController.start();
+      HapticFeedback.mediumImpact();
 
       setState(() {
         _queuedItems.insert(0, {

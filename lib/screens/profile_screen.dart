@@ -171,6 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: Text(_isSignUp ? 'CREATE ACCOUNT' : 'WELCOME BACK'),
       ),
       body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(16.0),
         child: Form(
           key: _formKey,

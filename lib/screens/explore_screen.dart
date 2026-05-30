@@ -4,10 +4,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
+import 'package:tugtog/widgets/empty_state_view.dart';
 import 'item_details_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -22,7 +24,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Timer? _debounce;
   String _selectedMediaType = 'All'; // 'All', 'CD', 'Vinyl'
   List<Map<String, dynamic>> _listings = [];
-  List<Map<String, dynamic>> _staffPicks = [];
   Set<String> _favoritedIds = {};
   String? _selectedGenre;
   final List<String> _genres = const [
@@ -32,13 +33,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     'Gospel', 'Vocal', 'K-Pop', 'J-Pop', 'New Age'
   ];
   bool _isLoading = true;
-  bool _isFeedsLoading = true;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _fetchListings();
+    _fetchListings(showSkeleton: false);
   }
 
   @override
@@ -125,38 +125,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  Future<void> _fetchFeeds() async {
-    if (!mounted) return;
-    setState(() => _isFeedsLoading = true);
-    try {
-      final client = SupabaseService.instance.client;
-      final staffResponse = await client
-          .from('listings')
-          .select('*, profiles:seller_id(username, avatar_url)')
-          .eq('is_sold', false)
-          .eq('is_staff_pick', true)
-          .or('locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}')
-          .order('created_at', ascending: false)
-          .limit(10);
-      
-      if (mounted) {
-        setState(() {
-          _staffPicks = List<Map<String, dynamic>>.from(staffResponse);
-          _isFeedsLoading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _isFeedsLoading = false);
-      }
-    }
-  }
 
-  Future<void> _fetchListings() async {
+
+  Future<void> _fetchListings({bool showSkeleton = true}) async {
     if (!mounted) return;
     
+    final fetchStart = DateTime.now();
     setState(() {
-      _isLoading = true;
+      if (showSkeleton) _isLoading = true;
       _errorMessage = null;
     });
 
@@ -177,7 +153,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       .select('*, profiles:seller_id(username, avatar_url)');
       
       await _fetchFavorites();
-      await _fetchFeeds();
+
+      final elapsed = DateTime.now().difference(fetchStart);
+      if (showSkeleton && elapsed.inMilliseconds < 300) {
+        await Future.delayed(Duration(milliseconds: 300 - elapsed.inMilliseconds));
+      }
 
       if (mounted) {
         setState(() {
@@ -288,7 +268,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           onValueChanged: (val) {
                             if (val != null) {
                               setState(() => _selectedMediaType = val);
-                              _fetchListings();
+                              _fetchListings(showSkeleton: false);
                             }
                           },
                         ),
@@ -305,7 +285,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               onSelected: (selected) {
                                 if (selected) {
                                   setState(() => _selectedMediaType = type);
-                                  _fetchListings();
+                                  _fetchListings(showSkeleton: false);
                                 }
                               },
                             ),
@@ -322,7 +302,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           setState(() {
                             _selectedGenre = null;
                           });
-                          _fetchListings();
+                          _fetchListings(showSkeleton: false);
                         },
                       ),
                     ],
@@ -336,10 +316,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _fetchListings,
-              child: _isLoading || _isFeedsLoading
-                  ? const Center(child: CircularProgressIndicator())
+              child: _isLoading && !showHomepage
+                  ? Shimmer.fromColors(
+                      baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
+                      highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
+                      child: GridView.builder(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.68,
+                        ),
+                        itemCount: 6,
+                        itemBuilder: (_, __) => _buildSkeletonCard(isDark),
+                      ),
+                    )
                   : _errorMessage != null
                       ? ListView(
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(24.0),
                           children: [
@@ -351,15 +348,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ? _buildEmptyState(isDark)
                           : _listings.isEmpty
                               ? ListView(
+                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                                   physics: const AlwaysScrollableScrollPhysics(),
                                   children: [
-                                    SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-                                    const Center(child: Text('No albums matching filters.')),
+                                    SizedBox(height: MediaQuery.of(context).size.height * 0.15),
+                                    EmptyStateView(
+                                      title: 'No matches found',
+                                      message: _searchController.text.isNotEmpty 
+                                          ? 'We couldn\'t find any listings for "${_searchController.text}". Try different keywords.'
+                                          : _selectedGenre != null
+                                              ? 'We couldn\'t find any listings in the "$_selectedGenre" genre.'
+                                              : 'We couldn\'t find any listings.',
+                                      icon: LucideIcons.search,
+                                      buttonText: 'Clear Search',
+                                      onButtonPressed: () {
+                                        _searchController.clear();
+                                        _fetchListings();
+                                      },
+                                    ),
                                   ],
                                 )
                               : GridView.builder(
+                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                                   physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), // Padding to clear floating nav bar
+                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
                                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: 2,
                                     crossAxisSpacing: 12,
@@ -409,7 +421,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   setState(() {
                     _selectedGenre = genre;
                   });
-                  _fetchListings();
+                  _fetchListings(showSkeleton: true);
                 },
               );
             }).toList(),
@@ -617,6 +629,39 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: Text(
         text,
         style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
+      ),
+    );
+  }
+
+  Widget _buildSkeletonCard(bool isDark) {
+    return Card(
+      elevation: 0,
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              color: Colors.white,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(height: 16, width: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                const SizedBox(height: 6),
+                Container(height: 12, width: 80, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

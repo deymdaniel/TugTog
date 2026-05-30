@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tugtog/theme/app_theme.dart';
 
 class BouncingButton extends StatefulWidget {
@@ -27,7 +28,10 @@ class _BouncingButtonState extends State<BouncingButton> {
   bool _isPressed = false;
 
   void _handleTapDown(TapDownDetails details) {
-    if (widget.onPressed != null) setState(() => _isPressed = true);
+    if (widget.onPressed != null) {
+      HapticFeedback.lightImpact();
+      setState(() => _isPressed = true);
+    }
   }
 
   void _handleTapUp(TapUpDetails details) {

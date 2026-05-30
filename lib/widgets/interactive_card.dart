@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class InteractiveCard extends StatefulWidget {
   final Widget child;
@@ -20,6 +21,7 @@ class _InteractiveCardState extends State<InteractiveCard> {
   bool _isPressed = false;
 
   void _handleTapDown(TapDownDetails details) {
+    HapticFeedback.lightImpact();
     setState(() => _isPressed = true);
   }
 
