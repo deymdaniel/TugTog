@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
 import 'item_details_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -16,6 +19,7 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
   String _selectedMediaType = 'All'; // 'All', 'CD', 'Vinyl'
   List<Map<String, dynamic>> _listings = [];
   List<Map<String, dynamic>> _staffPicks = [];
@@ -39,6 +43,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -158,18 +163,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
     try {
       final client = SupabaseService.instance.client;
       
-      // Fetch only unsold and unlocked listings (using UTC timestamp checking)
-      var query = client
-          .from('listings')
-          .select('*, profiles:seller_id(username, avatar_url)')
-          .eq('is_sold', false)
-          .or('locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}');
-
-      if (_selectedMediaType != 'All') {
-        query = query.eq('media_type', _selectedMediaType);
-      }
-
-      final response = await query.order('created_at', ascending: false);
+      final queryText = _searchController.text.trim();
+      
+      final response = await client.rpc(
+        'search_listings',
+        params: {
+          'search_query': queryText.isEmpty ? null : queryText,
+          'filter_media_type': _selectedMediaType == 'All' ? null : _selectedMediaType,
+          'filter_genre': _selectedGenre,
+        },
+      )
+      .or('locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}')
+      .select('*, profiles:seller_id(username, avatar_url)');
       
       await _fetchFavorites();
       await _fetchFeeds();
@@ -190,36 +195,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  List<Map<String, dynamic>> get _filteredListings {
-    var list = _listings;
-    
-    // Normalization helper: removes punctuation and standardizes spacing
-    String sanitize(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
-    if (_selectedGenre != null) {
-      final genreQuery = sanitize(_selectedGenre!);
-      list = list.where((l) {
-        final genresList = List<String>.from(l['genre'] ?? []).map((g) => sanitize(g)).toList();
-        final notes = sanitize(l['notes'] as String? ?? '');
-        return genresList.contains(genreQuery) || notes.contains(genreQuery);
-      }).toList();
-    }
-
-    final query = sanitize(_searchController.text);
-    if (query.isEmpty) return list;
-
-    return list.where((l) {
-      final title = sanitize(l['title'] as String? ?? '');
-      final artist = sanitize(l['artist'] as String? ?? '');
-      final notes = sanitize(l['notes'] as String? ?? '');
-      final genresList = List<String>.from(l['genre'] ?? []).map((g) => sanitize(g)).toList();
-      
-      return title.contains(query) || 
-             artist.contains(query) || 
-             notes.contains(query) || 
-             genresList.any((g) => g.contains(query));
-    }).toList();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +245,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
               children: [
                 TextField(
                   controller: _searchController,
-                  onChanged: (val) => setState(() {}),
+                  onChanged: (val) {
+                    if (_debounce?.isActive ?? false) _debounce!.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 500), () {
+                      _fetchListings();
+                    });
+                  },
                   decoration: InputDecoration(
                     hintText: 'Search artists, albums, genres, tags...',
                     prefixIcon: const Icon(LucideIcons.search, size: 20),
@@ -278,7 +259,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             icon: const Icon(LucideIcons.x, size: 16),
                             onPressed: () {
                               _searchController.clear();
-                              setState(() {});
+                              _fetchListings();
                             },
                           )
                         : null,
@@ -341,6 +322,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           setState(() {
                             _selectedGenre = null;
                           });
+                          _fetchListings();
                         },
                       ),
                     ],
@@ -352,33 +334,45 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           // Main Feed Grid / Loading / Error
           Expanded(
-            child: _isLoading || _isFeedsLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null
-                    ? Center(
-                        child: Padding(
+            child: RefreshIndicator(
+              onRefresh: _fetchListings,
+              child: _isLoading || _isFeedsLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorMessage != null
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(24.0),
-                          child: Text(_errorMessage!, textAlign: TextAlign.center),
-                        ),
-                      )
-                    : showHomepage 
-                        ? _buildEmptyState(isDark)
-                        : _filteredListings.isEmpty
-                            ? const Center(child: Text('No albums matching filters.'))
-                            : GridView.builder(
-                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), // Padding to clear floating nav bar
-                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 0.68,
+                          children: [
+                            SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+                            Text(_errorMessage!, textAlign: TextAlign.center),
+                          ],
+                        )
+                      : showHomepage 
+                          ? _buildEmptyState(isDark)
+                          : _listings.isEmpty
+                              ? ListView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  children: [
+                                    SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+                                    const Center(child: Text('No albums matching filters.')),
+                                  ],
+                                )
+                              : GridView.builder(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), // Padding to clear floating nav bar
+                                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.68,
+                                  ),
+                                  itemCount: _listings.length,
+                                  itemBuilder: (context, index) {
+                                    final listing = _listings[index];
+                                    return _buildListingCard(listing, isDark, isIOS);
+                                  },
                                 ),
-                                itemCount: _filteredListings.length,
-                                itemBuilder: (context, index) {
-                                  final listing = _filteredListings[index];
-                                  return _buildListingCard(listing, isDark, isIOS);
-                                },
-                              ),
+            ),
           ),
         ],
       ),
@@ -387,6 +381,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _buildEmptyState(bool isDark) {
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,6 +409,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   setState(() {
                     _selectedGenre = genre;
                   });
+                  _fetchListings();
                 },
               );
             }).toList(),
@@ -457,24 +453,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     final String heroTag = heroTagPrefix != null ? '${heroTagPrefix}_${l['id']}' : 'explore_cover_${l['id']}';
 
-    return Card(
-      elevation: 0,
-      color: isDark ? AppColors.darkSurface : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () async {
-          await Navigator.push(
-            context,
-            isIOS
-                ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag))
-                : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag)),
-          );
-          _fetchFavorites();
-        },
+    return InteractiveCard(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          isIOS
+              ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag))
+              : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag)),
+        );
+        _fetchFavorites();
+      },
+      child: Card(
+        elevation: 0,
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

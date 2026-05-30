@@ -45,5 +45,9 @@ To ensure security, visual excellence, and development rigor, the AI agent must 
     - Use `systematic-debugging` when resolving issues with PayMongo integrations or Google ML Kit scanner.
     - Follow `verification-before-completion` before declaring any task done.
 * **UI/UX Visual & Interactive Design (`ui-ux-pro-max`):**
-  * **When to trigger:** Invoke the `ui-ux-pro-max` skill whenever building or refining the Flutter UI layouts (e.g., listing interfaces, checkout screens, spine OCR scanner upload flows).
+  * **When to trigger:** Invoke the `ui-ux-pro-max` skill whenever building or refining the Flutter UI layouts (e.g., listing interfaces, checkout screens, batch publishing queues).
   * **Rule:** Ensure all generated screens are verified against the UI/UX pre-delivery checklists (including minimum touch targets of 44pt, theme/contrast parity, and proper tap feedback). Run the design system generator script (`python3 .agent/skills/ui-ux-pro-max/scripts/search.py`) to align colors, typography, and animation physics.
+
+## 7. Project Progress Tracking (CRITICAL)
+* **Always Maintain the Crosscheck:** At the start of a session or when assessing what features to build, you **MUST** read and analyze `project_crosscheck.md`. 
+* **Always Update the Crosscheck:** When you successfully complete a feature (e.g., database updates, UI creation, edge function deployment), you **MUST** update `project_crosscheck.md` to change its status from `⏳ PENDING` to `✅ COMPLETED` so the user and future agents never lose track of project velocity.

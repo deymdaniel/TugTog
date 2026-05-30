@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
 import 'item_details_screen.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
@@ -402,24 +403,24 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
 
     final String heroTag = heroTagPrefix != null ? '${heroTagPrefix}_${l['id']}' : 'cover_${l['id']}';
 
-    return Card(
-      elevation: 0,
-      color: isDark ? AppColors.darkSurface : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () async {
-          await Navigator.push(
-            context,
-            isIOS
-                ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag))
-                : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag)),
-          );
-          _fetchFavorites();
-        },
+    return InteractiveCard(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          isIOS
+              ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag))
+              : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag)),
+        );
+        _fetchFavorites();
+      },
+      child: Card(
+        elevation: 0,
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
