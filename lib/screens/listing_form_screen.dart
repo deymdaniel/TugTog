@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -479,9 +480,60 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     );
   }
 
+  Widget _buildSectionHeader(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 1.0,
+      ),
+    );
+  }
+
+  Widget _buildSleekTextField({
+    required TextEditingController controller,
+    required bool isDark,
+    String? hintText,
+    String? prefixText,
+    bool isNumber = false,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: isNumber
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      maxLines: maxLines,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+      ),
+      decoration: InputDecoration(
+        prefixText: prefixText,
+        hintText: hintText,
+        filled: true,
+        fillColor: isDark
+            ? Colors.white.withOpacity(0.05)
+            : Colors.black.withOpacity(0.03),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+      ),
+      validator: validator,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     // Discogs token/headers setup for authenticated network images
     const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
@@ -510,12 +562,26 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         appBar: AppBar(
           title: const Text('LISTING DETAILS'),
         ),
-        body: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(16.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
+        body: Stack(
+          children: [
+            // Glassmorphism layer to catch and blur the ink splashes, recreating the bottom sheet glow
+            Positioned.fill(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  color: isDark
+                      ? const Color(0xFF18181B).withOpacity(0.8)
+                      : Colors.white.withOpacity(0.85),
+                ),
+              ),
+            ),
+            // Main Content
+            SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.all(16.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 5-Slot Image Grid (1 Large, 4 Small)
@@ -597,36 +663,51 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 ],
 
                 // Title Input
-                TextFormField(
+                _buildSectionHeader('ALBUM TITLE'),
+                const SizedBox(height: 12),
+                _buildSleekTextField(
                   controller: _titleController,
-                  decoration: const InputDecoration(labelText: 'ALBUM TITLE'),
+                  isDark: isDark,
+                  hintText: 'e.g. Hybrid Theory',
                   validator: (val) => val == null || val.trim().isEmpty ? 'Title is required' : null,
                 ),
                 const SizedBox(height: 16),
 
                 // Artist Input
-                TextFormField(
+                _buildSectionHeader('ARTIST'),
+                const SizedBox(height: 12),
+                _buildSleekTextField(
                   controller: _artistController,
-                  decoration: const InputDecoration(labelText: 'ARTIST'),
+                  isDark: isDark,
+                  hintText: 'e.g. Linkin Park',
                   validator: (val) => val == null || val.trim().isEmpty ? 'Artist is required' : null,
                 ),
                 const SizedBox(height: 16),
 
                 // Year Input
-                TextFormField(
+                _buildSectionHeader('RELEASE YEAR'),
+                const SizedBox(height: 12),
+                _buildSleekTextField(
                   controller: _yearController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'RELEASE YEAR'),
+                  isDark: isDark,
+                  isNumber: true,
+                  hintText: 'e.g. 2000',
                 ),
                 const SizedBox(height: 16),
 
                 // Tags Input
+                _buildSectionHeader('GENRES & TAGS'),
+                const SizedBox(height: 12),
                 GestureDetector(
                   onTap: () => FocusScope.of(context).requestFocus(_tagFocusNode),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'GENRES & TAGS',
-                      contentPadding: EdgeInsets.all(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withOpacity(0.05)
+                          : Colors.black.withOpacity(0.03),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Wrap(
                       spacing: 8,
@@ -645,7 +726,10 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 GestureDetector(
-                                  onTap: () => _removeTag(tag),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    _removeTag(tag);
+                                  },
                                   child: const Icon(Icons.close, size: 14, color: Colors.white),
                                 ),
                                 const SizedBox(width: 6),
@@ -668,6 +752,10 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                             focusNode: _tagFocusNode,
                             onChanged: _onTagChanged,
                             onSubmitted: (val) => _onTagChanged('$val '),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                             decoration: const InputDecoration(
                               hintText: 'Type tag...',
                               border: InputBorder.none,
@@ -677,6 +765,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                               disabledBorder: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.zero,
+                              filled: false,
+                              fillColor: Colors.transparent,
                             ),
                           ),
                         ),
@@ -687,13 +777,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 const SizedBox(height: 16),
 
                 // Price Input
-                TextFormField(
+                _buildSectionHeader('PRICE (PHP)'),
+                const SizedBox(height: 12),
+                _buildSleekTextField(
                   controller: _priceController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'PRICE (PHP)',
-                    prefixText: '₱ ',
-                  ),
+                  isDark: isDark,
+                  isNumber: true,
+                  prefixText: '₱ ',
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) return 'Price is required';
                     final price = double.tryParse(val);
@@ -704,10 +794,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 const SizedBox(height: 24),
 
                 // Condition Grade Title
-                Text(
-                  'GOLDMINE CONDITION GRADE',
-                  style: theme.textTheme.titleLarge,
-                ),
+                _buildSectionHeader('GOLDMINE CONDITION GRADE'),
                 const SizedBox(height: 12),
 
                 // Condition Grade Selection (Wrap)
@@ -717,24 +804,35 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                   children: _goldmineGrades.map((grade) {
                     final isSelected = _conditionGrade == grade;
                     return InkWell(
-                      onTap: () => setState(() => _conditionGrade = grade),
-                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _conditionGrade = grade);
+                      },
+                      borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: isSelected ? AppColors.primary : AppColors.surface,
-                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-                          border: Border.all(color: AppColors.border, width: 2),
-                          boxShadow: isSelected
-                              ? [const BoxShadow(color: AppColors.border, offset: Offset(2, 2))]
-                              : null,
+                          color: isSelected
+                              ? AppColors.primary
+                              : (isDark
+                                  ? Colors.white.withOpacity(0.05)
+                                  : Colors.black.withOpacity(0.03)),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isSelected ? AppColors.primary : Colors.transparent,
+                          ),
                         ),
                         child: Text(
                           grade,
                           style: TextStyle(
-                            color: isSelected ? Colors.white : AppColors.foreground,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark ? Colors.white70 : Colors.black87),
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            fontSize: 13,
                           ),
                         ),
                       ),
@@ -744,10 +842,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 const SizedBox(height: 24),
 
                 // Grading Method Title
-                Text(
-                  'GRADING METHOD',
-                  style: theme.textTheme.titleLarge,
-                ),
+                _buildSectionHeader('GRADING METHOD'),
                 const SizedBox(height: 12),
 
                 // Play-Tested vs Visual Selection (Row)
@@ -758,29 +853,37 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4.0),
                         child: InkWell(
-                          onTap: () => setState(() {
-                            _gradingMethod = method;
-                            if (method == 'Visual Grade Only') {
-                              _doesSkip = null;
-                            }
-                          }),
-                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _gradingMethod = method;
+                              if (method == 'Visual Grade Only') {
+                                _doesSkip = null;
+                              }
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(16),
                           child: Container(
-                            height: 50,
+                            height: 44,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: isSelected ? AppColors.accent : AppColors.surface,
-                              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-                              border: Border.all(color: AppColors.border, width: 2),
-                              boxShadow: isSelected
-                                  ? [const BoxShadow(color: AppColors.border, offset: Offset(2, 2))]
-                                  : null,
+                              color: isSelected
+                                  ? AppColors.accent
+                                  : (isDark
+                                      ? Colors.white.withOpacity(0.05)
+                                      : Colors.black.withOpacity(0.03)),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected ? AppColors.accent : Colors.transparent,
+                              ),
                             ),
                             child: Text(
                               method,
                               style: TextStyle(
-                                color: isSelected ? Colors.white : AppColors.foreground,
-                                fontWeight: FontWeight.bold,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark ? Colors.white70 : Colors.black87),
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                 fontSize: 13,
                               ),
                             ),
@@ -794,10 +897,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 // Conditional Skipping Option
                 if (_gradingMethod == 'Play-Tested') ...[
                   const SizedBox(height: 24),
-                  Text(
-                    'DOES THE CD SKIP?',
-                    style: theme.textTheme.titleLarge,
-                  ),
+                  _buildSectionHeader('DOES THE CD SKIP?'),
                   const SizedBox(height: 12),
                   Row(
                     children: [true, false].map((val) {
@@ -806,25 +906,33 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4.0),
                           child: InkWell(
-                            onTap: () => setState(() => _doesSkip = val),
-                            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _doesSkip = val);
+                            },
+                            borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              height: 50,
+                              height: 44,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: isSelected ? AppColors.primary : AppColors.surface,
-                                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-                                border: Border.all(color: AppColors.border, width: 2),
-                                boxShadow: isSelected
-                                    ? [const BoxShadow(color: AppColors.border, offset: Offset(2, 2))]
-                                    : null,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : (isDark
+                                        ? Colors.white.withOpacity(0.05)
+                                        : Colors.black.withOpacity(0.03)),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isSelected ? AppColors.primary : Colors.transparent,
+                                ),
                               ),
                               child: Text(
                                 val ? 'Yes' : 'No',
                                 style: TextStyle(
-                                  color: isSelected ? Colors.white : AppColors.foreground,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDark ? Colors.white70 : Colors.black87),
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -837,14 +945,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 const SizedBox(height: 24),
                 
                 // Notes Input
-                TextFormField(
+                _buildSectionHeader('ADDITIONAL NOTES'),
+                const SizedBox(height: 12),
+                _buildSleekTextField(
                   controller: _notesController,
+                  isDark: isDark,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'ADDITIONAL NOTES',
-                    alignLabelWithHint: true,
-                    hintText: 'Any other details about the condition, sleeve, or inclusions...',
-                  ),
+                  hintText: 'Any other details about the condition, sleeve, or inclusions...',
                 ),
                 const SizedBox(height: 32),
 
@@ -906,7 +1013,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
             ),
           ),
         ),
-      ),
-    );
+      ],
+    ),
+  ),
+);
   }
 }
