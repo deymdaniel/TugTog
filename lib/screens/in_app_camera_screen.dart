@@ -269,6 +269,7 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
             // Shutter Area
             Container(
               height: 140,
+              width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Stack(
                 alignment: Alignment.center,
@@ -323,24 +324,26 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
                             ),
                           ),
                         ),
-
-                  // Right: Done Button (if has images but not maxed)
+                  
+                  // Right: Early Done Button (if has images but not maxed)
                   if (_capturedImages.isNotEmpty && _capturedImages.length < widget.maxPhotos)
                     Positioned(
                       right: 0,
                       child: GestureDetector(
                         onTap: () => Navigator.pop(context, _capturedImages),
-                        child: ClipOval(
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.2),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.primary.withOpacity(0.5)),
-                              ),
-                              child: const Icon(LucideIcons.check, color: AppColors.primary, size: 32),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: Colors.white.withOpacity(0.4)),
+                          ),
+                          child: const Text(
+                            'DONE',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
                             ),
                           ),
                         ),

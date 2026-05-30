@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:tugtog/services/supabase_service.dart';
-import 'package:tugtog/theme/app_theme.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../theme/app_theme.dart';
 
 class PremiumPaywallScreen extends StatefulWidget {
   const PremiumPaywallScreen({super.key});
@@ -11,8 +12,53 @@ class PremiumPaywallScreen extends StatefulWidget {
 
 class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
   bool _isUpgrading = false;
+  bool _isYearly = false;
   String? _errorMessage;
   String? _successMessage;
+
+  int _currentFeatureIndex = 0;
+  Timer? _featureTimer;
+
+  final List<Map<String, dynamic>> _features = [
+    {
+      'icon': Icons.speed_outlined,
+      'label': 'High-Velocity',
+      'title': 'High-Velocity Bulk Listing',
+      'desc': 'Pre-configure condition, price, and notes before scanning to instantly build your inventory without typing.',
+    },
+    {
+      'icon': Icons.checklist_rtl_outlined,
+      'label': 'Batch Actions',
+      'title': 'Batch Action Engine',
+      'desc': 'Multi-select dozens of scanned items at once to apply global price cuts or condition tags instantly.',
+    },
+    {
+      'icon': Icons.edit_note_outlined,
+      'label': 'Quick Edits',
+      'title': 'Inline Quick Edits',
+      'desc': 'Tap directly on a queue item to instantly adjust price or condition without opening the full listing form.',
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _startFeatureTimer();
+  }
+
+  @override
+  void dispose() {
+    _featureTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startFeatureTimer() {
+    _featureTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      setState(() {
+        _currentFeatureIndex = (_currentFeatureIndex + 1) % _features.length;
+      });
+    });
+  }
 
   Future<void> _upgradeToPro() async {
     setState(() {
@@ -22,255 +68,417 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
     });
 
     try {
-      final client = SupabaseService.instance.client;
+      final supabase = Supabase.instance.client;
+      final userId = supabase.auth.currentUser?.id;
 
-      // 1. Ensure user is logged in
-      if (client.auth.currentUser == null) {
-        throw StateError('You must be logged in to upgrade. Start the scanning flow first to auto-login.');
-      }
+      if (userId == null) throw Exception('User not authenticated.');
 
-      final userId = client.auth.currentUser!.id;
-
-      // 2. Call the dev helper RPC function to bypass RLS and trigger role update
-      await client.rpc('dev_upgrade_user_to_pro', params: {
-        'target_user_id': userId,
-      });
+      // Using the development RPC bypass for now
+      await supabase.rpc('dev_upgrade_user_to_pro', params: {'target_user_id': userId});
 
       setState(() {
-        _isUpgrading = false;
-        _successMessage = 'UNLOCKED: You are now a Pro Seller!';
+        _successMessage = 'Successfully upgraded to PRO! Restarting flow...';
       });
 
-      // Navigate back after delay
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted) {
-          Navigator.pop(context, true); // Return true indicating upgrade success
-        }
-      });
+      // Provide a brief pause so they can see the success message
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (mounted) {
+        Navigator.pop(context, true); // Return true to indicate success
+      }
     } catch (e) {
       setState(() {
-        _isUpgrading = false;
-        _errorMessage = e.toString();
+        _errorMessage = 'Upgrade failed: ${e.toString()}';
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpgrading = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Force dark mode for the paywall as per the design
+    final isDark = true;
+    final backgroundColor = Color(0xFF0F1115); // Deep dark blue/black
+    final surfaceColor = Color(0xFF1A1D24);
+    final primaryColor = theme.colorScheme.primary;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      extendBodyBehindAppBar: true,
+      backgroundColor: backgroundColor,
       appBar: AppBar(
-        title: const Text('PRO SELLER TIER'),
         backgroundColor: Colors.transparent,
-        shape: Border.all(style: BorderStyle.none),
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Hero Badge
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border, width: 2),
-                  ),
-                  child: const Text(
-                    'RECOMMENDED FOR BULK SELLERS',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              Text(
-                'TugTog Pro Seller',
-                style: theme.textTheme.headlineLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Supercharge your inventory. Sell faster.',
-                style: theme.textTheme.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-
-              // Features List
-              Expanded(
-                child: ListView(
-                  children: const [
-                    FeatureCard(
-                      icon: Icons.document_scanner_outlined,
-                      title: 'Unlimited Spine OCR Scans',
-                      description: 'Take one photo of 10-15 stacked CD/Vinyl spines and list them all at once. No monthly limits.',
-                    ),
-                    FeatureCard(
-                      icon: Icons.sync_alt_outlined,
-                      title: 'Real-Time POS Integration',
-                      description: 'Transform your tablet into an in-store checkout. Rings up items locally and automatically hides them online.',
-                    ),
-                    FeatureCard(
-                      icon: Icons.insights_outlined,
-                      title: 'Advanced Analytics',
-                      description: 'Track price trends, identify high-demand pressings, and audit monthly sales payout sheets.',
-                    ),
-                  ],
-                ),
-              ),
-
-              // Developer notice
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.muted.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.border.withValues(alpha: 0.3), width: 1),
-                ),
-                child: const Text(
-                  'DEV NOTICE: Clicking below invokes database RPC to bypass iOS sandbox IAP for immediate local testing.',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.foreground),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Success Banner
-              if (_successMessage != null)
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Top Image Area
+            Stack(
+              children: [
+                // Image Placeholder
                 Container(
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade600,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border, width: 2),
-                  ),
-                  child: Text(
-                    _successMessage!,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
+                  height: 450,
+                  width: double.infinity,
+                  color: surfaceColor,
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _features[_currentFeatureIndex]['icon'],
+                          size: 64,
+                          color: primaryColor.withOpacity(0.5),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Add Image Here\n(${_features[_currentFeatureIndex]['label']})',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                // Gradient Overlay at bottom of image
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: 250,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, backgroundColor],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
 
-              // Error Banner
-              if (_errorMessage != null)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border, width: 2),
-                  ),
-                  child: Text(
-                    _errorMessage!,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-
-              // Purchase Button
-              ElevatedButton(
-                onPressed: _isUpgrading ? null : _upgradeToPro,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                ),
-                child: _isUpgrading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'UNLOCK PRO SELLER • ₱149/mo',
+            // Content Area
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Title
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'TUGTOG',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 28,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
+                          color: Colors.white,
+                          letterSpacing: 1.5,
                         ),
                       ),
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Cancel and back to scan',
-                    style: TextStyle(
-                      color: AppColors.foreground,
-                      fontWeight: FontWeight.bold,
-                      decoration: TextDecoration.underline,
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.white, width: 1.5),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'PRO',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Dynamic Description
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: Text(
+                      _features[_currentFeatureIndex]['desc'],
+                      key: ValueKey<int>(_currentFeatureIndex),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                        height: 1.4,
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+                  const SizedBox(height: 32),
 
-class FeatureCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String description;
+                  // 3 Feature Icons Row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: List.generate(_features.length, (index) {
+                      final isActive = index == _currentFeatureIndex;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _currentFeatureIndex = index;
+                            // Reset timer so it doesn't instantly switch
+                            _featureTimer?.cancel();
+                            _startFeatureTimer();
+                          });
+                        },
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 300),
+                          opacity: isActive ? 1.0 : 0.4,
+                          child: Column(
+                            children: [
+                              Icon(
+                                _features[index]['icon'],
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _features[index]['label'],
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 40),
 
-  const FeatureCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border, width: 1.5),
-              ),
-              child: Icon(icon, color: AppColors.primary, size: 28),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.foreground,
+                  // Developer notice
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                    ),
+                    child: const Text(
+                      'DEV NOTICE: Clicking below invokes database RPC to bypass iOS sandbox IAP for immediate testing.',
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white54),
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      height: 1.3,
-                    ),
+
+                  // Plan Selection
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            if (!_isUpgrading) {
+                              setState(() => _isYearly = false);
+                            }
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: !_isYearly ? primaryColor.withOpacity(0.1) : surfaceColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: !_isYearly ? primaryColor : Colors.white.withOpacity(0.2),
+                                width: 2,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Monthly',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  '₱399',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Billed Monthly',
+                                  style: TextStyle(fontSize: 11, color: Colors.white70),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            if (!_isUpgrading) {
+                              setState(() => _isYearly = true);
+                            }
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: _isYearly ? primaryColor.withOpacity(0.1) : surfaceColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: _isYearly ? primaryColor : Colors.white.withOpacity(0.2),
+                                width: 2,
+                              ),
+                            ),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Yearly',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    const Text(
+                                      '₱3,790',
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.15),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Text(
+                                        'Save ₱998',
+                                        style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (_isYearly)
+                                  Positioned(
+                                    top: -5,
+                                    right: -5,
+                                    child: Icon(Icons.star, color: Colors.yellow.shade600, size: 20),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 24),
+
+                  // Success / Error Banners
+                  if (_successMessage != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade600,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _successMessage!,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+
+                  if (_errorMessage != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+
+                  // Purchase Button
+                  ElevatedButton(
+                    onPressed: _isUpgrading ? null : _upgradeToPro,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: backgroundColor,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      minimumSize: const Size(double.infinity, 56),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    child: _isUpgrading
+                        ? SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(color: backgroundColor, strokeWidth: 3),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: const [
+                              Text(
+                                'Unlock Pro Seller',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              Icon(Icons.arrow_forward, size: 20),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Bottom Links
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('Terms of Use', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                      const SizedBox(width: 24),
+                      Text('Restore', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                      const SizedBox(width: 24),
+                      Text('Privacy Policy', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                    ],
+                  ),
+                  const SizedBox(height: 40),
                 ],
               ),
             ),

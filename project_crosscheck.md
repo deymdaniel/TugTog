@@ -25,8 +25,7 @@ This report audits the TugTog codebase against the specifications outlined in [p
 | Feature / Requirement | Spec / Guidelines | Status | Locations |
 | :--- | :--- | :---: | :--- |
 | **On-Device Barcode Scanner** | ML Kit scanning; on-device extraction; queries sequential background queue. | ✅ COMPLETED | `scan_listing_screen.dart` |
-| **AI Spine OCR Scanner** | Gallery/Camera capture; base64 to `spine-ocr` Edge function; parsing; queue search. | ✅ COMPLETED | `spine_ocr_screen.dart` |
-| **Pro Seller Upsell Paywall** | Free allowance of 3 spine scans per month; blocks scans and prompts upsell. | ✅ COMPLETED | `premium_paywall_screen.dart` |
+| **Pro Seller Upsell Paywall** | Blocks access to High-Velocity Bulk Listing features and batch editing workflows. | ✅ COMPLETED | `premium_paywall_screen.dart` |
 | **Throttling Queue Isolate** | Sequential background isolate execution; 1.5s delay to ensure <60 requests/minute. | ✅ COMPLETED | `discogs_queue_service.dart` |
 | **Queue Persistence** | Queue items stored locally (Hive) and resumed/cleared automatically on startup. | ✅ COMPLETED | `discogs_queue_service.dart` |
 | **Condition Grading** | Goldmine grid (Mint, VG+, Good); explicit Play-Tested vs Visual tag requirement. | ✅ COMPLETED | `listing_form_screen.dart` |

@@ -20,7 +20,9 @@ class ListingFormScreen extends StatefulWidget {
   final bool? initialDoesSkip;
   final String? initialNotes;
   final List<String>? initialGenres;
-  final String? initialCustomImage;
+  final List<String>? initialCustomImages;
+  final String? initialTitle;
+  final String? initialArtist;
 
   const ListingFormScreen({
     super.key,
@@ -32,7 +34,9 @@ class ListingFormScreen extends StatefulWidget {
     this.initialDoesSkip,
     this.initialNotes,
     this.initialGenres,
-    this.initialCustomImage,
+    this.initialCustomImages,
+    this.initialTitle,
+    this.initialArtist,
   });
 
   @override
@@ -101,12 +105,12 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
 
     final String fullTitle = result['title'] as String? ?? 'Unknown Release';
     final parts = fullTitle.split(' - ');
-    final artist = parts.isNotEmpty ? parts[0].trim() : 'Unknown Artist';
-    final title = parts.length > 1 ? parts[1].trim() : fullTitle.trim();
+    final artist = widget.initialArtist ?? (parts.isNotEmpty ? parts[0].trim() : 'Unknown Artist');
+    final title = widget.initialTitle ?? (parts.length > 1 ? parts[1].trim() : fullTitle.trim());
     final yearStr = result['year'] as String? ?? '';
 
-    _titleController = TextEditingController(text: title);
-    _artistController = TextEditingController(text: artist);
+    _titleController = TextEditingController(text: title == 'Unknown Release' ? '' : title);
+    _artistController = TextEditingController(text: artist == 'Unknown Artist' ? '' : artist);
     _yearController = TextEditingController(text: yearStr);
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
     _notesController = TextEditingController(text: widget.initialNotes ?? '');
@@ -126,8 +130,15 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     }
     _discogsId = result['id'] as int?;
 
-    if (widget.initialCustomImage != null) {
-      _images.add(XFile(widget.initialCustomImage!));
+    if (widget.initialCustomImages != null && widget.initialCustomImages!.isNotEmpty) {
+      for (final img in widget.initialCustomImages!) {
+        // If it looks like a url, add it as string. Otherwise XFile.
+        if (img.startsWith('http')) {
+          _images.add(img);
+        } else {
+          _images.add(XFile(img));
+        }
+      }
     } else {
       final coverArtUrl = result['cover_image'] as String?;
       if (coverArtUrl != null && coverArtUrl.isNotEmpty) {
@@ -292,7 +303,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     });
   }
 
-  Future<void> _publishListing() async {
+  void _saveListing() {
     if (!_formKey.currentState!.validate()) return;
     
     // Validate doesSkip if play-tested
@@ -301,90 +312,29 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       return;
     }
 
-    setState(() {
-      _isSubmitting = true;
-      _errorMessage = null;
-      _successMessage = null;
-    });
+    HapticFeedback.mediumImpact();
 
-    try {
-      final client = SupabaseService.instance.client;
-
-      // 1. Ensure user is authenticated locally for RLS compliance
-      if (client.auth.currentUser == null) {
-        setState(() {
-          _isSubmitting = false;
-          _errorMessage = 'Authentication error: User must be logged in to publish.';
-        });
-        return;
+    // Pass the local images (as paths) and network images (as URLs)
+    List<String> customImages = [];
+    for (final img in _images) {
+      if (img is XFile) {
+        customImages.add(img.path);
+      } else if (img is String) {
+        customImages.add(img);
       }
-
-      final sellerId = client.auth.currentUser!.id;
-      final priceCents = (double.parse(_priceController.text) * 100).toInt();
-      final releaseYear = int.tryParse(_yearController.text);
-
-      List<String> imageUrls = [];
-      
-      for (int i = 0; i < _images.length; i++) {
-        final img = _images[i];
-        if (img is String) {
-          imageUrls.add(img);
-        } else if (img is XFile) {
-          final fileExt = img.path.split('.').last.toLowerCase();
-          final timestamp = DateTime.now().millisecondsSinceEpoch;
-          final filePath = '$sellerId/${timestamp}_$i.$fileExt';
-          
-          await client.storage.from('listing_images').upload(
-            filePath,
-            File(img.path),
-          );
-          
-          final publicUrl = client.storage.from('listing_images').getPublicUrl(filePath);
-          imageUrls.add(publicUrl);
-        }
-      }
-
-      String? primaryCoverArt = imageUrls.isNotEmpty ? imageUrls.first : null;
-
-      // 2. Perform insert query
-      await client.from('listings').insert({
-        'seller_id': sellerId,
-        'title': _titleController.text.trim(),
-        'artist': _artistController.text.trim(),
-        'media_type': 'CD',
-        'release_year': releaseYear,
-        'genre': _genres,
-        'barcode': widget.barcode,
-        'condition_grade': _conditionGrade,
-        'grading_method': _gradingMethod,
-        'price_cents': priceCents,
-        'quantity': 1,
-        'cover_art_url': primaryCoverArt,
-        'discogs_id': _discogsId,
-        'is_sold': false,
-        'image_urls': imageUrls,
-        'does_skip': _doesSkip,
-        'notes': _notesController.text.trim(),
-      });
-
-      setState(() {
-        _isSubmitting = false;
-        _successMessage = 'Listing published successfully!';
-      });
-      HapticFeedback.mediumImpact();
-
-      // Navigate back to scanner after short delay
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted) {
-          Navigator.pop(context, {'published': true});
-        }
-      });
-    } catch (e) {
-      setState(() {
-        _isSubmitting = false;
-        _errorMessage = 'Failed to publish: ${e.toString()}';
-      });
     }
+
+    Navigator.pop(context, {
+      'price': _priceController.text,
+      'condition': _conditionGrade,
+      'grading_method': _gradingMethod,
+      'does_skip': _doesSkip,
+      'notes': _notesController.text.trim(),
+      'title': _titleController.text.trim(),
+      'artist': _artistController.text.trim(),
+      'genres': _genres,
+      'custom_images': customImages.isNotEmpty ? customImages : null,
+    });
   }
 
   Widget _buildImageSlot(int slotIndex, bool isLarge, Map<String, String> imageHeaders) {
@@ -615,14 +565,14 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Basic Info Card
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (widget.barcode.isNotEmpty) ...[
+                // Basic Info Card (Only show if barcode exists)
+                if (widget.barcode.isNotEmpty) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           const Text(
                             'BARCODE IDENTIFIED',
                             style: TextStyle(
@@ -640,11 +590,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                             ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
+                ],
 
                 // Title Input
                 TextFormField(
@@ -946,20 +896,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
 
                 // Submit Button
                 BouncingButton(
-                  onPressed: _isSubmitting ? null : _publishListing,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'PUBLISH LISTING',
-                          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5),
-                        ),
+                  onPressed: _saveListing,
+                  child: const Text(
+                    'SAVE DETAILS',
+                    style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                  ),
                 ),
               ],
             ),

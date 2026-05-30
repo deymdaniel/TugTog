@@ -15,6 +15,7 @@ import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:camera/camera.dart';
 import 'dart:io';
 import 'listing_form_screen.dart';
+import 'package:tugtog/screens/premium_paywall_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
   const ScanListingScreen({super.key});
@@ -45,15 +46,49 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   final List<Map<String, dynamic>> _queuedItems = [];
   final List<Map<String, dynamic>> _manualItems = [];
 
+  bool _isPro = false;
+
   int get totalItems => _queuedItems.length + _manualItems.length;
 
   @override
   void initState() {
     super.initState();
+    _checkProStatus();
     _resultsSubscription = DiscogsQueueService.instance.results.listen(
       _handleSearchResult,
     );
     _sheetController.addListener(_onSheetScroll);
+  }
+
+  Future<void> _checkProStatus() async {
+    try {
+      final client = SupabaseService.instance.client;
+      if (client.auth.currentUser != null) {
+        final profile = await client
+            .from('profiles')
+            .select('role')
+            .eq('id', client.auth.currentUser!.id)
+            .single();
+        if (mounted) {
+          setState(() {
+            _isPro = profile['role'] == 'seller_pro' || profile['role'] == 'admin';
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error checking pro status: $e');
+    }
+  }
+
+  Future<void> _showPaywall() async {
+    HapticFeedback.heavyImpact();
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const PremiumPaywallScreen()),
+    );
+    if (result == true) {
+      _checkProStatus();
+    }
   }
 
   @override
@@ -105,6 +140,33 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
       _scannerController.start();
       HapticFeedback.mediumImpact();
 
+      // Combine tags from Discogs and ScanDefaults
+      List<String> combinedTags = [];
+      
+      if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
+        final result = response.data!['results'][0];
+        if (result['genre'] != null) {
+          combinedTags.addAll((result['genre'] as List).map((e) => e.toString()));
+        }
+        if (result['style'] != null) {
+          combinedTags.addAll((result['style'] as List).map((e) => e.toString()));
+        }
+      }
+      
+      if (_scanDefaults?.tags != null) {
+        combinedTags.addAll(_scanDefaults!.tags!);
+      }
+      
+      // Case-insensitive deduplication, prioritizing original casing
+      final Map<String, String> uniqueTags = {};
+      for (var tag in combinedTags) {
+        final lower = tag.toLowerCase().trim();
+        if (lower.isNotEmpty && !uniqueTags.containsKey(lower)) {
+          uniqueTags[lower] = tag.trim();
+        }
+      }
+      final finalTags = uniqueTags.values.toList();
+
       setState(() {
         _queuedItems.insert(0, {
           'barcode': response.barcode,
@@ -114,6 +176,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           'condition': _scanDefaults?.condition,
           'grading_method': _scanDefaults?.gradingMethod,
           'notes': _scanDefaults?.notes,
+          'genres': finalTags.isNotEmpty ? finalTags : null,
         });
       });
 
@@ -137,6 +200,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   }
 
   void _editPrice(int index, String? initialPrice) {
+    if (!_isPro) {
+      _showPaywall();
+      return;
+    }
     HapticFeedback.selectionClick();
     final controller = TextEditingController(text: initialPrice ?? '');
     showModalBottomSheet(
@@ -210,6 +277,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   }
 
   void _editCondition(int index, String? initialCondition) {
+    if (!_isPro) {
+      _showPaywall();
+      return;
+    }
     HapticFeedback.selectionClick();
     final grades = [
       'Mint (M)',
@@ -295,6 +366,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
   }
 
   void _editPhoto(int index) async {
+    if (!_isPro) {
+      _showPaywall();
+      return;
+    }
     HapticFeedback.selectionClick();
     _scannerController.stop();
     final result = await Navigator.push(
@@ -661,6 +736,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                 ),
                 GestureDetector(
                   onTap: () async {
+                    if (!_isPro) {
+                      _showPaywall();
+                      return;
+                    }
                     _scannerController.stop();
                     final result = await showModalBottomSheet<ScanDefaults>(
                       context: context,
@@ -827,7 +906,25 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                             discogsData: {},
                                           ),
                                     ),
-                                  ).then((_) {
+                                  ).then((result) {
+                                    if (result != null && result is Map) {
+                                      setState(() {
+                                        _manualItems.insert(0, {
+                                          'barcode': '',
+                                          'data': {},
+                                          'scannedAt': DateTime.now(),
+                                          'price': result['price'],
+                                          'condition': result['condition'],
+                                          'grading_method': result['grading_method'],
+                                          'does_skip': result['does_skip'],
+                                          'notes': result['notes'],
+                                          'title': result['title'],
+                                          'artist': result['artist'],
+                                          'genres': result['genres'],
+                                          'custom_images': result['custom_images'],
+                                        });
+                                      });
+                                    }
                                     _scannerController.start();
                                   });
                                 },
@@ -935,6 +1032,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                   isSelectionMode: _selectedIndexes.isNotEmpty,
                                   isInvalid: isInvalid,
                                   onSelect: () {
+                                    if (!_isPro) {
+                                      _showPaywall();
+                                      return;
+                                    }
                                     setState(() {
                                       if (_selectedIndexes.contains(index)) {
                                         _selectedIndexes.remove(index);
@@ -944,6 +1045,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                     });
                                   },
                                   onLongPress: () {
+                                    if (!_isPro) {
+                                      _showPaywall();
+                                      return;
+                                    }
                                     HapticFeedback.heavyImpact();
                                     setState(() {
                                       _selectedIndexes.add(index);
@@ -975,7 +1080,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                           initialGenres: item['genres'] != null
                                               ? List<String>.from(item['genres'])
                                               : null,
-                                          initialCustomImage: item['custom_image'],
+                                          initialCustomImages: item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
+                                          initialTitle: item['title'],
+                                          initialArtist: item['artist'],
                                         ),
                                       ),
                                     ).then((result) {
@@ -995,6 +1102,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                             item['title'] = result['title'];
                                             item['artist'] = result['artist'];
                                             item['genres'] = result['genres'];
+                                            item['custom_images'] = result['custom_images'];
                                           });
                                         }
                                       }
@@ -1081,6 +1189,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                 initialDoesSkip: item['does_skip'],
                                                 initialNotes: item['notes'],
                                                 initialGenres: item['genres'] != null ? List<String>.from(item['genres']) : null,
+                                                initialTitle: item['title'],
+                                                initialArtist: item['artist'],
+                                                initialCustomImages: item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
                                               ),
                                         ),
                                       ).then((result) {
@@ -1101,6 +1212,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                               item['title'] = result['title'];
                                               item['artist'] = result['artist'];
                                               item['genres'] = result['genres'];
+                                              item['custom_images'] = result['custom_images'];
                                             });
                                           }
                                         }
@@ -1160,11 +1272,21 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                                   : Colors.black12,
                                               borderRadius:
                                                   BorderRadius.circular(8),
+                                              image: (item['custom_images'] != null && (item['custom_images'] as List).isNotEmpty)
+                                                  ? DecorationImage(
+                                                      image: (item['custom_images'] as List).first.startsWith('http')
+                                                        ? NetworkImage((item['custom_images'] as List).first) as ImageProvider
+                                                        : FileImage(File((item['custom_images'] as List).first)),
+                                                      fit: BoxFit.cover,
+                                                    )
+                                                  : null,
                                             ),
-                                            child: const Icon(
-                                              LucideIcons.edit3,
-                                              color: AppColors.textSecondary,
-                                            ),
+                                            child: (item['custom_images'] == null || (item['custom_images'] as List).isEmpty)
+                                                ? const Icon(
+                                                    LucideIcons.edit3,
+                                                    color: AppColors.textSecondary,
+                                                  )
+                                                : null,
                                           ),
                                           const SizedBox(width: 16),
                                           Expanded(
@@ -1172,21 +1294,24 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                const Text(
-                                                  'Blank Draft',
-                                                  style: TextStyle(
+                                                Text(
+                                                  (item['title'] == null || item['title'].toString().trim().isEmpty) ? 'Blank Draft' : item['title'],
+                                                  style: const TextStyle(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 14,
                                                   ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Text(
-                                                  'Manual entry required',
-                                                  style: TextStyle(
+                                                  (item['artist'] == null || item['artist'].toString().trim().isEmpty) ? 'Manual entry required' : item['artist'],
+                                                  style: const TextStyle(
                                                     fontSize: 12,
-                                                    color:
-                                                        AppColors.textSecondary,
+                                                    color: AppColors.textSecondary,
                                                   ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
                                               ],
                                             ),
@@ -1322,16 +1447,25 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         final coverArtUrl = result['cover_image'] as String?;
         final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();
 
-        String? customImageUrl;
-        if (item['custom_image'] != null) {
-          final file = File(item['custom_image']);
-          final fileName = '${DateTime.now().millisecondsSinceEpoch}_custom.jpg';
-          final filePath = '$sellerId/$fileName';
-          await client.storage.from('listing_images').upload(
-            filePath,
-            file,
-          );
-          customImageUrl = client.storage.from('listing_images').getPublicUrl(filePath);
+        List<String> imageUrls = [];
+        if (item['custom_images'] != null) {
+          final customImages = List<String>.from(item['custom_images']);
+          for (int i = 0; i < customImages.length; i++) {
+            final path = customImages[i];
+            if (path.startsWith('http')) {
+              imageUrls.add(path);
+            } else {
+              final file = File(path);
+              final fileName = '${DateTime.now().millisecondsSinceEpoch}_custom_$i.jpg';
+              final filePath = '$sellerId/$fileName';
+              await client.storage.from('listing_images').upload(
+                filePath,
+                file,
+              );
+              final url = client.storage.from('listing_images').getPublicUrl(filePath);
+              imageUrls.add(url);
+            }
+          }
         }
 
         await client.from('listings').insert({
@@ -1347,7 +1481,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           'price_cents': priceCents,
           'quantity': 1,
           'cover_art_url': coverArtUrl,
-          'image_urls': customImageUrl != null ? [customImageUrl] : [],
+          'image_urls': imageUrls,
           'discogs_id': discogsId,
           'is_sold': false,
           'does_skip': item['does_skip'],

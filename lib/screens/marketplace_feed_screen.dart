@@ -443,7 +443,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
 
   Widget _buildListingCard(Map<String, dynamic> l, bool isDark, bool isIOS, {String? heroTagPrefix}) {
     final double price = (l['price_cents'] as int) / 100;
-    final coverUrl = l['cover_art_url'] as String?;
+    final imageList = l['image_urls'] as List?;
+    final coverUrl = l['cover_art_url'] as String? ?? 
+        (imageList != null && imageList.isNotEmpty ? imageList.first.toString() : null);
     final title = l['title'] as String? ?? '';
     final artist = l['artist'] as String? ?? '';
     final mediaType = l['media_type'] as String? ?? 'CD';
