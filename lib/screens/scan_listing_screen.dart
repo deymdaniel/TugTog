@@ -672,10 +672,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'Not found',
-                                style: TextStyle(
+                                _errorMessage ?? 'Not found',
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
                                 ),

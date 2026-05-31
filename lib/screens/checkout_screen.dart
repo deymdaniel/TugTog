@@ -180,8 +180,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final priceCents = widget.listing['price_cents'] as int? ?? 0;
     final totalCents = priceCents + _shippingFeeCents + _platformFeeCents;
     final imageList = widget.listing['image_urls'] as List?;
-    final coverUrl = widget.listing['cover_art_url'] as String? ?? 
+    final rawCoverUrl = widget.listing['cover_art_url'] as String? ?? 
         (imageList != null && imageList.isNotEmpty ? imageList.first.toString() : null);
+    final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
 
     return Scaffold(
       appBar: AppBar(

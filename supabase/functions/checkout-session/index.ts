@@ -2,7 +2,9 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  // Disabling wildcard CORS for financial endpoints.
+  // In production, parse req.headers.get('origin') against an allowlist.
+  "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
 };
@@ -304,6 +306,13 @@ serve(async (req) => {
     if (listing.is_sold || isLocked) {
       return new Response(JSON.stringify({ error: "Listing is already sold or locked in checkout process" }), {
         status: 409,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (listing.seller_id === user.id) {
+      return new Response(JSON.stringify({ error: "You cannot buy your own listing" }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

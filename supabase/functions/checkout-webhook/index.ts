@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
   "Access-Control-Allow-Headers": "content-type, paymongo-signature",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -56,7 +56,16 @@ async function verifyPaymongoSignature(
     const hashArray = Array.from(new Uint8Array(signatureBuffer));
     const computedSig = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
 
-    return computedSig === receivedSig;
+    function timingSafeEqual(a: string, b: string): boolean {
+      if (a.length !== b.length) return false;
+      let result = 0;
+      for (let i = 0; i < a.length; i++) {
+        result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      }
+      return result === 0;
+    }
+
+    return timingSafeEqual(computedSig, receivedSig);
   } catch (err) {
     console.error("Error inside verifyPaymongoSignature:", err);
     return false;

@@ -444,8 +444,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
   Widget _buildListingCard(Map<String, dynamic> l, bool isDark, bool isIOS, {String? heroTagPrefix}) {
     final double price = (l['price_cents'] as int) / 100;
     final imageList = l['image_urls'] as List?;
-    final coverUrl = l['cover_art_url'] as String? ?? 
+    final rawCoverUrl = l['cover_art_url'] as String? ?? 
         (imageList != null && imageList.isNotEmpty ? imageList.first.toString() : null);
+    final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
     final title = l['title'] as String? ?? '';
     final artist = l['artist'] as String? ?? '';
     final mediaType = l['media_type'] as String? ?? 'CD';
@@ -469,11 +470,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
     }
     if (isFavorited && favoriteCount == 0) favoriteCount = 1;
 
-    const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
-    final Map<String, String> imageHeaders = {
-      if (discogsToken.isNotEmpty) 'Authorization': 'Discogs token=$discogsToken',
-      'User-Agent': 'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)',
-    };
+    final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
 
     final String heroTag = heroTagPrefix != null ? '${heroTagPrefix}_${l['id']}' : 'cover_${l['id']}';
 

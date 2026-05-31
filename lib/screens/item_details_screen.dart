@@ -31,7 +31,8 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     super.initState();
     _checkIfFavorited();
     
-    final coverUrl = widget.listing['cover_art_url'] as String?;
+    final rawCoverUrl = widget.listing['cover_art_url'] as String?;
+    final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
     final extraImages = List<String>.from(widget.listing['image_urls'] ?? []);
     if (extraImages.isNotEmpty) {
       _carouselImages.addAll(extraImages.where((url) => url.isNotEmpty));
@@ -145,7 +146,8 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     final isDark = theme.brightness == Brightness.dark;
     
     final double price = (widget.listing['price_cents'] as int) / 100;
-    final coverUrl = widget.listing['cover_art_url'] as String?;
+    final rawCoverUrl = widget.listing['cover_art_url'] as String?;
+    final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
     final title = widget.listing['title'] as String? ?? 'Unknown Title';
     final artist = widget.listing['artist'] as String? ?? 'Unknown Artist';
     final mediaType = widget.listing['media_type'] as String? ?? 'CD';
@@ -155,11 +157,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     final year = widget.listing['release_year'] as int?;
 
     // Discogs token/headers setup for authenticated network images
-    const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
-    final Map<String, String> imageHeaders = {
-      if (discogsToken.isNotEmpty) 'Authorization': 'Discogs token=$discogsToken',
-      'User-Agent': 'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)',
-    };
+    final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
 
     return Scaffold(
       appBar: AppBar(

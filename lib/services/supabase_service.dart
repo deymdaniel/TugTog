@@ -9,34 +9,45 @@ class SupabaseService {
 
   SupabaseClient get client => Supabase.instance.client;
 
-  Future<void> initialize() async {
-    // Config via environment variables (--dart-define) or intelligent local defaults
+  String get resolvedUrl {
     const envUrl = String.fromEnvironment('SUPABASE_URL');
+    if (envUrl.isNotEmpty) {
+      return envUrl;
+    }
+    if (kIsWeb) {
+      return 'http://localhost:54321';
+    } else if (Platform.isAndroid) {
+      return 'http://10.0.2.2:54321'; // Android emulator gateway
+    } else {
+      // Fallback to host Mac IP for physical iOS devices
+      return 'http://192.168.0.203:54321';
+    }
+  }
+
+  Future<void> initialize() async {
     const envAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
-    final String url;
-    if (envUrl.isNotEmpty) {
-      url = envUrl;
-    } else {
-      // Local Supabase defaults depending on target platform
-      if (kIsWeb) {
-        url = 'http://localhost:54321';
-      } else if (Platform.isAndroid) {
-        url = 'http://10.0.2.2:54321'; // Android emulator gateway to host localhost
-      } else {
-        // Fallback to host Mac IP so physical iOS devices on the local Wi-Fi can connect.
-        // If your host IP changes, pass --dart-define=SUPABASE_URL=http://<new-ip>:54321
-        url = 'http://192.168.0.203:54321';
-      }
+    if (envAnonKey.isEmpty) {
+      throw Exception('SUPABASE_ANON_KEY is missing. Pass it via --dart-define-from-file=.env');
     }
 
-    final String anonKey = envAnonKey.isNotEmpty
-        ? envAnonKey
-        : 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
-
     await Supabase.initialize(
-      url: url,
-      anonKey: anonKey,
+      url: resolvedUrl,
+      anonKey: envAnonKey,
     );
   }
+
+  /// Formats image URLs. Routes Discogs images through our secure edge function proxy.
+  String getImageUrl(String originalUrl) {
+    if (originalUrl.isEmpty) return originalUrl;
+    if (originalUrl.contains('discogs.com')) {
+      return '$resolvedUrl/functions/v1/discogs-proxy?action=image&url=${Uri.encodeComponent(originalUrl)}';
+    }
+    return originalUrl;
+  }
+
+  /// Returns authentication headers needed to access edge function image proxies
+  Map<String, String> get authHeaders => {
+    'Authorization': 'Bearer ${client.auth.currentSession?.accessToken ?? ''}',
+  };
 }

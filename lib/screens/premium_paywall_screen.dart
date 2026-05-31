@@ -73,9 +73,9 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
 
       if (userId == null) throw Exception('User not authenticated.');
 
-      // Using the development RPC bypass for now
-      await supabase.rpc('dev_upgrade_user_to_pro', params: {'target_user_id': userId});
-
+      // DEV BYPASS REMOVED: Since the security audit dropped the vulnerable dev_upgrade_user_to_pro RPC,
+      // you must upgrade your role manually in Supabase Studio (http://127.0.0.1:54323) for local testing.
+      throw Exception('Dev bypass removed for security. Please manually change your role to "seller_pro" in the "profiles" table via Supabase Studio.');
       setState(() {
         _successMessage = 'Successfully upgraded to PRO! Restarting flow...';
       });

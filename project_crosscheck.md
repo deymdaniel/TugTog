@@ -17,6 +17,7 @@ This report audits the TugTog codebase against the specifications outlined in [p
 | **Review & Accuracy Schema** | `reviews` table with `grading_accuracy` separate from stars. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
 | **Favorites Table** | `favorites` table (`id`, `user_id`, `listing_id`) with owner-only access. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
 | **Extended Listings Schema** | Added `image_urls`, `does_skip`, `notes`, and fixed `condition_grade` constraints. | ✅ COMPLETED | `20260529130454_expand_listings.sql` |
+| **Security Remediations** | Patched RPC exploits, added search_path to functions, fixed caching poisoning. | ✅ COMPLETED | `20260531000000_security_remediation.sql` |
 
 ---
 

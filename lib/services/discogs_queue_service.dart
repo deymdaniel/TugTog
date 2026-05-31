@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:http/http.dart' as http;
 import 'package:hive/hive.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:tugtog/services/supabase_service.dart';
 
 /// Data class representing a search request sent to the isolate.
 class DiscogsSearchRequest {
@@ -11,16 +12,16 @@ class DiscogsSearchRequest {
   final String? barcode;
   final String? query;
   final String? catno;
-  final String token;
-  final String userAgent;
+  final String accessToken;
+  final String supabaseUrl;
 
   DiscogsSearchRequest({
     required this.id,
     this.barcode,
     this.query,
     this.catno,
-    required this.token,
-    required this.userAgent,
+    required this.accessToken,
+    required this.supabaseUrl,
   });
 
   Map<String, dynamic> toJson() => {
@@ -71,12 +72,8 @@ class DiscogsQueueService {
   /// Whether the service has been initialized.
   bool get isInitialized => _isolate != null;
 
-  /// Injected Discogs Token. Falls back to empty string if not supplied via compile-time variables.
-  static const String _discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
-
-  /// Custom User-Agent as required by Discogs API guidelines.
-  static const String _userAgent =
-      'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)';
+  String get _supabaseUrl => SupabaseService.instance.resolvedUrl;
+  String get _currentAccessToken => SupabaseService.instance.client.auth.currentSession?.accessToken ?? '';
 
   /// Initializes the service by spawning the background isolate.
   Future<void> initialize() async {
@@ -117,8 +114,8 @@ class DiscogsQueueService {
               barcode: map['barcode'],
               query: map['query'],
               catno: map['catno'],
-              token: _discogsToken,
-              userAgent: _userAgent,
+              accessToken: _currentAccessToken,
+              supabaseUrl: _supabaseUrl, // Temporary mapping to avoid breaking old hive data
             );
             _isolateSendPort!.send(request);
           } catch (e) {
@@ -140,8 +137,8 @@ class DiscogsQueueService {
     final request = DiscogsSearchRequest(
       id: id,
       barcode: barcode,
-      token: _discogsToken,
-      userAgent: _userAgent,
+      accessToken: _currentAccessToken,
+      supabaseUrl: _supabaseUrl,
     );
 
     await _queueBox?.put(id, jsonEncode(request.toJson()));
@@ -158,8 +155,8 @@ class DiscogsQueueService {
     final request = DiscogsSearchRequest(
       id: id,
       query: query,
-      token: _discogsToken,
-      userAgent: _userAgent,
+      accessToken: _currentAccessToken,
+      supabaseUrl: _supabaseUrl,
     );
 
     await _queueBox?.put(id, jsonEncode(request.toJson()));
@@ -176,8 +173,8 @@ class DiscogsQueueService {
     final request = DiscogsSearchRequest(
       id: id,
       catno: catno,
-      token: _discogsToken,
-      userAgent: _userAgent,
+      accessToken: _currentAccessToken,
+      supabaseUrl: _supabaseUrl,
     );
 
     await _queueBox?.put(id, jsonEncode(request.toJson()));
@@ -244,7 +241,7 @@ class DiscogsQueueService {
         ? request.barcode!
         : (isCatno ? request.catno! : request.query!);
 
-    if (request.token == 'mock_test' || searchParam.startsWith('mock_')) {
+    if (request.accessToken == 'mock_test' || searchParam.startsWith('mock_')) {
       return DiscogsSearchResponse(
         id: request.id,
         barcode: request.barcode,
@@ -266,22 +263,20 @@ class DiscogsQueueService {
     }
 
     try {
-      final Uri url;
-      if (isBarcode) {
-        url = Uri.parse(
-            'https://api.discogs.com/database/search?barcode=${Uri.encodeComponent(request.barcode!)}&type=release');
-      } else if (isCatno) {
-        url = Uri.parse(
-            'https://api.discogs.com/database/search?catno=${Uri.encodeComponent(request.catno!)}&type=release');
-      } else {
-        url = Uri.parse(
-            'https://api.discogs.com/database/search?q=${Uri.encodeComponent(request.query!)}&type=release');
-      }
-
-      final response = await http.get(url, headers: {
-        'Authorization': 'Discogs token=${request.token}',
-        'User-Agent': request.userAgent,
-      });
+      final url = Uri.parse('${request.supabaseUrl}/functions/v1/discogs-proxy');
+      final response = await http.post(
+        url,
+        headers: {
+          'Authorization': 'Bearer ${request.accessToken}',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'action': isBarcode ? 'search_barcode' : (isCatno ? 'search_catno' : 'search_query'),
+          'barcode': request.barcode,
+          'catno': request.catno,
+          'query': request.query,
+        }),
+      );
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);

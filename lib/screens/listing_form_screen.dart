@@ -536,11 +536,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     // Discogs token/headers setup for authenticated network images
-    const discogsToken = String.fromEnvironment('DISCOGS_TOKEN');
-    final Map<String, String> imageHeaders = {
-      if (discogsToken.isNotEmpty) 'Authorization': 'Discogs token=$discogsToken',
-      'User-Agent': 'TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)',
-    };
+    final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
 
     return PopScope(
       canPop: false,
