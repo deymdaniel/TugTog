@@ -65,8 +65,8 @@ void main() {
       final request = DiscogsSearchRequest(
         id: 'mock_pending_id',
         barcode: 'mock_pending_barcode',
-        token: 'mock_test',
-        userAgent: 'test_agent',
+        accessToken: 'mock_test',
+        supabaseUrl: 'http://127.0.0.1:54321',
       );
       await box.put(request.id, jsonEncode(request.toJson()));
       await box.close();
