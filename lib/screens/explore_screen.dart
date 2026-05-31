@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
@@ -19,7 +18,7 @@ class ExploreScreen extends StatefulWidget {
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends State<ExploreScreen> {
+class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveClientMixin {
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
   String _selectedMediaType = 'All'; // 'All', 'CD', 'Vinyl'
@@ -34,6 +33,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   ];
   bool _isLoading = true;
   String? _errorMessage;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -179,6 +181,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
@@ -331,7 +334,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           childAspectRatio: 0.68,
                         ),
                         itemCount: 6,
-                        itemBuilder: (_, __) => _buildSkeletonCard(isDark),
+                        itemBuilder: (context, index) => _buildSkeletonCard(isDark),
                       ),
                     )
                   : _errorMessage != null

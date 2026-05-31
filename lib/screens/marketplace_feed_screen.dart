@@ -1,7 +1,9 @@
 import 'dart:io' show Platform;
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -18,7 +20,7 @@ class MarketplaceFeedScreen extends StatefulWidget {
   State<MarketplaceFeedScreen> createState() => _MarketplaceFeedScreenState();
 }
 
-class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
+class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with AutomaticKeepAliveClientMixin {
   String _selectedMediaType = 'All'; // 'All', 'CD', 'Vinyl'
   List<Map<String, dynamic>> _listings = [];
   List<Map<String, dynamic>> _staffPicks = [];
@@ -26,6 +28,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
   bool _isLoading = true;
   bool _isFeedsLoading = true;
   String? _errorMessage;
+  bool _isPillPressed = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -187,12 +193,17 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
 
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             Container(
@@ -223,61 +234,14 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          // Search & Filter Panel
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(
-              children: [
-                // Adaptive Filter Layout
-                isIOS 
-                    ? SizedBox(
-                        width: double.infinity,
-                        child: CupertinoSlidingSegmentedControl<String>(
-                          groupValue: _selectedMediaType,
-                          children: const {
-                            'All': Text('All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            'CD': Text('CDs', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            'Vinyl': Text('Vinyl', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                          },
-                          onValueChanged: (val) {
-                            if (val != null) {
-                              setState(() => _selectedMediaType = val);
-                              _fetchListings();
-                            }
-                          },
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: ['All', 'CD', 'Vinyl'].map((type) {
-                          final isSelected = _selectedMediaType == type;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: ChoiceChip(
-                              label: Text(type == 'All' ? 'All' : '${type}s'),
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setState(() => _selectedMediaType = type);
-                                  _fetchListings();
-                                }
-                              },
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                ],
-              ),
-            ),
-
-          // Main Feed Grid / Loading / Error / Homepage
-          Expanded(
+          // Main Feed Grid / Loading / Error / Homepage (Layer 1 - Bottom)
+          Positioned.fill(
             child: _isLoading || _isFeedsLoading
                 ? SingleChildScrollView(
                     physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
+                    padding: const EdgeInsets.fromLTRB(0, 84, 0, 110),
                     child: Shimmer.fromColors(
                       baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
                       highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
@@ -303,7 +267,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.symmetric(horizontal: 12),
                               itemCount: 3,
-                              itemBuilder: (_, __) => Container(
+                              itemBuilder: (_, index) => Container(
                                 width: 170,
                                 margin: const EdgeInsets.symmetric(horizontal: 4),
                                 child: _buildSkeletonCard(isDark),
@@ -335,7 +299,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                               mainAxisSpacing: 12,
                             ),
                             itemCount: 4,
-                            itemBuilder: (_, __) => _buildSkeletonCard(isDark),
+                            itemBuilder: (context, index) => _buildSkeletonCard(isDark),
                           ),
                         ],
                       ),
@@ -352,7 +316,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                         onRefresh: _fetchListings,
                         child: SingleChildScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(0, 8, 0, 110),
+                            padding: const EdgeInsets.fromLTRB(0, 84, 0, 110),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -436,6 +400,144 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                           ),
                       ),
           ),
+
+          // Floating Category Toggle Panel (Layer 2 - Top)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              color: Colors.transparent, // transparent outer background
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  children: [
+                    // Premium Animated Pill Toggle
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(100),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.03),
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+                                width: 1.0,
+                              ),
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final itemWidth = constraints.maxWidth / 3;
+                                final types = const ['All', 'CD', 'Vinyl'];
+                                final selectedIndex = types.indexOf(_selectedMediaType);
+                                final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+
+                                return GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragDown: (_) {
+                                    setState(() => _isPillPressed = true);
+                                  },
+                                  onHorizontalDragStart: (_) {
+                                    setState(() => _isPillPressed = true);
+                                  },
+                                  onHorizontalDragUpdate: (details) {
+                                    final index = (details.localPosition.dx / itemWidth).floor().clamp(0, 2);
+                                    if (_selectedMediaType != types[index]) {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _selectedMediaType = types[index]);
+                                      _fetchListings();
+                                    }
+                                  },
+                                  onHorizontalDragEnd: (_) {
+                                    setState(() => _isPillPressed = false);
+                                  },
+                                  onHorizontalDragCancel: () {
+                                    setState(() => _isPillPressed = false);
+                                  },
+                                  child: Stack(
+                                    children: [
+                                      // Sliding indicator
+                                      AnimatedPositioned(
+                                        duration: const Duration(milliseconds: 300),
+                                        curve: Curves.easeOutCubic,
+                                        left: selectedIndex * itemWidth,
+                                        top: 0,
+                                        bottom: 0,
+                                        width: itemWidth,
+                                        child: AnimatedScale(
+                                          scale: _isPillPressed ? 0.90 : 1.0,
+                                          duration: const Duration(milliseconds: 200),
+                                          curve: Curves.easeOutBack,
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              color: activeColor,
+                                              borderRadius: BorderRadius.circular(100),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: activeColor.withValues(alpha: 0.3),
+                                                  blurRadius: 8,
+                                                  offset: const Offset(0, 2),
+                                                )
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      // Text items
+                                      Row(
+                                        children: types.map((type) {
+                                          final isSelected = _selectedMediaType == type;
+                                          return Expanded(
+                                            child: GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTapDown: (_) {
+                                                setState(() => _isPillPressed = true);
+                                              },
+                                              onTapUp: (_) {
+                                                setState(() => _isPillPressed = false);
+                                              },
+                                              onTapCancel: () {
+                                                setState(() => _isPillPressed = false);
+                                              },
+                                              onTap: () {
+                                                HapticFeedback.selectionClick();
+                                                setState(() => _selectedMediaType = type);
+                                                _fetchListings();
+                                              },
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                                alignment: Alignment.center,
+                                                child: Text(
+                                                  type == 'All' ? 'All' : '${type}s',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                                    color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -507,13 +609,13 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                             headers: imageHeaders,
                             fit: BoxFit.cover,
                             errorBuilder: (context, err, stack) => Container(
-                              color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                               child: const Icon(LucideIcons.disc, size: 48),
                             ),
                           ),
                         )
                       : Container(
-                          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                           child: const Icon(LucideIcons.disc, size: 48),
                         ),
                   
@@ -526,7 +628,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.65),
+                          color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: Colors.white24, width: 0.5),
                         ),
@@ -549,6 +651,11 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    left: 8,
+                    child: _buildMicroBadge(mediaType, isDark, solid: true),
                   ),
                 ],
               ),
@@ -577,16 +684,17 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
+                    Row(
                       children: [
-                        _buildMicroBadge(mediaType, isDark, primary: false),
                         _buildMicroBadge(grade, isDark, primary: true),
-                        if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null))
+                        if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null)) ...[
+                          const SizedBox(width: 4),
                           _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
-                        if (doesSkip != null)
+                        ],
+                        if (doesSkip != null) ...[
+                          const SizedBox(width: 4),
                           _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -621,20 +729,25 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> {
     );
   }
 
-  Widget _buildMicroBadge(String text, bool isDark, {bool primary = false, Color? color}) {
-    final bgColor = primary 
-      ? (isDark ? AppColors.darkPrimary.withOpacity(0.15) : AppColors.primary.withOpacity(0.1))
-      : (isDark ? Colors.white10 : Colors.black.withOpacity(0.05));
-    final textColor = color ?? (primary 
+  Widget _buildMicroBadge(String text, bool isDark, {bool primary = false, Color? color, bool solid = false}) {
+    Color bgColor = primary 
+      ? (isDark ? AppColors.darkPrimary.withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.1))
+      : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05));
+    Color textColor = color ?? (primary 
       ? (isDark ? AppColors.darkPrimary : AppColors.primary)
       : (isDark ? Colors.grey.shade300 : Colors.grey.shade800));
 
+    if (solid) {
+      bgColor = isDark ? Colors.black.withValues(alpha: 0.7) : Colors.black.withValues(alpha: 0.85);
+      textColor = Colors.white;
+    }
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(4),
-        border: primary ? Border.all(color: textColor.withOpacity(0.5), width: 0.5) : null,
+        borderRadius: BorderRadius.circular(8),
+        border: (primary && !solid) ? Border.all(color: textColor.withValues(alpha: 0.5), width: 0.5) : null,
       ),
       child: Text(
         text,

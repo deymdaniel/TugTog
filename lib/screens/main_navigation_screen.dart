@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'marketplace_feed_screen.dart';
@@ -17,6 +18,38 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   bool _isAddButtonPressed = false;
+  int? _pressedIndex;
+  late PageController _pageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _handleSlide(Offset localPosition, double width) {
+    final segmentWidth = width / 3;
+    int newIndex = (localPosition.dx / segmentWidth).floor().clamp(0, 2);
+
+    if (_pressedIndex != newIndex) {
+      if (_pressedIndex != null) HapticFeedback.selectionClick();
+      setState(() {
+        _pressedIndex = newIndex;
+        _currentIndex = newIndex;
+      });
+      _pageController.animateToPage(
+        newIndex,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
   final List<Widget> _screens = const [
     MarketplaceFeedScreen(),
@@ -32,8 +65,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // Instant IndexedStack preserves state of tabs
-          IndexedStack(index: _currentIndex, children: _screens),
+          // PageView handles the sliding transitions between tabs
+          PageView(
+            controller: _pageController,
+            onPageChanged: (index) {
+              if (_currentIndex != index) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _currentIndex = index;
+                });
+              }
+            },
+            children: _screens,
+          ),
 
           // Floating Frosted Glass Bottom Navigation Bar & List Button
           Positioned(
@@ -65,23 +109,57 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                             width: 1,
                           ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            _buildNavItem(0, LucideIcons.home, 'Home', isDark),
-                            _buildNavItem(
-                              1,
-                              LucideIcons.compass,
-                              'Explore',
-                              isDark,
-                            ),
-                            _buildNavItem(
-                              2,
-                              LucideIcons.user,
-                              'Profile',
-                              isDark,
-                            ),
-                          ],
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final itemWidth = constraints.maxWidth / 3;
+                            final activeBgColor = isDark
+                                ? AppColors.darkPrimary.withOpacity(0.2)
+                                : AppColors.primary.withOpacity(0.12);
+
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanDown: (details) {
+                                HapticFeedback.lightImpact();
+                                _handleSlide(details.localPosition, constraints.maxWidth);
+                              },
+                              onPanUpdate: (details) => _handleSlide(details.localPosition, constraints.maxWidth),
+                              onPanEnd: (_) => setState(() => _pressedIndex = null),
+                              onPanCancel: () => setState(() => _pressedIndex = null),
+                              child: Stack(
+                                children: [
+                                  // Sliding highlight background indicator
+                                  AnimatedPositioned(
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOutCubic,
+                                    left: _currentIndex * itemWidth,
+                                    top: 0,
+                                    bottom: 0,
+                                    width: itemWidth,
+                                    child: AnimatedScale(
+                                      scale: _pressedIndex != null ? 0.90 : 1.0,
+                                      duration: const Duration(milliseconds: 200),
+                                      curve: Curves.easeOutBack,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: activeBgColor,
+                                          borderRadius: BorderRadius.circular(34),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  // Nav items row on top
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                    children: [
+                                      _buildNavItem(0, LucideIcons.home, 'Home', isDark),
+                                      _buildNavItem(1, LucideIcons.compass, 'Explore', isDark),
+                                      _buildNavItem(2, LucideIcons.user, 'Profile', isDark),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -91,8 +169,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
                 // Colored Circle (List)
                 GestureDetector(
-                  onTapDown: (_) => setState(() => _isAddButtonPressed = true),
-                  onTapUp: (_) => setState(() => _isAddButtonPressed = false),
+                  onTapDown: (_) {
+                    HapticFeedback.lightImpact();
+                    setState(() => _isAddButtonPressed = true);
+                  },
+                  onTapUp: (_) {
+                    HapticFeedback.mediumImpact();
+                    setState(() => _isAddButtonPressed = false);
+                  },
                   onTapCancel: () => setState(() => _isAddButtonPressed = false),
                   onTap: () {
                     Navigator.push(
@@ -114,28 +198,43 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     );
                   },
                   child: AnimatedScale(
-                    scale: _isAddButtonPressed ? 0.85 : 1.0,
-                    duration: const Duration(milliseconds: 150),
+                    scale: _isAddButtonPressed ? 0.88 : 1.0,
+                    duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutBack,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(36),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                        child: Container(
-                          height: 72,
-                          width: 72,
-                          decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3),
-                              width: 1,
-                            ),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: (isDark ? AppColors.darkPrimary : AppColors.primary).withOpacity(_isAddButtonPressed ? 0.1 : 0.3),
+                            blurRadius: _isAddButtonPressed ? 8 : 16,
+                            spreadRadius: _isAddButtonPressed ? 0 : 2,
+                            offset: _isAddButtonPressed ? const Offset(0, 4) : const Offset(0, 8),
                           ),
-                          child: Icon(
-                            LucideIcons.plus,
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                            size: 26,
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(36),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                          child: Container(
+                            height: 72,
+                            width: 72,
+                            decoration: BoxDecoration(
+                              color: isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3),
+                                width: 1,
+                              ),
+                            ),
+                            child: Icon(
+                              LucideIcons.plus,
+                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                              size: 28,
+                            ),
                           ),
                         ),
                       ),
@@ -158,20 +257,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         : AppColors.textSecondary;
 
     return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _currentIndex = index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (isDark
-                      ? AppColors.darkPrimary.withOpacity(0.2)
-                      : AppColors.primary.withOpacity(0.12))
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(
-              34,
-            ), // Concentric to the outer 40 radius minus padding
+      child: AnimatedScale(
+        scale: _pressedIndex == index ? 0.90 : 1.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutBack,
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.transparent,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

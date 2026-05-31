@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
@@ -161,7 +162,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ALBUM DETAILS'),
+        title: const Text('LISTING DETAILS'),
         actions: [
           _isLoadingFav
               ? const Padding(
@@ -194,64 +195,77 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             // Hero Image Carousel
             Hero(
               tag: widget.heroTag ?? 'cover_${widget.listing['id']}',
-              child: AspectRatio(
-                aspectRatio: 1.0,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: _carouselImages.isEmpty 
-                      ? const Icon(LucideIcons.disc, size: 90)
-                      : Stack(
-                          children: [
-                            PageView.builder(
-                              itemCount: _carouselImages.length,
-                              onPageChanged: (idx) {
-                                setState(() => _currentImageIndex = idx);
-                              },
-                              itemBuilder: (context, index) {
-                                return Image.network(
-                                  _carouselImages[index],
-                                  headers: imageHeaders,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, err, stack) => const Icon(LucideIcons.disc, size: 90),
-                                );
-                              },
-                            ),
-                            if (_carouselImages.length > 1)
-                              Positioned(
-                                bottom: 12,
-                                left: 0,
-                                right: 0,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: List.generate(
-                                    _carouselImages.length,
-                                    (index) => Container(
-                                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: _currentImageIndex == index
-                                            ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                            : Colors.white.withOpacity(0.5),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withOpacity(0.2),
-                                            blurRadius: 2,
-                                            offset: const Offset(0, 1),
-                                          ),
-                                        ],
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.5),
+                      blurRadius: 30,
+                      offset: const Offset(0, 15),
+                    ),
+                  ],
+                ),
+                child: AspectRatio(
+                  aspectRatio: 1.0,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _carouselImages.isEmpty 
+                        ? const Icon(LucideIcons.disc, size: 90)
+                        : Stack(
+                            children: [
+                              PageView.builder(
+                                itemCount: _carouselImages.length,
+                                onPageChanged: (idx) {
+                                  setState(() => _currentImageIndex = idx);
+                                },
+                                itemBuilder: (context, index) {
+                                  return Image.network(
+                                    _carouselImages[index],
+                                    headers: imageHeaders,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, err, stack) => const Icon(LucideIcons.disc, size: 90),
+                                  );
+                                },
+                              ),
+                              if (_carouselImages.length > 1)
+                                Positioned(
+                                  bottom: 12,
+                                  left: 0,
+                                  right: 0,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: List.generate(
+                                      _carouselImages.length,
+                                      (index) => Container(
+                                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: _currentImageIndex == index
+                                              ? (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                              : Colors.white.withOpacity(0.5),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.2),
+                                              blurRadius: 2,
+                                              offset: const Offset(0, 1),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
             ),
@@ -260,56 +274,97 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             // Title & Artist
             Text(
               title,
-              style: theme.textTheme.headlineMedium,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.5,
+              ),
             ),
+            const SizedBox(height: 4),
             Text(
               artist,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: isDark ? AppColors.darkSecondary : AppColors.secondary,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
 
             // Metadata Chips
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildMetadataChip(mediaType, isDark),
-                if (year != null) _buildMetadataChip('Year: $year', isDark),
-                ...genres.map((g) => _buildMetadataChip(g, isDark)),
-              ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildMetadataChip(mediaType, isDark, primary: true),
+                  if (year != null) ...[
+                    const SizedBox(width: 8),
+                    _buildMetadataChip('Year: $year', isDark),
+                  ],
+                  ...genres.map((g) => Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: _buildMetadataChip(g, isDark),
+                  )),
+                ],
+              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
 
             // Condition Grading Card
-            Card(
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark 
+                      ? [Colors.white.withOpacity(0.05), Colors.transparent]
+                      : [Colors.black.withOpacity(0.03), Colors.transparent],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(20.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'GOLDMINE CONDITION & GRADING',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 12),
                     Row(
                       children: [
-                        Icon(LucideIcons.checkCircle, color: isDark ? AppColors.darkPrimary : AppColors.primary),
-                        const SizedBox(width: 12),
+                        Icon(LucideIcons.award, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
+                        const SizedBox(width: 8),
+                        Text(
+                          'GOLDMINE CONDITION',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.darkPrimary.withOpacity(0.2) : AppColors.primary.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(LucideIcons.checkCircle, color: isDark ? AppColors.darkPrimary : AppColors.primary, size: 28),
+                        ),
+                        const SizedBox(width: 16),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Grade: $grade',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               'Method: $method',
-                              style: const TextStyle(fontSize: 12),
+                              style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : Colors.black54),
                             ),
                           ],
                         ),
@@ -346,23 +401,27 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             // Seller Profile Card
             Text(
               'MEET THE SELLER',
-              style: theme.textTheme.titleLarge,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.0),
             ),
-            const SizedBox(height: 8),
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withOpacity(0.03) : Colors.black.withOpacity(0.02),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
                   children: [
                     CircleAvatar(
-                      radius: 28,
+                      radius: 32,
                       backgroundColor: isDark ? Colors.white12 : Colors.black12,
                       backgroundImage: widget.listing['profiles']?['avatar_url'] != null
                           ? NetworkImage(widget.listing['profiles']['avatar_url'])
                           : null,
                       child: widget.listing['profiles']?['avatar_url'] == null
-                          ? const Icon(LucideIcons.user, size: 28)
+                          ? const Icon(LucideIcons.user, size: 32)
                           : null,
                     ),
                     const SizedBox(width: 16),
@@ -372,9 +431,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         children: [
                           Text(
                             '@${widget.listing['profiles']?['username'] ?? 'unknown'}',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           _isLoadingSeller
                               ? const SizedBox(
                                   height: 14, 
@@ -395,7 +454,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                     const SizedBox(width: 8),
                                     Text(
                                       '($_totalReviews)',
-                                      style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
                                     ),
                                   ],
                                 ),
@@ -406,9 +465,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       onPressed: () {
                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Follow feature coming soon!')));
                       },
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      borderRadius: 20,
-                      child: const Text('Follow', style: TextStyle(fontWeight: FontWeight.bold)),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      borderRadius: 100,
+                      child: const Text('Follow', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
                   ],
                 ),
@@ -453,72 +512,74 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       ),
     ),
     // Sticky Bottom Bar
-    Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        border: Border(top: BorderSide(color: isDark ? Colors.white10 : Colors.black12)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('PRICE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                Text(
-                  '₱${price.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 24),
-            Expanded(
-              child: BouncingButton(
-                onPressed: () {
-                  final user = SupabaseService.instance.client.auth.currentUser;
-                  if (user == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Please sign in or create an account in the Profile tab to purchase.')),
-                    );
-                    return;
-                  }
-                  
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => CheckoutScreen(listing: widget.listing),
+    ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          decoration: BoxDecoration(
+            color: (isDark ? AppColors.darkSurface : Colors.white).withOpacity(0.85),
+            border: Border(top: BorderSide(color: isDark ? Colors.white10 : Colors.black12)),
+          ),
+          child: Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('TOTAL PRICE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                  Text(
+                    '₱${price.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
                     ),
-                  );
-                },
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                borderRadius: 12,
-                child: const Text('BUY NOW', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(12),
+              const SizedBox(width: 24),
+              Expanded(
+                child: BouncingButton(
+                  onPressed: () {
+                    final user = SupabaseService.instance.client.auth.currentUser;
+                    if (user == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please sign in or create an account in the Profile tab to purchase.')),
+                      );
+                      return;
+                    }
+                    
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => CheckoutScreen(listing: widget.listing),
+                      ),
+                    );
+                  },
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  borderRadius: 100,
+                  child: const Text('BUY NOW', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0)),
+                ),
               ),
-              child: IconButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Messaging feature coming soon!')),
-                  );
-                },
-                padding: const EdgeInsets.all(16),
-                icon: const Icon(LucideIcons.messageCircle),
+              const SizedBox(width: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Messaging feature coming soon!')),
+                    );
+                  },
+                  padding: const EdgeInsets.all(16),
+                  icon: const Icon(LucideIcons.messageCircle),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -527,16 +588,23 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     );
   }
 
-  Widget _buildMetadataChip(String text, bool isDark) {
+  Widget _buildMetadataChip(String text, bool isDark, {bool primary = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white12 : Colors.black.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(16),
+        color: primary 
+            ? (isDark ? AppColors.darkPrimary.withOpacity(0.15) : AppColors.primary.withOpacity(0.1))
+            : (isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05)),
+        borderRadius: BorderRadius.circular(100),
+        border: primary ? Border.all(color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.5), width: 1) : null,
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          fontSize: 12, 
+          fontWeight: FontWeight.w800,
+          color: primary ? (isDark ? AppColors.darkPrimary : AppColors.primary) : null,
+        ),
       ),
     );
   }
