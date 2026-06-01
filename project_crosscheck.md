@@ -13,7 +13,7 @@ This report audits the TugTog codebase against the specifications outlined in [p
 | **Auto Profile Creation** | Auth signup must trigger trigger `handle_new_user` inserting auth metadata to `profiles`. | ✅ COMPLETED | `on_auth_user_created` Postgres Trigger |
 | **Storage Bucket Initialization** | Private storage bucket `disputes` created with RLS restrictions. | ✅ COMPLETED | `storage.buckets` insert policy |
 | **ACID Escrow Transitions** | Relational transactions or stored procedures (RPC) to prevent ledger success on order failure. | ✅ COMPLETED | `20260526224500_checkout_and_shipping.sql` |
-| **Global Metadata Caching** | `cached_releases` table to save Discogs metadata. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
+| **Stateless Discogs Auto-Fill** | Use proxy for stateless Discogs lookups, avoiding DB caching per TOS. | ✅ COMPLETED | `discogs-proxy`, `20260602000000_drop_cached_releases.sql` |
 | **Review & Accuracy Schema** | `reviews` table with `grading_accuracy` separate from stars. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
 | **Favorites Table** | `favorites` table (`id`, `user_id`, `listing_id`) with owner-only access. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
 | **Extended Listings Schema** | Added `image_urls`, `does_skip`, `notes`, and fixed `condition_grade` constraints. | ✅ COMPLETED | `20260529130454_expand_listings.sql` |

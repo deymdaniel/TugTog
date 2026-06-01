@@ -546,9 +546,13 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   Widget _buildListingCard(Map<String, dynamic> l, bool isDark, bool isIOS, {String? heroTagPrefix}) {
     final double price = (l['price_cents'] as int) / 100;
     final imageList = l['image_urls'] as List?;
-    final rawCoverUrl = l['cover_art_url'] as String? ?? 
-        (imageList != null && imageList.isNotEmpty ? imageList.first.toString() : null);
-    final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
+    String? rawCoverUrl;
+    if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
+      rawCoverUrl = imageList.first.toString();
+    } else {
+      rawCoverUrl = l['cover_art_url'] as String?;
+    }
+    final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty) ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
     final title = l['title'] as String? ?? '';
     final artist = l['artist'] as String? ?? '';
     final mediaType = l['media_type'] as String? ?? 'CD';

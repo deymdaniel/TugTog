@@ -12,9 +12,9 @@ You are an expert AI software engineer specialized in cross-platform mobile arch
 * **Core Packages:** `mobile_scanner` (On-device Google ML Kit), `http`, `hive` or `sqlite` (local synchronization queues), `video_compress`.
 
 ## 3. Supabase Schema & Database Guidelines (CRITICAL)
-* **Relational Rigor:** Implement strict Third Normal Form (3NF) structures across PostgreSQL tables (`profiles`, `listings`, `orders`, `escrow_ledger`, `shipping_rates`, `cached_releases`, `reviews`, `favorites`). Avoid document-store duplication patterns.
+* **Relational Rigor:** Implement strict Third Normal Form (3NF) structures across PostgreSQL tables (`profiles`, `listings`, `orders`, `escrow_ledger`, `shipping_rates`, `reviews`, `favorites`). Avoid document-store duplication patterns.
 * **Favorites Schema:** Maintain a `favorites` table (`id`, `user_id`, `listing_id`) with strict RLS policies ensuring only the owner can manage their favorites.
-* **Global Metadata Caching:** Maintain a `cached_releases` table to save core CD/Vinyl metadata. Build incoming scan queries to check this table first by barcode to prevent unnecessary external API hits.
+* **Stateless Discogs Auto-Fill:** We strictly adhere to Discogs TOS by avoiding persistent caching. Do not store full release metadata records, tracklists, or image URLs permanently inside Supabase. Use a stateless proxy to fetch and pass data directly to transient Flutter UI state fields for form pre-population.
 * **Review & Accuracy Schema:** The `reviews` table must contain a numeric `grading_accuracy` column separate from standard star ratings to trace seller condition consistency.
 * **Staff Picks & Admin Controls:** The `listings` table must contain an `is_staff_pick` boolean flag, toggled exclusively via the Standalone Admin Web Dashboard.
 * **Row-Level Security (RLS):** RLS must be activated across all tables. Direct data access must be guarded by strict policies. Video attachments in `disputes` must only be accessible to the explicit `buyer_id`, `seller_id`, or system `admin`.

@@ -105,32 +105,8 @@ serve(async (req) => {
     const data = await response.json();
     const results = data.results || [];
     
-    // 4. Cache the results if barcode was used
-    if (barcode && results.length > 0) {
-        const topResult = results[0];
-        // Split title into artist - album format (Discogs format)
-        let artist = "Unknown Artist";
-        let title = topResult.title;
-        if (title.includes(" - ")) {
-            const parts = title.split(" - ");
-            artist = parts[0].trim();
-            title = parts.slice(1).join(" - ").trim();
-        }
-
-        // We use service role to bypass the new restricted INSERT policy
-        await supabaseAdmin.from('cached_releases').upsert({
-            barcode: barcode,
-            title: title,
-            artist: artist,
-            cover_art_url: topResult.cover_image,
-            year: topResult.year ? parseInt(topResult.year) : null,
-            genre: topResult.genre,
-            media_format: topResult.format?.includes("CD") ? "CD" : "Vinyl",
-            discogs_id: topResult.id.toString(),
-            discogs_url: topResult.uri,
-            last_fetched: new Date().toISOString()
-        }, { onConflict: 'barcode' }).select();
-    }
+    // Note: We no longer cache results to comply with Discogs TOS.
+    // The data is returned directly to the client.
 
     return new Response(JSON.stringify({ results: data.results, pagination: data.pagination }), {
       status: 200,

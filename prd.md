@@ -12,8 +12,8 @@ A localized, cross-platform mobile marketplace dedicated to second-hand physical
 ### 3. Core Features & User Flows
 
 #### 3.1. Velocity Listing & Quality Grading Systems
-* **On-Device Barcode Scanning (Free Tier):** Leverages Google ML Kit (`mobile_scanner`) to extract barcodes entirely on-device at no infrastructure cost. Matches barcodes against the internal metadata cache first, falling back to the Discogs API to auto-populate title, artist, release year, genre, and cover art.
-* **Global Metadata Caching:** Implements a shared database cache (`cached_releases`) that saves metadata whenever a unique CD is scanned. Subsequent scans of the same barcode pull data locally from Supabase, eliminating reliance on the Discogs API and mitigating external rate limits.
+* **On-Device Barcode Scanning (Free Tier):** Leverages Google ML Kit (`mobile_scanner`) to extract barcodes entirely on-device at no infrastructure cost. Barcode scans talk statelessly to the Discogs API to auto-populate title, artist, release year, genre, and cover art.
+* **Stateless Discogs Lookup:** To strictly comply with Discogs TOS, the platform completely eschews global metadata caching. The Discogs API payload maps directly into transient Flutter UI state fields, and the database ultimately saves only the user-submitted data to the `listings` table.
 * **Rapid-Scan Background Queue & Batch Publisher:** To respect Discogs’ strict 60 requests/minute rate limit, cold-lookup items are queued locally. Users can scan multiple items in rapid succession, manually edit prices and conditions offline, and then execute a single "List All" batch upload to the database.
 * **Unified Condition Grading & 2-Way Review Metric:** A standard, forced-choice tap grid based on the Goldmine Standard (Mint, VG+, Good). Sellers must explicitly tag items as "Play-Tested" or "Visual Grade Only". Buyers provide an explicit "Grading Accuracy" score during reviews to enforce grading integrity.
 
