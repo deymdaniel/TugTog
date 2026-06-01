@@ -658,7 +658,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                     )
                   else if (_errorMessage != null)
                     Positioned(
-                      bottom: 32,
+                      top: 100,
                       left: 24,
                       right: 24,
                       child: Container(
