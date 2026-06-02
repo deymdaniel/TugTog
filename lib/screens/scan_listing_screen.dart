@@ -1003,6 +1003,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                             )
                           else
                             ListView.builder(
+                              padding: EdgeInsets.zero,
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: _queuedItems.length,
@@ -1161,6 +1162,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                             )
                           else
                             ListView.builder(
+                              padding: EdgeInsets.zero,
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: _manualItems.length,
