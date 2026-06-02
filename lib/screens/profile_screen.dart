@@ -1,8 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
+import 'package:tugtog/widgets/listing_card.dart';
+import 'package:tugtog/widgets/empty_state_view.dart';
+import 'package:tugtog/screens/settings_screen.dart';
+import 'package:tugtog/screens/reviews_screen.dart';
+import 'package:tugtog/screens/order_status_screen.dart';
+import 'package:tugtog/screens/item_details_screen.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -11,48 +22,182 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin {
+class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
 
   bool _isSignUp = false;
-  bool _isLoading = false;
+  bool _isLoadingAuth = false;
   String? _errorMessage;
+
+  Map<String, dynamic> _stats = {
+    'avg_rating': 0.0,
+    'transactions': 0,
+    'likes': 0,
+    'followers': 0,
+    'following': 0,
+  };
+  
+  List<dynamic> _activeListings = [];
+  List<dynamic> _soldListings = [];
+  List<dynamic> _orderHistory = [];
+  Set<String> _favoritedIds = {};
+  bool _isLoadingTabs = true;
+  
+  late TabController _tabController;
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _fetchProfileData();
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     _usernameController.dispose();
+    _tabController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchFavorites() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final response = await SupabaseService.instance.client
+          .from('favorites')
+          .select('listing_id')
+          .eq('user_id', user.id);
+      if (mounted) {
+        setState(() {
+          _favoritedIds = List<Map<String, dynamic>>.from(response)
+              .map((item) => item['listing_id'] as String)
+              .toSet();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFavorite(String listingId) async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) return;
+    final isAlreadyFavorited = _favoritedIds.contains(listingId);
+    final client = SupabaseService.instance.client;
+    setState(() {
+      if (isAlreadyFavorited) {
+        _favoritedIds.remove(listingId);
+      } else {
+        _favoritedIds.add(listingId);
+      }
+    });
+    try {
+      if (isAlreadyFavorited) {
+        await client
+            .from('favorites')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('listing_id', listingId);
+      } else {
+        await client.from('favorites').insert({
+          'user_id': user.id,
+          'listing_id': listingId,
+        });
+      }
+      _fetchProfileData();
+    } catch (e) {
+      setState(() {
+        if (isAlreadyFavorited) {
+          _favoritedIds.add(listingId);
+        } else {
+          _favoritedIds.remove(listingId);
+        }
+      });
+    }
+  }
+
+  Future<void> _fetchProfileData() async {
+    final client = SupabaseService.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+
+    if (mounted) {
+      setState(() {
+        _isLoadingTabs = true;
+      });
+    }
+
+    try {
+      // Fetch stats
+      final statsResponse = await client.rpc('get_profile_stats', params: {'target_user_id': user.id});
+      if (mounted && statsResponse != null) {
+        setState(() {
+          _stats = statsResponse as Map<String, dynamic>;
+        });
+      }
+    } catch (e) {
+      // Ignored for stats
+    }
+
+    try {
+      await _fetchFavorites();
+
+      // Fetch Active Listings
+      final activeRes = await client.from('listings')
+          .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
+          .eq('seller_id', user.id)
+          .eq('is_sold', false)
+          .order('created_at', ascending: false);
+          
+      // Fetch Sold Listings
+      final soldRes = await client.from('listings')
+          .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
+          .eq('seller_id', user.id)
+          .eq('is_sold', true)
+          .order('created_at', ascending: false);
+
+      // Fetch Order History (where user is buyer)
+      final orderRes = await client.from('orders')
+          .select('*, listings(*)')
+          .eq('buyer_id', user.id)
+          .order('created_at', ascending: false);
+
+      if (mounted) {
+        setState(() {
+          _activeListings = activeRes as List<dynamic>;
+          _soldListings = soldRes as List<dynamic>;
+          _orderHistory = orderRes as List<dynamic>;
+          _isLoadingTabs = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingTabs = false);
+    }
   }
 
   Future<void> _handleAuth() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
-      _isLoading = true;
+      _isLoadingAuth = true;
       _errorMessage = null;
     });
 
     try {
       final client = SupabaseService.instance.client;
       if (_isSignUp) {
-        // Sign Up
         await client.auth.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
-          data: {
-            'username': _usernameController.text.trim(),
-          },
+          data: {'username': _usernameController.text.trim()},
         );
       } else {
-        // Login
         await client.auth.signInWithPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
@@ -60,23 +205,158 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       }
       
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() => _isLoadingAuth = false);
+        _fetchProfileData();
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _errorMessage = e.toString().replaceFirst('Exception: ', '');
-          _isLoading = false;
+          _isLoadingAuth = false;
         });
       }
     }
   }
 
-  Future<void> _signOut() async {
-    try {
-      await SupabaseService.instance.client.auth.signOut();
-      if (mounted) setState(() {});
-    } catch (_) {}
+  Widget _buildVinylAvatar(String? avatarUrl, String username, bool isDark) {
+    return Container(
+      width: 84,
+      height: 84,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFF111111),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          ...List.generate(4, (index) {
+            final double size = 84.0 - (index * 12);
+            return Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.05 + (index * 0.02)),
+                  width: 0.5,
+                ),
+              ),
+            );
+          }),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+              border: Border.all(color: Colors.black, width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 4,
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: avatarUrl != null && avatarUrl.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: avatarUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const CircularProgressIndicator(),
+                      errorWidget: (context, url, err) => _buildInitialsLabel(username),
+                    )
+                  : _buildInitialsLabel(username),
+            ),
+          ),
+          Container(
+            width: 4,
+            height: 4,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInitialsLabel(String username) {
+    return Center(
+      child: Text(
+        username.isNotEmpty ? username.substring(0, 1).toUpperCase() : 'C',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+
+
+
+  Widget _buildStatusBadge(String status, bool isDark) {
+    Color color;
+    String label;
+    switch (status) {
+      case 'pending_payment':
+        color = Colors.amber;
+        label = 'Pending';
+        break;
+      case 'paid_escrow':
+        color = Colors.teal;
+        label = 'Escrow';
+        break;
+      case 'shipped':
+        color = Colors.blue;
+        label = 'Shipped';
+        break;
+      case 'delivered':
+        color = Colors.indigo;
+        label = 'Delivered';
+        break;
+      case 'completed':
+        color = Colors.green;
+        label = 'Completed';
+        break;
+      case 'disputed':
+        color = Colors.red;
+        label = 'Disputed';
+        break;
+      case 'refunded':
+        color = Colors.orange;
+        label = 'Refunded';
+        break;
+      default:
+        color = Colors.grey;
+        label = status.toUpperCase();
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 0.5),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
   }
 
   @override
@@ -84,203 +364,734 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-
-    dynamic user;
-    try {
-      user = SupabaseService.instance.client.auth.currentUser;
-    } catch (_) {}
+    final user = SupabaseService.instance.client.auth.currentUser;
 
     if (user != null) {
-      final String email = user.email ?? '';
       final metadata = user.userMetadata ?? {};
       final String username = metadata['username'] as String? ?? 'Collector';
+      final String bio = metadata['bio'] as String? ?? 'Avid music collector and TugTog member.';
+      final String? avatarUrl = metadata['avatar_url'] as String? ?? metadata['avatarUrl'] as String?;
+      
+      final rating = (_stats['avg_rating'] as num?)?.toDouble() ?? 0.0;
+      final transactions = _stats['transactions'] as int? ?? 0;
+      final likes = _stats['likes'] as int? ?? 0;
+      final followers = _stats['followers'] as int? ?? 0;
+      final following = _stats['following'] as int? ?? 0;
 
       return Scaffold(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
         appBar: AppBar(
-          title: const Text('MY PROFILE'),
-        ),
-        body: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Row(
             children: [
-              // User info card
-              Card(
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(LucideIcons.user, color: Colors.white, size: 16),
+              ),
+              const SizedBox(width: 8),
+              const Text('Profile', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
+            ],
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(LucideIcons.settings, size: 24),
+              onPressed: () {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) {
+            return [
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                        child: Text(
-                          username.isNotEmpty ? username.substring(0, 1).toUpperCase() : 'C',
-                          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _buildVinylAvatar(avatarUrl, username, isDark)
+                              .animate()
+                              .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  username,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                GestureDetector(
+                                  onTap: () {
+                                    Navigator.of(context).push(MaterialPageRoute(
+                                      builder: (_) => ReviewsScreen(userId: user.id, username: username),
+                                    ));
+                                  },
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _buildStarRating(rating),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '($transactions)',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '$followers',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'followers',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '$following',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'following',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Icon(LucideIcons.heart, size: 14, color: Colors.redAccent),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$likes',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'likes',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              username,
-                              style: theme.textTheme.titleLarge,
-                            ),
-                            Text(
-                              email,
-                              style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                            ),
-                          ],
+                      const SizedBox(height: 16),
+                      Text(
+                        bio,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                          height: 1.4,
                         ),
                       ),
                     ],
-                  ),
+                  ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.05, curve: Curves.easeOutCubic),
                 ),
               ),
-              const SizedBox(height: 24),
-              
-              // Placeholder active orders
-              Text(
-                'ACTIVE ORDERS',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(24.0),
-                  child: Text(
-                    'No active orders found.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _SliverAppBarDelegate(
+                  ProfileTabBar(controller: _tabController),
                 ),
               ),
-              const Spacer(),
-              
-              OutlinedButton.icon(
-                onPressed: _signOut,
-                icon: const Icon(LucideIcons.logOut),
-                label: const Text('LOG OUT'),
-              ),
-              const SizedBox(height: 100), // Clears the floating navigation bar
-            ],
-          ),
+            ];
+          },
+          body: _isLoadingTabs
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildListingsGrid(_activeListings),
+                    _buildListingsGrid(_soldListings),
+                    _buildOrdersList(_orderHistory),
+                  ],
+                ),
         ),
       );
     }
 
+    // Auth screen fallback
     return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
-        title: Text(_isSignUp ? 'CREATE ACCOUNT' : 'WELCOME BACK'),
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          _isSignUp ? 'CREATE ACCOUNT' : 'WELCOME BACK',
+          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+        ),
       ),
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    _isSignUp ? 'Join TugTog community' : 'Sign in to buy and sell media',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  
-                  // Username Field (Only on Sign Up)
-                  if (_isSignUp) ...[
-                    TextFormField(
-                      controller: _usernameController,
-                      decoration: const InputDecoration(
-                        labelText: 'USERNAME',
-                        prefixIcon: Icon(LucideIcons.user, size: 18),
+      body: Center(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(24.0),
+          child: Form(
+            key: _formKey,
+            child: Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
+              ),
+              color: isDark ? AppColors.darkSurface : Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: (isDark ? AppColors.darkPrimary : AppColors.primary).withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
                       ),
-                      validator: (val) => val == null || val.trim().length < 3 
-                          ? 'Username must be at least 3 characters' 
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Email Field
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'EMAIL ADDRESS',
-                      prefixIcon: Icon(LucideIcons.mail, size: 18),
-                    ),
-                    validator: (val) => val == null || !val.contains('@') 
-                        ? 'Enter a valid email address' 
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Password Field
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'PASSWORD',
-                      prefixIcon: Icon(LucideIcons.lock, size: 18),
-                    ),
-                    validator: (val) => val == null || val.length < 6 
-                        ? 'Password must be at least 6 characters' 
-                        : null,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Error Message
-                  if (_errorMessage != null) ...[
+                      child: Icon(
+                        LucideIcons.disc, 
+                        size: 48, 
+                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      ),
+                    ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
+                    const SizedBox(height: 24),
                     Text(
-                      _errorMessage!,
-                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12),
+                      _isSignUp ? 'Join TugTog community' : 'Sign in to buy and sell media',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // Actions
-                  BouncingButton(
-                    onPressed: _isLoading ? null : _handleAuth,
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
+                    const SizedBox(height: 24),
+                    if (_isSignUp) ...[
+                      TextFormField(
+                        controller: _usernameController,
+                        style: const TextStyle(fontSize: 14),
+                        decoration: InputDecoration(
+                          labelText: 'USERNAME',
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white70 : Colors.black87,
+                            fontSize: 13,
+                          ),
+                          prefixIcon: const Icon(LucideIcons.user, size: 18),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(
+                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                              width: 1.5,
                             ),
-                          )
-                        : Text(_isSignUp ? 'SIGN UP' : 'SIGN IN', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Switch between Login and Sign Up
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _isSignUp = !_isSignUp;
-                        _errorMessage = null;
-                      });
-                    },
-                    child: Text(
-                      _isSignUp 
-                          ? 'Already have an account? Sign In' 
-                          : "Don't have an account? Sign Up",
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        ),
+                        validator: (val) => val == null || val.trim().length < 3 ? 'Username must be at least 3 characters' : null,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: 'EMAIL ADDRESS',
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                          fontSize: 13,
+                        ),
+                        prefixIcon: const Icon(LucideIcons.mail, size: 18),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      validator: (val) => val == null || !val.contains('@') ? 'Enter a valid email address' : null,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: true,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: 'PASSWORD',
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                          fontSize: 13,
+                        ),
+                        prefixIcon: const Icon(LucideIcons.lock, size: 18),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      validator: (val) => val == null || val.length < 6 ? 'Password must be at least 6 characters' : null,
+                    ),
+                    const SizedBox(height: 24),
+                    if (_errorMessage != null) ...[
+                      Text(
+                        _errorMessage!,
+                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    BouncingButton(
+                      onPressed: _isLoadingAuth ? null : _handleAuth,
+                      child: _isLoadingAuth
+                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                          : Text(_isSignUp ? 'SIGN UP' : 'SIGN IN', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(height: 16),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _isSignUp = !_isSignUp;
+                          _errorMessage = null;
+                        });
+                      },
+                      child: Text(_isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
+      ).animate().fadeIn(duration: 200.ms),
+    );
+  }
+
+  Widget _buildStarRating(double rating) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (index) {
+        if (index < rating.floor()) {
+          return const Icon(Icons.star, color: Colors.amber, size: 10);
+        } else if (index < rating && (rating - index) >= 0.5) {
+          return const Icon(Icons.star_half, color: Colors.amber, size: 10);
+        } else {
+          return const Icon(Icons.star_border, color: Colors.amber, size: 10);
+        }
+      }),
+    );
+  }
+
+  Widget _buildListingsGrid(List<dynamic> listings) {
+    if (listings.isEmpty) {
+      return const EmptyStateView(
+        icon: LucideIcons.disc,
+        title: 'No listings here yet',
+        message: 'Physical CDs or Vinyl drops will appear in this space.',
+      );
+    }
+    
+    return GridView.builder(
+      padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 0.62,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: listings.length,
+      itemBuilder: (context, index) {
+        final item = listings[index];
+        final listingId = item['id'] as String;
+        final isFavorited = _favoritedIds.contains(listingId);
+        
+        int favoriteCount = 0;
+        final favoritesData = item['favorites'];
+        if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
+          favoriteCount = favoritesData[0]['count'] as int? ?? 0;
+        }
+        if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+
+        return ListingCard(
+          listing: item,
+          heroTag: 'profile_listing_${item['id']}',
+          isFavorited: isFavorited,
+          favoriteCount: favoriteCount,
+          onTap: () async {
+            await Navigator.push(
+              context,
+              Theme.of(context).platform == TargetPlatform.iOS
+                  ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}'))
+                  : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}')),
+            );
+            _fetchProfileData();
+          },
+          onFavoriteTap: () => _toggleFavorite(listingId),
+        );
+      },
+    );
+  }
+
+  Widget _buildOrdersList(List<dynamic> orders) {
+    if (orders.isEmpty) {
+      return const EmptyStateView(
+        icon: LucideIcons.package,
+        title: 'No order history',
+        message: 'Your ongoing and completed purchases will appear here.',
+      );
+    }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    return ListView.separated(
+      padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
+      itemCount: orders.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final order = orders[index];
+        final total = (order['total_price_cents'] as int) / 100;
+        final listingsList = order['listings'] as List?;
+        final listing = (listingsList != null && listingsList.isNotEmpty) ? listingsList.first : null;
+        
+        final String title = listing?['title'] as String? ?? 'Physical Media';
+        final String artist = listing?['artist'] as String? ?? 'Various Artists';
+        final String? coverUrl = listing?['cover_art_url'] as String?;
+        final String mediaType = listing?['media_type'] as String? ?? 'CD';
+        final String status = order['status'] as String? ?? 'pending_payment';
+        
+        final resolvedCover = coverUrl != null ? SupabaseService.instance.getImageUrl(coverUrl) : null;
+        final imageHeaders = SupabaseService.instance.authHeaders;
+
+        return InteractiveCard(
+          onTap: () {
+            Navigator.push(
+              context,
+              Theme.of(context).platform == TargetPlatform.iOS
+                  ? CupertinoPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id']))
+                  : MaterialPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id'])),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurface : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 60,
+                    height: 60,
+                    color: isDark ? Colors.white10 : Colors.black12,
+                    child: resolvedCover != null
+                        ? CachedNetworkImage(
+                            imageUrl: resolvedCover,
+                            httpHeaders: imageHeaders,
+                            fit: BoxFit.cover,
+                            errorWidget: (context, url, err) => const Icon(LucideIcons.disc, size: 30),
+                          )
+                        : const Icon(LucideIcons.disc, size: 30),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                      Text(
+                        artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          _buildStatusBadge(status, isDark),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              mediaType,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '₱${total.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '#${order['id'].toString().substring(0, 6).toUpperCase()}',
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: isDark ? Colors.white30 : Colors.black38,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class ProfileTabBar extends StatefulWidget {
+  final TabController controller;
+
+  const ProfileTabBar({super.key, required this.controller});
+
+  @override
+  State<ProfileTabBar> createState() => _ProfileTabBarState();
+}
+
+class _ProfileTabBarState extends State<ProfileTabBar> {
+  bool _isPressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.animation?.addListener(_handleTabChange);
+  }
+
+  @override
+  void didUpdateWidget(ProfileTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.animation?.removeListener(_handleTabChange);
+      widget.controller.animation?.addListener(_handleTabChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.animation?.removeListener(_handleTabChange);
+    super.dispose();
+  }
+
+  void _handleTabChange() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+          width: 1.0,
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemWidth = constraints.maxWidth / 3;
+          final tabs = const ['Listings', 'Sold', 'Orders'];
+          final selectedIndex = widget.controller.index;
+          final animationValue = widget.controller.animation?.value ?? selectedIndex.toDouble();
+
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragDown: (_) => setState(() => _isPressed = true),
+            onHorizontalDragStart: (_) => setState(() => _isPressed = true),
+            onHorizontalDragUpdate: (details) {
+              final index = (details.localPosition.dx / itemWidth).floor().clamp(0, 2);
+              if (widget.controller.index != index) {
+                HapticFeedback.selectionClick();
+                widget.controller.animateTo(index);
+              }
+            },
+            onHorizontalDragEnd: (_) => setState(() => _isPressed = false),
+            onHorizontalDragCancel: () => setState(() => _isPressed = false),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: animationValue * itemWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: itemWidth,
+                  child: AnimatedScale(
+                    scale: _isPressed ? 0.90 : 1.0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutBack,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(100),
+                        boxShadow: [
+                          BoxShadow(
+                            color: activeColor.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: List.generate(tabs.length, (index) {
+                    final isSelected = selectedIndex == index;
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (_) => setState(() => _isPressed = true),
+                        onTapUp: (_) => setState(() => _isPressed = false),
+                        onTapCancel: () => setState(() => _isPressed = false),
+                        onTap: () {
+                          if (!isSelected) {
+                            HapticFeedback.selectionClick();
+                            widget.controller.animateTo(index);
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          alignment: Alignment.center,
+                          child: Text(
+                            tabs[index],
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                              color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
+  }
+}
+
+class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+
+  _SliverAppBarDelegate(this.child);
+
+  @override
+  double get minExtent => 48.0 + 16.0;
+  @override
+  double get maxExtent => 48.0 + 16.0;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      color: isDark ? AppColors.darkBackground : AppColors.background,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
+    return true;
   }
 }

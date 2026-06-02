@@ -86,6 +86,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [20260530140430_native_search.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260530140430_native_search.sql)
 - `[x]` **Like/Favorite Loop**: Add listings to favorites.
   - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart), [listing_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/listing_card.dart)
+- `[x]` **Profile Page**: User profile displaying bio, active/sold listings, order history, ratings, and follower counts using glassmorphism styling.
+  - *Location*: [profile_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/profile_screen.dart), [reviews_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/reviews_screen.dart)
 
 ---
 
