@@ -47,6 +47,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   List<dynamic> _orderHistory = [];
   Set<String> _favoritedIds = {};
   bool _isLoadingTabs = true;
+  bool _hasFetched = false;
 
   // View states
   String? _targetUsername;
@@ -151,7 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     final targetUserId = widget.userId ?? user.id;
 
-    if (mounted) {
+    if (mounted && !_hasFetched) {
       setState(() {
         _isLoadingTabs = true;
       });
@@ -248,10 +249,16 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           _soldListings = soldRes as List<dynamic>;
           _orderHistory = orderRes as List<dynamic>;
           _isLoadingTabs = false;
+          _hasFetched = true;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoadingTabs = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingTabs = false;
+          _hasFetched = true;
+        });
+      }
     }
   }
 
@@ -571,164 +578,172 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             const SizedBox(width: 8),
           ] : null,
         ),
-        body: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) {
-            return [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 8.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildVinylAvatar(avatarUrl, username, isDark)
-                              .animate()
-                              .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            username,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.titleLarge?.copyWith(
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: -0.5,
+        body: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _fetchProfileData,
+          notificationPredicate: (ScrollNotification notification) {
+            return notification.depth == 0;
+          },
+          child: NestedScrollView(
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            headerSliverBuilder: (context, innerBoxIsScrolled) {
+              return [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildVinylAvatar(avatarUrl, username, isDark)
+                                .animate()
+                                .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              username,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleLarge?.copyWith(
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: -0.5,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          GestureDetector(
-                                            onTap: () {
-                                              Navigator.of(context).push(MaterialPageRoute(
-                                                builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
-                                              ));
-                                            },
-                                            behavior: HitTestBehavior.opaque,
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                _buildStarRating(rating),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  '($_reviewsCount reviews)',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                            const SizedBox(height: 2),
+                                            GestureDetector(
+                                              onTap: () {
+                                                Navigator.of(context).push(MaterialPageRoute(
+                                                  builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
+                                                ));
+                                              },
+                                              behavior: HitTestBehavior.opaque,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  _buildStarRating(rating),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    '($_reviewsCount reviews)',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                    ),
                                                   ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    if (!_isSelf) ...[
-                                      const SizedBox(width: 12),
-                                      _buildFollowButton(isDark),
+                                      if (!_isSelf) ...[
+                                        const SizedBox(width: 12),
+                                        _buildFollowButton(isDark),
+                                      ],
                                     ],
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Text(
-                                      '$followers',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'followers',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Text(
+                                        '$followers',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      '$following',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'following',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'followers',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                        ),
                                       ),
-                                    ),
-                                    const Spacer(),
-                                    Icon(LucideIcons.heart, size: 14, color: Colors.redAccent),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '$likes',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'likes',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        '$following',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'following',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Icon(LucideIcons.heart, size: 14, color: Colors.redAccent),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$likes',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'likes',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        bio,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                          height: 1.4,
+                          ],
                         ),
-                      ),
-                    ],
-                  ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.05, curve: Curves.easeOutCubic),
-                ),
-              ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _SliverAppBarDelegate(
-                  ProfileTabBar(
-                    controller: _tabController,
-                    tabs: _isSelf ? const ['Listings', 'Sold', 'Orders'] : const ['Listings', 'Sold'],
+                        const SizedBox(height: 16),
+                        Text(
+                          bio,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ];
-          },
-          body: _isLoadingTabs
-              ? const Center(child: CircularProgressIndicator())
-              : TabBarView(
-                  controller: _tabController,
-                  children: _isSelf 
-                      ? [
-                          _buildListingsGrid(_activeListings),
-                          _buildListingsGrid(_soldListings),
-                          _buildOrdersList(_orderHistory),
-                        ]
-                      : [
-                          _buildListingsGrid(_activeListings),
-                          _buildListingsGrid(_soldListings),
-                        ],
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _SliverAppBarDelegate(
+                    ProfileTabBar(
+                      controller: _tabController,
+                      tabs: _isSelf ? const ['Listings', 'Sold', 'Orders'] : const ['Listings', 'Sold'],
+                    ),
+                  ),
                 ),
+              ];
+            },
+            body: _isLoadingTabs
+                ? const Center(child: CircularProgressIndicator())
+                : TabBarView(
+                    controller: _tabController,
+                    children: _isSelf 
+                        ? [
+                            _buildListingsGrid(_activeListings),
+                            _buildListingsGrid(_soldListings),
+                            _buildOrdersList(_orderHistory),
+                          ]
+                        : [
+                            _buildListingsGrid(_activeListings),
+                            _buildListingsGrid(_soldListings),
+                          ],
+                  ),
+          ),
         ),
       );
     }
@@ -931,14 +946,23 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
   Widget _buildListingsGrid(List<dynamic> listings) {
     if (listings.isEmpty) {
-      return const EmptyStateView(
-        icon: LucideIcons.disc,
-        title: 'No listings here yet',
-        message: 'Physical CDs or Vinyl drops will appear in this space.',
+      return ListView(
+        physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        children: [
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.45,
+            child: const EmptyStateView(
+              icon: LucideIcons.disc,
+              title: 'No listings here yet',
+              message: 'Physical CDs or Vinyl drops will appear in this space.',
+            ),
+          ),
+        ],
       );
     }
     
     return GridView.builder(
+      physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -981,15 +1005,24 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
   Widget _buildOrdersList(List<dynamic> orders) {
     if (orders.isEmpty) {
-      return const EmptyStateView(
-        icon: LucideIcons.package,
-        title: 'No order history',
-        message: 'Your ongoing and completed purchases will appear here.',
+      return ListView(
+        physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        children: [
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.45,
+            child: const EmptyStateView(
+              icon: LucideIcons.package,
+              title: 'No order history',
+              message: 'Your ongoing and completed purchases will appear here.',
+            ),
+          ),
+        ],
       );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     return ListView.separated(
+      physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
       itemCount: orders.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
