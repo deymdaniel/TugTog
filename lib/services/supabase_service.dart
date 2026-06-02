@@ -50,4 +50,49 @@ class SupabaseService {
   Map<String, String> get authHeaders => {
     'Authorization': 'Bearer ${client.auth.currentSession?.accessToken ?? ''}',
   };
+
+  /// Normalizes raw genre and style strings from Discogs into clean, single-word tags,
+  /// preserving official multi-word genre tokens (e.g. 'Hip Hop', 'New Age', 'R&B / Soul').
+  List<String> normalizeGenres(List<dynamic> rawGenres) {
+    final Set<String> normalized = {};
+    for (var raw in rawGenres) {
+      if (raw == null) continue;
+      final String str = raw.toString().trim();
+      if (str.isEmpty) continue;
+
+      final lowerStr = str.toLowerCase();
+      if (lowerStr == 'hip hop') {
+        normalized.add('Hip Hop');
+      } else if (lowerStr == 'new age') {
+        normalized.add('New Age');
+      } else if (lowerStr.contains('r&b') || lowerStr.contains('soul')) {
+        // Map any representation of R&B or Soul to 'R&B / Soul' to align with Explore filters
+        normalized.add('R&B / Soul');
+        if (lowerStr.contains('funk')) {
+          normalized.add('Funk');
+        }
+      } else {
+        // Split by spaces and slashes (e.g. "Nu Metal" -> ["Nu", "Metal"], "Hard Rock" -> ["Hard", "Rock"])
+        final parts = str.split(RegExp(r'[\s/]+'));
+        for (var part in parts) {
+          final cleaned = part.replaceAll(RegExp(r'[^\w&+-]'), '').trim();
+          if (cleaned.isNotEmpty) {
+            String capitalized;
+            final cleanedLower = cleaned.toLowerCase();
+            if (cleanedLower == 'r&b') {
+              capitalized = 'R&B / Soul';
+            } else if (cleanedLower == 'k-pop') {
+              capitalized = 'K-Pop';
+            } else if (cleanedLower == 'j-pop') {
+              capitalized = 'J-Pop';
+            } else {
+              capitalized = cleaned[0].toUpperCase() + cleaned.substring(1).toLowerCase();
+            }
+            normalized.add(capitalized);
+          }
+        }
+      }
+    }
+    return normalized.toList();
+  }
 }

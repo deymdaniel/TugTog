@@ -128,9 +128,16 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     _doesSkip = widget.initialDoesSkip;
 
     if (widget.initialGenres != null && widget.initialGenres!.isNotEmpty) {
-      _genres = List<String>.from(widget.initialGenres!);
+      _genres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
     } else {
-      _genres = List<String>.from(result['genre'] ?? []);
+      final List<dynamic> rawTags = [];
+      if (result['genre'] != null) {
+        rawTags.addAll(result['genre'] as List);
+      }
+      if (result['style'] != null) {
+        rawTags.addAll(result['style'] as List);
+      }
+      _genres = SupabaseService.instance.normalizeGenres(rawTags);
     }
     _discogsId = result['id'] as int?;
 

@@ -141,15 +141,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
       HapticFeedback.mediumImpact();
 
       // Combine tags from Discogs and ScanDefaults
-      List<String> combinedTags = [];
+      List<dynamic> combinedTags = [];
       
       if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
         final result = response.data!['results'][0];
         if (result['genre'] != null) {
-          combinedTags.addAll((result['genre'] as List).map((e) => e.toString()));
+          combinedTags.addAll(result['genre'] as List);
         }
         if (result['style'] != null) {
-          combinedTags.addAll((result['style'] as List).map((e) => e.toString()));
+          combinedTags.addAll(result['style'] as List);
         }
       }
       
@@ -157,15 +157,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         combinedTags.addAll(_scanDefaults!.tags!);
       }
       
-      // Case-insensitive deduplication, prioritizing original casing
-      final Map<String, String> uniqueTags = {};
-      for (var tag in combinedTags) {
-        final lower = tag.toLowerCase().trim();
-        if (lower.isNotEmpty && !uniqueTags.containsKey(lower)) {
-          uniqueTags[lower] = tag.trim();
-        }
-      }
-      final finalTags = uniqueTags.values.toList();
+      final finalTags = SupabaseService.instance.normalizeGenres(combinedTags);
 
       setState(() {
         _queuedItems.insert(0, {
@@ -1447,7 +1439,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
            releaseYear = int.tryParse(yearStr);
         }
         
-        final genres = item['genres'] != null ? List<String>.from(item['genres']) : List<String>.from(result['genre'] ?? []);
+        final rawGenres = item['genres'] != null
+            ? List<dynamic>.from(item['genres'])
+            : (result['genre'] != null ? List<dynamic>.from(result['genre'] as List) : []);
+        if (item['genres'] == null && result['style'] != null) {
+          rawGenres.addAll(result['style'] as List);
+        }
+        final genres = SupabaseService.instance.normalizeGenres(rawGenres);
         final discogsId = result['id'] as int?;
         final coverArtUrl = result['cover_image'] as String?;
         final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();
