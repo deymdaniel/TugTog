@@ -1,0 +1,282 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
+
+class ListingCard extends StatelessWidget {
+  final Map<String, dynamic> listing;
+  final String heroTag;
+  final bool isFavorited;
+  final int favoriteCount;
+  final VoidCallback onTap;
+  final VoidCallback onFavoriteTap;
+
+  const ListingCard({
+    super.key,
+    required this.listing,
+    required this.heroTag,
+    required this.isFavorited,
+    required this.favoriteCount,
+    required this.onTap,
+    required this.onFavoriteTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    final double price = (listing['price_cents'] as int) / 100;
+    final imageList = listing['image_urls'] as List?;
+    String? rawCoverUrl;
+    if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
+      rawCoverUrl = imageList.first.toString();
+    } else {
+      rawCoverUrl = listing['cover_art_url'] as String?;
+    }
+    final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty)
+        ? SupabaseService.instance.getImageUrl(rawCoverUrl)
+        : null;
+        
+    final title = listing['title'] as String? ?? '';
+    final artist = listing['artist'] as String? ?? '';
+    final mediaType = listing['media_type'] as String? ?? 'CD';
+    
+    String grade = listing['condition_grade'] as String? ?? 'VG+';
+    if (grade.contains('(') && grade.contains(')')) {
+      grade = grade.split('(').last.replaceAll(')', '').trim();
+    }
+    final gradingMethod = listing['grading_method'] as String?;
+    final doesSkip = listing['does_skip'] as bool?;
+    
+    final profiles = listing['profiles'] as Map?;
+    final sellerName = profiles != null ? (profiles['username'] as String? ?? 'seller') : 'seller';
+    
+    final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
+
+    return InteractiveCard(
+      onTap: onTap,
+      child: Card(
+        elevation: 0,
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  coverUrl != null
+                      ? Hero(
+                          tag: heroTag,
+                          child: CachedNetworkImage(
+                            imageUrl: coverUrl,
+                            httpHeaders: imageHeaders,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: isDark ? Colors.white24 : Colors.black12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                              child: const Icon(LucideIcons.disc, size: 48),
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                          child: const Icon(LucideIcons.disc, size: 48),
+                        ),
+                  
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: InteractiveCard(
+                      scaleDownTo: 0.85,
+                      onTap: onFavoriteTap,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white24, width: 0.5),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isFavorited ? Icons.favorite : Icons.favorite_border,
+                              color: isFavorited ? Colors.redAccent : Colors.white,
+                              size: 14,
+                            ),
+                            if (favoriteCount > 0) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                '$favoriteCount',
+                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ]
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    left: 8,
+                    child: _buildMicroBadge(mediaType, isDark, solid: true),
+                  ),
+                ],
+              ),
+            ),
+            
+            Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                      ),
+                      Text(
+                        artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _buildMicroBadge(grade, isDark, primary: true),
+                      if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null)) ...[
+                        const SizedBox(width: 4),
+                        _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
+                      ],
+                      if (doesSkip != null) ...[
+                        const SizedBox(width: 4),
+                        _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '₱${price.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '@$sellerName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMicroBadge(String text, bool isDark, {bool primary = false, Color? color, bool solid = false}) {
+    Color bgColor = primary 
+      ? (isDark ? AppColors.darkPrimary.withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.1))
+      : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05));
+    Color textColor = color ?? (primary 
+      ? (isDark ? AppColors.darkPrimary : AppColors.primary)
+      : (isDark ? Colors.grey.shade300 : Colors.grey.shade800));
+
+    if (solid) {
+      bgColor = isDark ? Colors.black.withValues(alpha: 0.7) : Colors.black.withValues(alpha: 0.85);
+      textColor = Colors.white;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+        border: (primary && !solid) ? Border.all(color: textColor.withValues(alpha: 0.5), width: 0.5) : null,
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
+      ),
+    );
+  }
+}
+
+class ListingSkeletonCard extends StatelessWidget {
+  const ListingSkeletonCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      elevation: 0,
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Container(
+              color: Colors.white,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(height: 16, width: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                const SizedBox(height: 6),
+                Container(height: 12, width: 80, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

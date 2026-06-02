@@ -2,14 +2,16 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
-import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
 import 'item_details_screen.dart';
+import 'package:tugtog/widgets/listing_card.dart';
+import 'package:tugtog/widgets/media_type_selector.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -189,6 +191,10 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         title: Row(
           children: [
             Container(
@@ -221,172 +227,192 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
       ),
       body: Column(
         children: [
-          // Search & Filter Panel
+          // Search & Filter Panel (Sticky Header)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(
-              children: [
-                TextField(
-                  controller: _searchController,
-                  onChanged: (val) {
-                    if (_debounce?.isActive ?? false) _debounce!.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 500), () {
-                      _fetchListings();
-                    });
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search artists, albums, genres, tags...',
-                    prefixIcon: const Icon(LucideIcons.search, size: 20),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(LucideIcons.x, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              _fetchListings();
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                
-                // Adaptive Filter Layout
-                isIOS 
-                    ? SizedBox(
-                        width: double.infinity,
-                        child: CupertinoSlidingSegmentedControl<String>(
-                          groupValue: _selectedMediaType,
-                          children: const {
-                            'All': Text('All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            'CD': Text('CDs', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                            'Vinyl': Text('Vinyl', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                          },
-                          onValueChanged: (val) {
-                            if (val != null) {
-                              setState(() => _selectedMediaType = val);
-                              _fetchListings(showSkeleton: false);
-                            }
-                          },
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) {
+                if (_debounce?.isActive ?? false) _debounce!.cancel();
+                _debounce = Timer(const Duration(milliseconds: 500), () {
+                  _fetchListings();
+                });
+              },
+              decoration: InputDecoration(
+                hintText: _selectedGenre != null ? 'Search within genre...' : 'Search artists, albums, genres, tags...',
+                prefixIcon: _selectedGenre != null
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8.0, right: 4.0),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
+                              decoration: BoxDecoration(
+                                color: isDark ? AppColors.darkPrimary.withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isDark ? AppColors.darkPrimary.withValues(alpha: 0.3) : AppColors.primary.withValues(alpha: 0.2),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    _selectedGenre!,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedGenre = null;
+                                      });
+                                      _fetchListings();
+                                    },
+                                    child: Icon(
+                                      LucideIcons.x,
+                                      size: 12,
+                                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: ['All', 'CD', 'Vinyl'].map((type) {
-                          final isSelected = _selectedMediaType == type;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: ChoiceChip(
-                              label: Text(type == 'All' ? 'All' : '${type}s'),
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                if (selected) {
-                                  setState(() => _selectedMediaType = type);
-                                  _fetchListings(showSkeleton: false);
-                                }
-                              },
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                if (_selectedGenre != null) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      InputChip(
-                        label: Text('Genre: $_selectedGenre'),
-                        onDeleted: () {
-                          setState(() {
-                            _selectedGenre = null;
-                          });
-                          _fetchListings(showSkeleton: false);
+                    : const Icon(LucideIcons.search, size: 20),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(LucideIcons.x, size: 16),
+                        onPressed: () {
+                          _searchController.clear();
+                          _fetchListings();
                         },
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+                      )
+                    : null,
+                filled: true,
+                fillColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(30),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              ),
             ),
           ),
 
-          // Main Feed Grid / Loading / Error
+          // Scrollable results / genres area
           Expanded(
             child: RefreshIndicator(
               onRefresh: _fetchListings,
-              child: _isLoading && !showHomepage
-                  ? Shimmer.fromColors(
-                      baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
-                      highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
-                      child: GridView.builder(
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 0.68,
-                        ),
-                        itemCount: 6,
-                        itemBuilder: (context, index) => _buildSkeletonCard(isDark),
-                      ),
-                    )
-                  : _errorMessage != null
-                      ? ListView(
-                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(24.0),
-                          children: [
-                            SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-                            Text(_errorMessage!, textAlign: TextAlign.center),
-                          ],
-                        )
-                      : showHomepage 
-                          ? _buildEmptyState(isDark)
-                          : _listings.isEmpty
-                              ? ListView(
-                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  children: [
-                                    SizedBox(height: MediaQuery.of(context).size.height * 0.15),
-                                    EmptyStateView(
-                                      title: 'No matches found',
-                                      message: _searchController.text.isNotEmpty 
-                                          ? 'We couldn\'t find any listings for "${_searchController.text}". Try different keywords.'
-                                          : _selectedGenre != null
-                                              ? 'We couldn\'t find any listings in the "$_selectedGenre" genre.'
-                                              : 'We couldn\'t find any listings.',
-                                      icon: LucideIcons.search,
-                                      buttonText: 'Clear Search',
-                                      onButtonPressed: () {
-                                        _searchController.clear();
-                                        _fetchListings();
-                                      },
+              child: showHomepage
+                  ? _buildEmptyState(isDark)
+                  : SingleChildScrollView(
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MediaTypeSelector(
+                            selectedType: _selectedMediaType,
+                            onChanged: (val) {
+                              setState(() => _selectedMediaType = val);
+                              _fetchListings();
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _isLoading
+                              ? Shimmer.fromColors(
+                                  baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
+                                  highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
+                                  child: GridView.builder(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 12,
+                                      childAspectRatio: 0.68,
                                     ),
-                                  ],
-                                )
-                              : GridView.builder(
-                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
-                                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    crossAxisSpacing: 12,
-                                    mainAxisSpacing: 12,
-                                    childAspectRatio: 0.68,
+                                    itemCount: 6,
+                                    itemBuilder: (context, index) => const ListingSkeletonCard(),
                                   ),
-                                  itemCount: _listings.length,
-                                  itemBuilder: (context, index) {
-                                    final listing = _listings[index];
-                                    return _buildListingCard(listing, isDark, isIOS);
-                                  },
-                                ),
+                                )
+                              : _errorMessage != null
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 48.0),
+                                      child: Center(
+                                        child: Text(_errorMessage!, textAlign: TextAlign.center),
+                                      ),
+                                    )
+                                  : _listings.isEmpty
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(top: 48.0),
+                                          child: EmptyStateView(
+                                            title: 'No matches found',
+                                            message: _searchController.text.isNotEmpty
+                                                ? 'We couldn\'t find any listings for "${_searchController.text}". Try different keywords.'
+                                                : _selectedGenre != null
+                                                    ? 'We couldn\'t find any listings in the "$_selectedGenre" genre.'
+                                                    : 'We couldn\'t find any listings.',
+                                            icon: LucideIcons.search,
+                                            buttonText: 'Clear Search',
+                                            onButtonPressed: () {
+                                              _searchController.clear();
+                                              _fetchListings();
+                                            },
+                                          ),
+                                        )
+                                      : GridView.builder(
+                                          shrinkWrap: true,
+                                          physics: const NeverScrollableScrollPhysics(),
+                                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: 2,
+                                            crossAxisSpacing: 12,
+                                            mainAxisSpacing: 12,
+                                            childAspectRatio: 0.68,
+                                          ),
+                                          itemCount: _listings.length,
+                                          itemBuilder: (context, index) {
+                                            final listing = _listings[index];
+                                            final listingId = listing['id'] as String;
+                                            final isFavorited = _favoritedIds.contains(listingId);
+                                            
+                                            int favoriteCount = 0;
+                                            final favoritesData = listing['favorites'];
+                                            if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
+                                              favoriteCount = favoritesData[0]['count'] as int? ?? 0;
+                                            }
+                                            if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+
+                                            return ListingCard(
+                                              listing: listing,
+                                              heroTag: 'explore_cover_${listing['id']}',
+                                              isFavorited: isFavorited,
+                                              favoriteCount: favoriteCount,
+                                              onTap: () async {
+                                                await Navigator.push(
+                                                  context,
+                                                  isIOS
+                                                      ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: listing, heroTag: 'explore_cover_${listing['id']}'))
+                                                      : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: listing, heroTag: 'explore_cover_${listing['id']}')),
+                                                );
+                                                _fetchFavorites();
+                                              },
+                                              onFavoriteTap: () => _toggleFavorite(listingId),
+                                            );
+                                          },
+                                        ),
+                        ],
+                      ),
+                    ),
             ),
           ),
         ],
@@ -418,7 +444,7 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
             children: _genres.map((genre) {
               return ActionChip(
                 label: Text(genre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                backgroundColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 onPressed: () {
                   setState(() {
@@ -434,241 +460,4 @@ class _ExploreScreenState extends State<ExploreScreen> with AutomaticKeepAliveCl
     );
   }
 
-  Widget _buildListingCard(Map<String, dynamic> l, bool isDark, bool isIOS, {String? heroTagPrefix}) {
-    final double price = (l['price_cents'] as int) / 100;
-    final imageList = l['image_urls'] as List?;
-    String? rawCoverUrl;
-    if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
-      rawCoverUrl = imageList.first.toString();
-    } else {
-      rawCoverUrl = l['cover_art_url'] as String?;
-    }
-    final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty) ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
-    final title = l['title'] as String? ?? '';
-    final artist = l['artist'] as String? ?? '';
-    final mediaType = l['media_type'] as String? ?? 'CD';
-    String grade = l['condition_grade'] as String? ?? 'VG+';
-    if (grade.contains('(') && grade.contains(')')) {
-      grade = grade.split('(').last.replaceAll(')', '').trim();
-    }
-    final gradingMethod = l['grading_method'] as String?;
-    final doesSkip = l['does_skip'] as bool?;
-    
-    final profiles = l['profiles'] as Map?;
-    final sellerName = profiles != null ? (profiles['username'] as String? ?? 'seller') : 'seller';
-    
-    final listingId = l['id'] as String;
-    final isFavorited = _favoritedIds.contains(listingId);
-    
-    int favoriteCount = 0;
-    final favoritesData = l['favorites'];
-    if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
-      favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-    }
-    if (isFavorited && favoriteCount == 0) favoriteCount = 1;
-
-    final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
-
-    final String heroTag = heroTagPrefix != null ? '${heroTagPrefix}_${l['id']}' : 'explore_cover_${l['id']}';
-
-    return InteractiveCard(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          isIOS
-              ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag))
-              : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: heroTag)),
-        );
-        _fetchFavorites();
-      },
-      child: Card(
-        elevation: 0,
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  coverUrl != null
-                      ? Hero(
-                          tag: heroTag,
-                          child: Image.network(
-                            coverUrl,
-                            headers: imageHeaders,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, err, stack) => Container(
-                              color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-                              child: const Icon(LucideIcons.disc, size: 48),
-                            ),
-                          ),
-                        )
-                      : Container(
-                          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-                          child: const Icon(LucideIcons.disc, size: 48),
-                        ),
-                  
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: GestureDetector(
-                      onTap: () => _toggleFavorite(listingId),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.65),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white24, width: 0.5),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isFavorited ? Icons.favorite : Icons.favorite_border,
-                              color: isFavorited ? Colors.redAccent : Colors.white,
-                              size: 14,
-                            ),
-                            if (favoriteCount > 0) ...[
-                              const SizedBox(width: 4),
-                              Text(
-                                '$favoriteCount',
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                              ),
-                            ]
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            
-            Padding(
-              padding: const EdgeInsets.all(10.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                        ),
-                        Text(
-                          artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        _buildMicroBadge(mediaType, isDark, primary: false),
-                        _buildMicroBadge(grade, isDark, primary: true),
-                        if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null))
-                          _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
-                        if (doesSkip != null)
-                          _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '₱${price.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            '@$sellerName',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMicroBadge(String text, bool isDark, {bool primary = false, Color? color}) {
-    final bgColor = primary 
-      ? (isDark ? AppColors.darkPrimary.withOpacity(0.15) : AppColors.primary.withOpacity(0.1))
-      : (isDark ? Colors.white10 : Colors.black.withOpacity(0.05));
-    final textColor = color ?? (primary 
-      ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-      : (isDark ? Colors.grey.shade300 : Colors.grey.shade800));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(4),
-        border: primary ? Border.all(color: textColor.withOpacity(0.5), width: 0.5) : null,
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
-      ),
-    );
-  }
-
-  Widget _buildSkeletonCard(bool isDark) {
-    return Card(
-      elevation: 0,
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Container(
-              color: Colors.white,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(10.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(height: 16, width: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
-                const SizedBox(height: 6),
-                Container(height: 12, width: 80, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

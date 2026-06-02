@@ -5,6 +5,7 @@ import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'checkout_screen.dart';
 
 class ItemDetailsScreen extends StatefulWidget {
@@ -225,11 +226,14 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                   setState(() => _currentImageIndex = idx);
                                 },
                                 itemBuilder: (context, index) {
-                                  return Image.network(
-                                    _carouselImages[index],
-                                    headers: imageHeaders,
+                                  return CachedNetworkImage(
+                                    imageUrl: _carouselImages[index],
+                                    httpHeaders: imageHeaders,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (context, err, stack) => const Icon(LucideIcons.disc, size: 90),
+                                    placeholder: (context, url) => const Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                    errorWidget: (context, url, error) => const Icon(LucideIcons.disc, size: 90),
                                   );
                                 },
                               ),
