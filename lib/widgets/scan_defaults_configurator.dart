@@ -52,6 +52,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
     _tagsController = TextEditingController(text: '\u200B');
     _tagsFocusNode = FocusNode();
     _tagsFocusNode.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
       if (!_tagsFocusNode.hasFocus) {
         final text = _tagsController.text.replaceAll('\u200B', '').trim();
         if (text.isNotEmpty) {
@@ -148,8 +151,8 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
           ),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF18181B).withOpacity(0.8)
-                : Colors.white.withOpacity(0.85),
+                ? const Color(0xFF18181B).withValues(alpha: 0.8)
+                : Colors.white.withValues(alpha: 0.85),
             border: Border(
               top: BorderSide(
                 color: isDark ? Colors.white10 : Colors.black12,
@@ -212,57 +215,61 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'DEFAULT PRICE (PHP)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.0,
+                        child: TextFormField(
+                          controller: _priceController,
+                          keyboardType:
+                              const TextInputType.numberWithOptions(decimal: true),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'PRICE (PHP)',
+                            labelStyle: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                              fontSize: 13,
+                            ),
+                            prefixText: '₱ ',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: isDark ? Colors.white30 : Colors.black26,
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _priceController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(decimal: true),
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              decoration: InputDecoration(
-                                prefixText: '₱ ',
-                                filled: true,
-                                fillColor: isDark
-                                    ? Colors.white.withOpacity(0.05)
-                                    : Colors.black.withOpacity(0.03),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide.none,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 16,
-                                ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: isDark ? Colors.white24 : Colors.black12,
                               ),
                             ),
-                          ],
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
                       Column(
                         children: [
-                          const Text(
+                          Text(
                             'PIC AFTER',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 10,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 1.0,
+                              color: isDark ? Colors.white70 : Colors.black87,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 6),
                           InkWell(
                             onTap: () {
                               HapticFeedback.selectionClick();
@@ -270,19 +277,19 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                             },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              height: 56,
+                              height: 48,
                               width: 56,
                               decoration: BoxDecoration(
                                 color: _takePhotoAfterScan 
                                   ? AppColors.primary
                                   : (isDark
-                                      ? Colors.white.withOpacity(0.05)
-                                      : Colors.black.withOpacity(0.03)),
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.03)),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: _takePhotoAfterScan
                                     ? AppColors.primary
-                                    : Colors.transparent,
+                                    : (isDark ? Colors.white10 : Colors.black12),
                                 ),
                               ),
                               child: Icon(
@@ -290,6 +297,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                 color: _takePhotoAfterScan 
                                   ? Colors.white 
                                   : (isDark ? Colors.white54 : Colors.black54),
+                                size: 20,
                               ),
                             ),
                           ),
@@ -297,7 +305,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // Condition
                   const Text(
@@ -308,54 +316,59 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       letterSpacing: 1.0,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _goldmineGrades.map((grade) {
-                      final isSelected = _conditionGrade == grade;
-                      return InkWell(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            _conditionGrade = isSelected ? null : grade;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary
-                                : (isDark
-                                    ? Colors.white.withOpacity(0.05)
-                                    : Colors.black.withOpacity(0.03)),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: _goldmineGrades.map((grade) {
+                        final isSelected = _conditionGrade == grade;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _conditionGrade = isSelected ? null : grade;
+                              });
+                            },
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : Colors.transparent,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.05)
+                                        : Colors.black.withValues(alpha: 0.03)),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : (isDark ? Colors.white10 : Colors.black12),
+                                ),
+                              ),
+                              child: Text(
+                                grade,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDark ? Colors.white70 : Colors.black87),
+                                  fontWeight:
+                                      isSelected ? FontWeight.bold : FontWeight.w500,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
                           ),
-                          child: Text(
-                            grade,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? Colors.white
-                                  : (isDark ? Colors.white70 : Colors.black87),
-                              fontWeight:
-                                  isSelected ? FontWeight.bold : FontWeight.w500,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // Grading Method
                   const Text(
@@ -366,7 +379,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       letterSpacing: 1.0,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Row(
                     children: ['Play-Tested', 'Visual Grade Only']
                         .map((method) {
@@ -383,19 +396,19 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                             },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              height: 44,
+                              height: 40,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? AppColors.accent
                                     : (isDark
-                                        ? Colors.white.withOpacity(0.05)
-                                        : Colors.black.withOpacity(0.03)),
+                                        ? Colors.white.withValues(alpha: 0.05)
+                                        : Colors.black.withValues(alpha: 0.03)),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: isSelected
                                       ? AppColors.accent
-                                      : Colors.transparent,
+                                      : (isDark ? Colors.white10 : Colors.black12),
                                 ),
                               ),
                               child: Text(
@@ -418,29 +431,39 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // Tags
-                  const Text(
-                    'DEFAULT TAGS',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   GestureDetector(
                     onTap: () => FocusScope.of(context).requestFocus(_tagsFocusNode),
                     child: InputDecorator(
+                      isFocused: _tagsFocusNode.hasFocus,
+                      isEmpty: _tags.isEmpty && _tagsController.text.replaceAll('\u200B', '').isEmpty,
                       decoration: InputDecoration(
-                        filled: true,
-                        fillColor: isDark
-                            ? Colors.white.withOpacity(0.05)
-                            : Colors.black.withOpacity(0.03),
+                        labelText: 'TAGS',
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                          fontSize: 13,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
+                          borderSide: BorderSide(
+                            color: isDark ? Colors.white30 : Colors.black26,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: isDark ? Colors.white24 : Colors.black12,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            width: 1.5,
+                          ),
                         ),
                         contentPadding: const EdgeInsets.all(12),
                       ),
@@ -453,7 +476,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                             return Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.25),
+                                color: AppColors.primary.withValues(alpha: 0.25),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(color: AppColors.primary, width: 1.5),
                               ),
@@ -502,29 +525,42 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
                   // Notes
-                  const Text(
-                    'DEFAULT NOTES',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _notesController,
                     maxLines: 2,
                     decoration: InputDecoration(
-                      filled: true,
-                      fillColor: isDark
-                          ? Colors.white.withOpacity(0.05)
-                          : Colors.black.withOpacity(0.03),
+                      labelText: 'NOTES',
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                        fontSize: 13,
+                      ),
+                      alignLabelWithHint: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white30 : Colors.black26,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
                       ),
                     ),
                   ),
