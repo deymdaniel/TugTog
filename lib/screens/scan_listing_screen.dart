@@ -174,7 +174,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           'scannedAt': DateTime.now(),
           'price': _scanDefaults?.price,
           'condition': _scanDefaults?.condition,
-          'grading_method': _scanDefaults?.gradingMethod,
+          'grading_method': _scanDefaults?.gradingMethod ?? 'Visual Grade Only',
           'notes': _scanDefaults?.notes,
           'genres': finalTags.isNotEmpty ? finalTags : null,
         });
@@ -1024,8 +1024,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                 final bool isInvalid =
                                     _showValidationErrors &&
                                     (item['price'] == null ||
-                                        item['condition'] == null ||
-                                        item['grading_method'] == null);
+                                        item['condition'] == null);
 
                                 return QueueItemCard(
                                   item: item,
@@ -1340,16 +1339,20 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                   : () {
                                       bool hasErrors = false;
                                       for (var item in _queuedItems) {
+                                        if (item['grading_method'] == null) {
+                                          item['grading_method'] = 'Visual Grade Only';
+                                        }
                                         if (item['price'] == null ||
-                                            item['condition'] == null ||
-                                            item['grading_method'] == null) {
+                                            item['condition'] == null) {
                                           hasErrors = true;
                                         }
                                       }
                                       for (var item in _manualItems) {
+                                        if (item['grading_method'] == null) {
+                                          item['grading_method'] = 'Visual Grade Only';
+                                        }
                                         if (item['price'] == null ||
-                                            item['condition'] == null ||
-                                            item['grading_method'] == null) {
+                                            item['condition'] == null) {
                                           hasErrors = true;
                                         }
                                       }
