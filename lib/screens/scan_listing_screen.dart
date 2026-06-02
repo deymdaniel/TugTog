@@ -971,7 +971,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 8),
 
                           if (_queuedItems.isEmpty)
                             Center(
@@ -1141,7 +1141,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 8),
 
                           if (_manualItems.isEmpty)
                             Center(
