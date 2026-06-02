@@ -78,6 +78,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     _tagController = TextEditingController(text: '\u200B');
     _tagFocusNode = FocusNode();
     _tagFocusNode.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
       if (!_tagFocusNode.hasFocus) {
         final text = _tagController.text.replaceAll('\u200B', '').trim();
         if (text.isNotEmpty) {
@@ -494,6 +497,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   Widget _buildSleekTextField({
     required TextEditingController controller,
     required bool isDark,
+    required String labelText,
     String? hintText,
     String? prefixText,
     bool isNumber = false,
@@ -511,19 +515,37 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         fontWeight: FontWeight.w600,
       ),
       decoration: InputDecoration(
+        labelText: labelText,
+        labelStyle: TextStyle(
+          fontWeight: FontWeight.bold,
+          color: isDark ? Colors.white70 : Colors.black87,
+          fontSize: 13,
+        ),
+        alignLabelWithHint: true,
         prefixText: prefixText,
         hintText: hintText,
-        filled: true,
-        fillColor: isDark
-            ? Colors.white.withOpacity(0.05)
-            : Colors.black.withOpacity(0.03),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(
+            color: isDark ? Colors.white30 : Colors.black26,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: isDark ? Colors.white24 : Colors.black12,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+            width: 1.5,
+          ),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 16,
+          vertical: 14,
         ),
       ),
       validator: validator,
@@ -659,51 +681,68 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 ],
 
                 // Title Input
-                _buildSectionHeader('ALBUM TITLE'),
-                const SizedBox(height: 12),
                 _buildSleekTextField(
                   controller: _titleController,
                   isDark: isDark,
+                  labelText: 'ALBUM TITLE',
                   hintText: 'e.g. Hybrid Theory',
                   validator: (val) => val == null || val.trim().isEmpty ? 'Title is required' : null,
                 ),
                 const SizedBox(height: 16),
 
                 // Artist Input
-                _buildSectionHeader('ARTIST'),
-                const SizedBox(height: 12),
                 _buildSleekTextField(
                   controller: _artistController,
                   isDark: isDark,
+                  labelText: 'ARTIST',
                   hintText: 'e.g. Linkin Park',
                   validator: (val) => val == null || val.trim().isEmpty ? 'Artist is required' : null,
                 ),
                 const SizedBox(height: 16),
 
                 // Year Input
-                _buildSectionHeader('RELEASE YEAR'),
-                const SizedBox(height: 12),
                 _buildSleekTextField(
                   controller: _yearController,
                   isDark: isDark,
                   isNumber: true,
+                  labelText: 'RELEASE YEAR',
                   hintText: 'e.g. 2000',
                 ),
                 const SizedBox(height: 16),
 
                 // Tags Input
-                _buildSectionHeader('GENRES & TAGS'),
-                const SizedBox(height: 12),
                 GestureDetector(
                   onTap: () => FocusScope.of(context).requestFocus(_tagFocusNode),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withOpacity(0.05)
-                          : Colors.black.withOpacity(0.03),
-                      borderRadius: BorderRadius.circular(16),
+                  child: InputDecorator(
+                    isFocused: _tagFocusNode.hasFocus,
+                    isEmpty: _genres.isEmpty && _tagController.text.replaceAll('\u200B', '').isEmpty,
+                    decoration: InputDecoration(
+                      labelText: 'GENRES & TAGS',
+                      labelStyle: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                        fontSize: 13,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white30 : Colors.black26,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.all(12),
                     ),
                     child: Wrap(
                       spacing: 8,
@@ -714,7 +753,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.25),
+                              color: AppColors.primary.withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: AppColors.primary, width: 1.5),
                             ),
@@ -773,12 +812,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 const SizedBox(height: 16),
 
                 // Price Input
-                _buildSectionHeader('PRICE (PHP)'),
-                const SizedBox(height: 12),
                 _buildSleekTextField(
                   controller: _priceController,
                   isDark: isDark,
                   isNumber: true,
+                  labelText: 'PRICE (PHP)',
                   prefixText: '₱ ',
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) return 'Price is required';
@@ -793,47 +831,55 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 _buildSectionHeader('GOLDMINE CONDITION GRADE'),
                 const SizedBox(height: 12),
 
-                // Condition Grade Selection (Wrap)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _goldmineGrades.map((grade) {
-                    final isSelected = _conditionGrade == grade;
-                    return InkWell(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _conditionGrade = grade);
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.primary
-                              : (isDark
-                                  ? Colors.white.withOpacity(0.05)
-                                  : Colors.black.withOpacity(0.03)),
+                // Condition Grade Selection (horizontal scrollable row)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: _goldmineGrades.map((grade) {
+                      final isSelected = _conditionGrade == grade;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _conditionGrade = grade);
+                          },
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected ? AppColors.primary : Colors.transparent,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.03)),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : (isDark ? Colors.white10 : Colors.black12),
+                              ),
+                            ),
+                            child: Text(
+                              grade,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark ? Colors.white70 : Colors.black87),
+                                fontWeight:
+                                    isSelected ? FontWeight.bold : FontWeight.w500,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
                         ),
-                        child: Text(
-                          grade,
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? Colors.white70 : Colors.black87),
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    }).toList(),
+                  ),
                 ),
                 const SizedBox(height: 24),
 
@@ -866,11 +912,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                               color: isSelected
                                   ? AppColors.accent
                                   : (isDark
-                                      ? Colors.white.withOpacity(0.05)
-                                      : Colors.black.withOpacity(0.03)),
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.03)),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: isSelected ? AppColors.accent : Colors.transparent,
+                                color: isSelected
+                                    ? AppColors.accent
+                                    : (isDark ? Colors.white10 : Colors.black12),
                               ),
                             ),
                             child: Text(
@@ -914,11 +962,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                                 color: isSelected
                                     ? AppColors.primary
                                     : (isDark
-                                        ? Colors.white.withOpacity(0.05)
-                                        : Colors.black.withOpacity(0.03)),
+                                        ? Colors.white.withValues(alpha: 0.05)
+                                        : Colors.black.withValues(alpha: 0.03)),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: isSelected ? AppColors.primary : Colors.transparent,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : (isDark ? Colors.white10 : Colors.black12),
                                 ),
                               ),
                               child: Text(
@@ -941,11 +991,10 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 const SizedBox(height: 24),
                 
                 // Notes Input
-                _buildSectionHeader('ADDITIONAL NOTES'),
-                const SizedBox(height: 12),
                 _buildSleekTextField(
                   controller: _notesController,
                   isDark: isDark,
+                  labelText: 'ADDITIONAL NOTES',
                   maxLines: 4,
                   hintText: 'Any other details about the condition, sleeve, or inclusions...',
                 ),
