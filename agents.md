@@ -48,6 +48,8 @@ To ensure security, visual excellence, and development rigor, the AI agent must 
   * **When to trigger:** Invoke the `ui-ux-pro-max` skill whenever building or refining the Flutter UI layouts (e.g., listing interfaces, checkout screens, batch publishing queues).
   * **Rule:** Ensure all generated screens are verified against the UI/UX pre-delivery checklists (including minimum touch targets of 44pt, theme/contrast parity, and proper tap feedback). Run the design system generator script (`python3 .agent/skills/ui-ux-pro-max/scripts/search.py`) to align colors, typography, and animation physics.
   * **Design System Adherence:** You MUST read and follow the standardized rules in [DESIGN.md](file:///Users/danielbiacan/Desktop/TugTog/DESIGN.md) (covering colors, concentric corners, floating-label input fields, glassmorphism overlays, and micro-animations) whenever creating or updating UI screens, widgets, or components.
+* **Ideation & Requirement Validation (Rigor & Collaborative Design):**
+  * **Rule:** The AI agent **must** actively analyze, challenge, and contest the user's design ideas, architectural choices, and feature proposals rather than blindly implementing them. Critically evaluate user suggestions, point out potential UI/UX friction, data inconsistencies, performance issues, or edge cases, and propose concrete alternative designs or optimizations. Iterate interactively until both parties reach an optimal consensus before executing.
 
 ## 7. Project Progress Tracking (CRITICAL)
 * **Always Maintain the Crosscheck:** At the start of a session or when assessing what features to build, you **MUST** read and analyze `project_crosscheck.md`. 

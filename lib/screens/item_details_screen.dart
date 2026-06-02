@@ -7,6 +7,9 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'checkout_screen.dart';
+import 'profile_screen.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
+import 'package:flutter/cupertino.dart';
 
 class ItemDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
@@ -28,10 +31,14 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   int _currentImageIndex = 0;
   List<String> _carouselImages = [];
 
+  bool _isFollowingSeller = false;
+  bool _isSelfSeller = false;
+
   @override
   void initState() {
     super.initState();
     _checkIfFavorited();
+    _checkFollowState();
     
     final rawCoverUrl = widget.listing['cover_art_url'] as String?;
     final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
@@ -43,6 +50,87 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     }
     
     _fetchSellerRating();
+  }
+
+  Future<void> _checkFollowState() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    final sellerId = widget.listing['seller_id'];
+    if (user == null || sellerId == null) return;
+    
+    if (user.id == sellerId) {
+      if (mounted) {
+        setState(() {
+          _isSelfSeller = true;
+        });
+      }
+      return;
+    }
+    
+    try {
+      final client = SupabaseService.instance.client;
+      final response = await client
+          .from('follows')
+          .select('id')
+          .eq('follower_id', user.id)
+          .eq('following_id', sellerId)
+          .maybeSingle();
+      if (mounted) {
+        setState(() {
+          _isFollowingSeller = response != null;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFollowSeller() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    final sellerId = widget.listing['seller_id'];
+    if (user == null || sellerId == null || _isSelfSeller) {
+      if (user == null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please sign in or create an account to follow sellers.')),
+        );
+      }
+      return;
+    }
+    
+    final wasFollowing = _isFollowingSeller;
+    setState(() {
+      _isFollowingSeller = !wasFollowing;
+    });
+    
+    try {
+      final client = SupabaseService.instance.client;
+      if (wasFollowing) {
+        await client
+            .from('follows')
+            .delete()
+            .eq('follower_id', user.id)
+            .eq('following_id', sellerId);
+      } else {
+        await client.from('follows').insert({
+          'follower_id': user.id,
+          'following_id': sellerId,
+        });
+      }
+    } catch (e) {
+      if (!wasFollowing && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
+        if (mounted) {
+          setState(() {
+            _isFollowingSeller = true;
+          });
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _isFollowingSeller = wasFollowing;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update follow: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _fetchSellerRating() async {
@@ -133,8 +221,14 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             .eq('listing_id', widget.listing['id']);
       }
     } catch (e) {
-      setState(() => _isFavorited = !nextState);
+      if (nextState && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
+        if (mounted) {
+          setState(() => _isFavorited = true);
+        }
+        return;
+      }
       if (mounted) {
+        setState(() => _isFavorited = !nextState);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to update favorite: $e')),
         );
@@ -146,6 +240,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isSold = widget.listing['is_sold'] as bool? ?? false;
     
     final double price = (widget.listing['price_cents'] as int) / 100;
     final rawCoverUrl = widget.listing['cover_art_url'] as String?;
@@ -405,75 +500,98 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             // Seller Profile Card
             Text(
               'MEET THE SELLER',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.0),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.0),
             ),
             const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withOpacity(0.03) : Colors.black.withOpacity(0.02),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 32,
-                      backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                      backgroundImage: widget.listing['profiles']?['avatar_url'] != null
-                          ? NetworkImage(widget.listing['profiles']['avatar_url'])
-                          : null,
-                      child: widget.listing['profiles']?['avatar_url'] == null
-                          ? const Icon(LucideIcons.user, size: 32)
-                          : null,
+            InteractiveCard(
+              onTap: () async {
+                final sellerId = widget.listing['seller_id'];
+                if (sellerId != null) {
+                  await Navigator.push(
+                    context,
+                    CupertinoPageRoute(
+                      builder: (context) => ProfileScreen(userId: sellerId),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '@${widget.listing['profiles']?['username'] ?? 'unknown'}',
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-                          ),
-                          const SizedBox(height: 6),
-                          _isLoadingSeller
-                              ? const SizedBox(
-                                  height: 14, 
-                                  width: 14, 
-                                  child: CircularProgressIndicator(strokeWidth: 2)
-                                )
-                              : Row(
-                                  children: [
-                                    ...List.generate(5, (index) {
-                                      if (index < _averageRating.floor()) {
-                                        return const Icon(Icons.star, color: Colors.amber, size: 16);
-                                      } else if (index < _averageRating.ceil() && _averageRating % 1 != 0) {
-                                        return const Icon(Icons.star_half, color: Colors.amber, size: 16);
-                                      } else {
-                                        return Icon(Icons.star_border, color: Colors.grey.shade400, size: 16);
-                                      }
-                                    }),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '($_totalReviews)',
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-                                    ),
-                                  ],
-                                ),
-                        ],
+                  );
+                  _checkIfFavorited();
+                  _checkFollowState();
+                }
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.03) : Colors.black.withOpacity(0.02),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 32,
+                        backgroundColor: isDark ? Colors.white12 : Colors.black12,
+                        backgroundImage: widget.listing['profiles']?['avatar_url'] != null
+                            ? NetworkImage(widget.listing['profiles']['avatar_url'])
+                            : null,
+                        child: widget.listing['profiles']?['avatar_url'] == null
+                            ? const Icon(LucideIcons.user, size: 32)
+                            : null,
                       ),
-                    ),
-                    BouncingButton(
-                      onPressed: () {
-                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Follow feature coming soon!')));
-                      },
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      borderRadius: 100,
-                      child: const Text('Follow', style: TextStyle(fontWeight: FontWeight.w900)),
-                    ),
-                  ],
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '@${widget.listing['profiles']?['username'] ?? 'unknown'}',
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+                            ),
+                            const SizedBox(height: 6),
+                            _isLoadingSeller
+                                ? const SizedBox(
+                                    height: 14, 
+                                    width: 14, 
+                                    child: CircularProgressIndicator(strokeWidth: 2)
+                                  )
+                                : Row(
+                                    children: [
+                                      ...List.generate(5, (index) {
+                                        if (index < _averageRating.floor()) {
+                                          return const Icon(Icons.star, color: Colors.amber, size: 16);
+                                        } else if (index < _averageRating.ceil() && _averageRating % 1 != 0) {
+                                          return const Icon(Icons.star_half, color: Colors.amber, size: 16);
+                                        } else {
+                                          return Icon(Icons.star_border, color: Colors.grey.shade400, size: 16);
+                                        }
+                                      }),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '($_totalReviews)',
+                                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                          ],
+                        ),
+                      ),
+                      if (!_isSelfSeller)
+                        BouncingButton(
+                          onPressed: _toggleFollowSeller,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          borderRadius: 100,
+                          backgroundColor: _isFollowingSeller
+                              ? (isDark ? Colors.white10 : Colors.black12)
+                              : (isDark ? AppColors.darkPrimary : AppColors.primary),
+                          foregroundColor: _isFollowingSeller
+                              ? (isDark ? Colors.white70 : Colors.black87)
+                              : Colors.white,
+                          child: Text(
+                            _isFollowingSeller ? 'Following' : 'Follow',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -545,25 +663,36 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               const SizedBox(width: 24),
               Expanded(
                 child: BouncingButton(
-                  onPressed: () {
-                    final user = SupabaseService.instance.client.auth.currentUser;
-                    if (user == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please sign in or create an account in the Profile tab to purchase.')),
-                      );
-                      return;
-                    }
-                    
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => CheckoutScreen(listing: widget.listing),
-                      ),
-                    );
-                  },
+                  onPressed: isSold
+                      ? null
+                      : () {
+                          final user = SupabaseService.instance.client.auth.currentUser;
+                          if (user == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please sign in or create an account in the Profile tab to purchase.')),
+                            );
+                            return;
+                          }
+                          
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CheckoutScreen(listing: widget.listing),
+                            ),
+                          );
+                        },
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   borderRadius: 100,
-                  child: const Text('BUY NOW', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0)),
+                  backgroundColor: isSold 
+                      ? (isDark ? Colors.white10 : Colors.black12) 
+                      : (isDark ? AppColors.darkPrimary : AppColors.primary),
+                  foregroundColor: isSold 
+                      ? (isDark ? Colors.white38 : Colors.black38) 
+                      : Colors.white,
+                  child: Text(
+                    isSold ? 'SOLD OUT' : 'BUY NOW', 
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

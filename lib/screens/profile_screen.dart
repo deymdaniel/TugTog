@@ -16,7 +16,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final String? userId;
+  const ProfileScreen({super.key, this.userId});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -45,8 +46,19 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   List<dynamic> _orderHistory = [];
   Set<String> _favoritedIds = {};
   bool _isLoadingTabs = true;
+
+  // View states
+  String? _targetUsername;
+  String? _targetAvatarUrl;
+  String? _targetBio;
+  bool _isFollowing = false;
   
   late TabController _tabController;
+
+  bool get _isSelf {
+    final currentUser = SupabaseService.instance.client.auth.currentUser;
+    return widget.userId == null || widget.userId == currentUser?.id;
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -54,7 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: _isSelf ? 3 : 2, vsync: this);
     _fetchProfileData();
   }
 
@@ -112,6 +124,15 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       }
       _fetchProfileData();
     } catch (e) {
+      if (!isAlreadyFavorited && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
+        if (mounted) {
+          setState(() {
+            _favoritedIds.add(listingId);
+          });
+        }
+        _fetchProfileData();
+        return;
+      }
       setState(() {
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
@@ -127,15 +148,50 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     final user = client.auth.currentUser;
     if (user == null) return;
 
+    final targetUserId = widget.userId ?? user.id;
+
     if (mounted) {
       setState(() {
         _isLoadingTabs = true;
       });
     }
 
+    // Fetch target user profile details
+    try {
+      final profileRes = await client
+          .from('profiles')
+          .select('username, avatar_url, bio')
+          .eq('id', targetUserId)
+          .single();
+      if (mounted) {
+        setState(() {
+          _targetUsername = profileRes['username'] as String?;
+          _targetAvatarUrl = profileRes['avatar_url'] as String?;
+          _targetBio = profileRes['bio'] as String?;
+        });
+      }
+    } catch (_) {}
+
+    // Check if following target user
+    if (!_isSelf) {
+      try {
+        final followCheck = await client
+            .from('follows')
+            .select()
+            .eq('follower_id', user.id)
+            .eq('following_id', targetUserId)
+            .maybeSingle();
+        if (mounted) {
+          setState(() {
+            _isFollowing = followCheck != null;
+          });
+        }
+      } catch (_) {}
+    }
+
     try {
       // Fetch stats
-      final statsResponse = await client.rpc('get_profile_stats', params: {'target_user_id': user.id});
+      final statsResponse = await client.rpc('get_profile_stats', params: {'target_user_id': targetUserId});
       if (mounted && statsResponse != null) {
         setState(() {
           _stats = statsResponse as Map<String, dynamic>;
@@ -151,21 +207,21 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       // Fetch Active Listings
       final activeRes = await client.from('listings')
           .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
-          .eq('seller_id', user.id)
+          .eq('seller_id', targetUserId)
           .eq('is_sold', false)
           .order('created_at', ascending: false);
           
       // Fetch Sold Listings
       final soldRes = await client.from('listings')
           .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
-          .eq('seller_id', user.id)
+          .eq('seller_id', targetUserId)
           .eq('is_sold', true)
           .order('created_at', ascending: false);
 
-      // Fetch Order History (where user is buyer)
+      // Fetch Order History (where target user is buyer)
       final orderRes = await client.from('orders')
           .select('*, listings(*)')
-          .eq('buyer_id', user.id)
+          .eq('buyer_id', targetUserId)
           .order('created_at', ascending: false);
 
       if (mounted) {
@@ -178,6 +234,55 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       }
     } catch (e) {
       if (mounted) setState(() => _isLoadingTabs = false);
+    }
+  }
+
+  Future<void> _toggleFollow() async {
+    final client = SupabaseService.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null || _isSelf) return;
+
+    final targetUserId = widget.userId!;
+    final wasFollowing = _isFollowing;
+
+    // Optimistic UI update
+    setState(() {
+      _isFollowing = !wasFollowing;
+      if (wasFollowing) {
+        _stats['followers'] = (_stats['followers'] as int? ?? 1) - 1;
+      } else {
+        _stats['followers'] = (_stats['followers'] as int? ?? 0) + 1;
+      }
+    });
+
+    try {
+      if (wasFollowing) {
+        await client
+            .from('follows')
+            .delete()
+            .eq('follower_id', user.id)
+            .eq('following_id', targetUserId);
+      } else {
+        await client.from('follows').insert({
+          'follower_id': user.id,
+          'following_id': targetUserId,
+        });
+      }
+    } catch (e) {
+      // Revert optimistic update on failure
+      if (mounted) {
+        setState(() {
+          _isFollowing = wasFollowing;
+          if (wasFollowing) {
+            _stats['followers'] = (_stats['followers'] as int? ?? 0) + 1;
+          } else {
+            _stats['followers'] = (_stats['followers'] as int? ?? 1) - 1;
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update follow: $e')),
+        );
+      }
     }
   }
 
@@ -359,6 +464,40 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     );
   }
 
+  Widget _buildFollowButton(bool isDark) {
+    final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    return BouncingButton(
+      onPressed: _toggleFollow,
+      padding: EdgeInsets.zero,
+      borderRadius: 100,
+      backgroundColor: Colors.transparent,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: _isFollowing ? (isDark ? Colors.white10 : Colors.black12) : activeColor,
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+            color: _isFollowing 
+                ? (isDark ? Colors.white24 : Colors.black26) 
+                : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        child: Text(
+          _isFollowing ? 'Following' : 'Follow',
+          style: TextStyle(
+            color: _isFollowing 
+                ? (isDark ? Colors.white70 : Colors.black87) 
+                : Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -367,10 +506,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     final user = SupabaseService.instance.client.auth.currentUser;
 
     if (user != null) {
-      final metadata = user.userMetadata ?? {};
-      final String username = metadata['username'] as String? ?? 'Collector';
-      final String bio = metadata['bio'] as String? ?? 'Avid music collector and TugTog member.';
-      final String? avatarUrl = metadata['avatar_url'] as String? ?? metadata['avatarUrl'] as String?;
+      final targetUserId = widget.userId ?? user.id;
+      final String username = _targetUsername ?? 'Collector';
+      final String bio = _targetBio ?? 'Avid music collector and TugTog member.';
+      final String? avatarUrl = _targetAvatarUrl;
       
       final rating = (_stats['avg_rating'] as num?)?.toDouble() ?? 0.0;
       final transactions = _stats['transactions'] as int? ?? 0;
@@ -384,6 +523,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
           elevation: 0,
           scrolledUnderElevation: 0,
+          leading: !_isSelf ? IconButton(
+            icon: const Icon(LucideIcons.arrowLeft, size: 24),
+            onPressed: () => Navigator.of(context).pop(),
+          ) : null,
           title: Row(
             children: [
               Container(
@@ -395,10 +538,13 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                 child: const Icon(LucideIcons.user, color: Colors.white, size: 16),
               ),
               const SizedBox(width: 8),
-              const Text('Profile', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
+              Text(
+                _isSelf ? 'Profile' : '${username.toUpperCase()}\'S PROFILE', 
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+              ),
             ],
           ),
-          actions: [
+          actions: _isSelf ? [
             IconButton(
               icon: const Icon(LucideIcons.settings, size: 24),
               onPressed: () {
@@ -406,7 +552,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
               },
             ),
             const SizedBox(width: 8),
-          ],
+          ] : null,
         ),
         body: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) {
@@ -428,18 +574,32 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  username,
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.5,
-                                  ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        username,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleLarge?.copyWith(
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.5,
+                                        ),
+                                      ),
+                                    ),
+                                    if (!_isSelf) ...[
+                                      const SizedBox(width: 12),
+                                      _buildFollowButton(isDark),
+                                    ],
+                                  ],
                                 ),
                                 const SizedBox(height: 6),
                                 GestureDetector(
                                   onTap: () {
                                     Navigator.of(context).push(MaterialPageRoute(
-                                      builder: (_) => ReviewsScreen(userId: user.id, username: username),
+                                      builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
                                     ));
                                   },
                                   behavior: HitTestBehavior.opaque,
@@ -525,7 +685,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _SliverAppBarDelegate(
-                  ProfileTabBar(controller: _tabController),
+                  ProfileTabBar(
+                    controller: _tabController,
+                    tabs: _isSelf ? const ['Listings', 'Sold', 'Orders'] : const ['Listings', 'Sold'],
+                  ),
                 ),
               ),
             ];
@@ -534,11 +697,16 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
               ? const Center(child: CircularProgressIndicator())
               : TabBarView(
                   controller: _tabController,
-                  children: [
-                    _buildListingsGrid(_activeListings),
-                    _buildListingsGrid(_soldListings),
-                    _buildOrdersList(_orderHistory),
-                  ],
+                  children: _isSelf 
+                      ? [
+                          _buildListingsGrid(_activeListings),
+                          _buildListingsGrid(_soldListings),
+                          _buildOrdersList(_orderHistory),
+                        ]
+                      : [
+                          _buildListingsGrid(_activeListings),
+                          _buildListingsGrid(_soldListings),
+                        ],
                 ),
         ),
       );
@@ -931,8 +1099,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
 class ProfileTabBar extends StatefulWidget {
   final TabController controller;
+  final List<String> tabs;
 
-  const ProfileTabBar({super.key, required this.controller});
+  const ProfileTabBar({super.key, required this.controller, required this.tabs});
 
   @override
   State<ProfileTabBar> createState() => _ProfileTabBarState();
@@ -986,8 +1155,7 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final itemWidth = constraints.maxWidth / 3;
-          final tabs = const ['Listings', 'Sold', 'Orders'];
+          final itemWidth = constraints.maxWidth / widget.tabs.length;
           final selectedIndex = widget.controller.index;
           final animationValue = widget.controller.animation?.value ?? selectedIndex.toDouble();
 
@@ -996,7 +1164,7 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
             onHorizontalDragDown: (_) => setState(() => _isPressed = true),
             onHorizontalDragStart: (_) => setState(() => _isPressed = true),
             onHorizontalDragUpdate: (details) {
-              final index = (details.localPosition.dx / itemWidth).floor().clamp(0, 2);
+              final index = (details.localPosition.dx / itemWidth).floor().clamp(0, widget.tabs.length - 1);
               if (widget.controller.index != index) {
                 HapticFeedback.selectionClick();
                 widget.controller.animateTo(index);
@@ -1031,7 +1199,7 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                   ),
                 ),
                 Row(
-                  children: List.generate(tabs.length, (index) {
+                  children: List.generate(widget.tabs.length, (index) {
                     final isSelected = selectedIndex == index;
                     return Expanded(
                       child: GestureDetector(
@@ -1049,7 +1217,7 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           alignment: Alignment.center,
                           child: Text(
-                            tabs[index],
+                            widget.tabs[index],
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,

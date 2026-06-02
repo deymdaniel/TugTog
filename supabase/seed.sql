@@ -78,7 +78,7 @@ INSERT INTO public.listings (
     'Visual Grade Only',
     350000, -- 3500.00 PHP
     1,
-    'https://upload.wikimedia.org/wikipedia/en/b/b7/NirvanaNevermindalbumcover.jpg',
+    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=600&auto=format&fit=crop',
     true,
     'Slight shelf wear on the corners, but the record itself plays perfectly.'
   ),
@@ -93,7 +93,7 @@ INSERT INTO public.listings (
     'Play-Tested',
     450000,
     1,
-    'https://upload.wikimedia.org/wikipedia/en/4/42/Beatles_-_Abbey_Road.jpg',
+    'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?q=80&w=600&auto=format&fit=crop',
     true,
     'Pristine condition. Remastered 180g pressing.'
   ),
@@ -108,7 +108,7 @@ INSERT INTO public.listings (
     'Visual Grade Only',
     250000,
     1,
-    'https://upload.wikimedia.org/wikipedia/en/5/55/Michael_Jackson_-_Thriller.png',
+    'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=600&auto=format&fit=crop',
     false,
     'Original 1982 pressing. Gatefold sleeve has some creases.'
   ),
@@ -123,7 +123,7 @@ INSERT INTO public.listings (
     'Visual Grade Only',
     120000,
     3,
-    'https://upload.wikimedia.org/wikipedia/en/9/9b/Tame_Impala_-_Currents.png',
+    'https://images.unsplash.com/photo-1603048588665-791ca8aea617?q=80&w=600&auto=format&fit=crop',
     false,
     'Sealed brand new.'
   ),
@@ -138,7 +138,7 @@ INSERT INTO public.listings (
     'Play-Tested',
     150000,
     1,
-    'https://upload.wikimedia.org/wikipedia/en/f/f6/Kendrick_Lamar_-_To_Pimp_a_Butterfly.png',
+    'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=600&auto=format&fit=crop',
     true,
     'Includes the booklet. No scratches on disc.'
   ),
@@ -153,7 +153,7 @@ INSERT INTO public.listings (
     'Visual Grade Only',
     500000,
     1,
-    'https://upload.wikimedia.org/wikipedia/en/a/a7/Random_Access_Memories.jpg',
+    'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=600&auto=format&fit=crop',
     true,
     'Brand new, sealed 180g double vinyl.'
   ),
@@ -168,7 +168,7 @@ INSERT INTO public.listings (
     'Play-Tested',
     180000,
     1,
-    'https://upload.wikimedia.org/wikipedia/en/f/fb/FMacRumours.PNG',
+    'https://images.unsplash.com/photo-1506157786151-b8491531f063?q=80&w=600&auto=format&fit=crop',
     false,
     'Has some surface noise and pops, but doesn''t skip. Great starter copy.'
   );

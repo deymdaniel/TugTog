@@ -27,6 +27,7 @@ class ListingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isSold = listing['is_sold'] as bool? ?? false;
     
     final double price = (listing['price_cents'] as int) / 100;
     final imageList = listing['image_urls'] as List?;
@@ -58,157 +59,180 @@ class ListingCard extends StatelessWidget {
 
     return InteractiveCard(
       onTap: onTap,
-      child: Card(
-        elevation: 0,
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  coverUrl != null
-                      ? Hero(
-                          tag: heroTag,
-                          child: CachedNetworkImage(
-                            imageUrl: coverUrl,
-                            httpHeaders: imageHeaders,
-                            fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: isDark ? Colors.white24 : Colors.black12,
+      scaleDownTo: isSold ? 1.0 : 0.96,
+      child: Opacity(
+        opacity: isSold ? 0.75 : 1.0,
+        child: Card(
+          elevation: 0,
+          color: isDark ? AppColors.darkSurface : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    coverUrl != null
+                        ? Hero(
+                            tag: heroTag,
+                            child: CachedNetworkImage(
+                              imageUrl: coverUrl,
+                              httpHeaders: imageHeaders,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) => Container(
+                                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: isDark ? Colors.white24 : Colors.black12,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                            errorWidget: (context, url, error) => Container(
-                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
-                              child: const Icon(LucideIcons.disc, size: 48),
+                          )
+                        : Container(
+                            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                            child: const Icon(LucideIcons.disc, size: 48),
+                          ),
+                    
+                    if (isSold)
+                      Container(
+                        color: Colors.black.withValues(alpha: 0.5),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent.withValues(alpha: 0.95),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'SOLD',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                letterSpacing: 1.0,
+                              ),
                             ),
                           ),
-                        )
-                      : Container(
-                          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
-                          child: const Icon(LucideIcons.disc, size: 48),
                         ),
-                  
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: InteractiveCard(
-                      scaleDownTo: 0.85,
-                      onTap: onFavoriteTap,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white24, width: 0.5),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isFavorited ? Icons.favorite : Icons.favorite_border,
-                              color: isFavorited ? Colors.redAccent : Colors.white,
-                              size: 14,
-                            ),
-                            if (favoriteCount > 0) ...[
-                              const SizedBox(width: 4),
-                              Text(
-                                '$favoriteCount',
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      ),
+                    
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: InteractiveCard(
+                        scaleDownTo: 0.85,
+                        onTap: isSold ? () {} : onFavoriteTap,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white24, width: 0.5),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isFavorited ? Icons.favorite : Icons.favorite_border,
+                                color: isFavorited ? Colors.redAccent : Colors.white,
+                                size: 14,
                               ),
-                            ]
-                          ],
+                              if (favoriteCount > 0) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$favoriteCount',
+                                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ]
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    bottom: 8,
-                    left: 8,
-                    child: _buildMicroBadge(mediaType, isDark, solid: true),
-                  ),
-                ],
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: _buildMicroBadge(mediaType, isDark, solid: true),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            
-            Padding(
-              padding: const EdgeInsets.all(10.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                      ),
-                      Text(
-                        artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _buildMicroBadge(grade, isDark, primary: true),
-                      if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null)) ...[
-                        const SizedBox(width: 4),
-                        _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
-                      ],
-                      if (doesSkip != null) ...[
-                        const SizedBox(width: 4),
-                        _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '₱${price.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
-                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          '@$sellerName',
+              
+              Padding(
+                padding: const EdgeInsets.all(10.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        Text(
+                          artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _buildMicroBadge(grade, isDark, primary: true),
+                        if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null)) ...[
+                          const SizedBox(width: 4),
+                          _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
+                        ],
+                        if (doesSkip != null) ...[
+                          const SizedBox(width: 4),
+                          _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '₱${price.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '@$sellerName',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

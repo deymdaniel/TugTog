@@ -105,6 +105,14 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         });
       }
     } catch (e) {
+      if (!isAlreadyFavorited && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
+        if (mounted) {
+          setState(() {
+            _favoritedIds.add(listingId);
+          });
+        }
+        return;
+      }
       setState(() {
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
