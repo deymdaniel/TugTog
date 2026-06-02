@@ -176,3 +176,24 @@ Consistent type scales ensure high readability:
 - **Body Large**: `16sp`, Normal (Height: `1.4`). Used for readable lists, form input inputs, primary descriptions.
 - **Body Medium**: `14sp`, Normal (Height: `1.4`). Used for sub-text, meta descriptions, secondary lines.
 - **Micro/Badge**: `8sp` to `10sp`, Bold (Font Weight: `bold`). Used for status tags, metadata badges, counts.
+
+---
+
+## 8. Layout Philosophy & Cardless Screens
+
+To maintain a clean, high-velocity design aesthetic, TugTog emphasizes reducing card boxes on layout headers and dashboards:
+- **Cardless Headers**: Profile headers and personal pages must sit directly on the Scaffold background. Avoid wrapping the entire top section in border-outlined cards or adding shadows to user summaries.
+- **Typographic Grouping**: Statistics (followers, likes) and user traits should be placed in clear typographic lines. Rather than surrounding every metric in a card/chip, use layout hierarchies and raw numbers in parentheses adjacent to items (e.g. `(5)` for reviews/transactions count).
+- **Spacious Width Bios**: Let descriptions/bios span the full width below key rows, allowing content to flow naturally without bounding boxes.
+
+---
+
+## 9. Custom Sliding Tab Bars
+
+TugTog features custom pill-styled tab bars (`ProfileTabBar`, `MediaTypeSelector`) that deliver premium visual animation:
+- **Interactive Background Pills**: Tab indicators should be structured as capsule shapes with rounded borders (`BorderRadius.circular(100)`) and subtle dark/light contrast backgrounds.
+- **Tab Controller Animation Sync**: In tabbed layouts, the indicator capsule position must be synchronized with the page swipe gestures. Bind the indicator's offset directly to the `TabController.animation.value` (multiplied by the tab's segment width) rather than tracking static integer indexes. This allows the indicator to slide continuously and smoothly under the user's finger.
+- **Press & Drag Feedback**:
+  - The capsule must scale down to `0.90` on tap or horizontal swipe, matching the scale action of `MediaTypeSelector`.
+  - When swiping or dragging across tabs, trigger `HapticFeedback.selectionClick()` to verify tactile index boundaries.
+- **Avoid Content Animations**: While headers and views can gently fade/slide in on load, avoid wrapping scroll grid items (like listing cards or order lists) in entry slide-up animations. Grid items should render instantly to keep scroll performance premium.
