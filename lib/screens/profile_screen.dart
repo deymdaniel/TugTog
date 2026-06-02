@@ -41,6 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     'following': 0,
   };
   
+  int _reviewsCount = 0;
   List<dynamic> _activeListings = [];
   List<dynamic> _soldListings = [];
   List<dynamic> _orderHistory = [];
@@ -187,6 +188,23 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           });
         }
       } catch (_) {}
+    }
+
+    int reviewsCount = 0;
+    try {
+      final reviewsRes = await client
+          .from('reviews')
+          .select('id')
+          .eq('reviewee_id', targetUserId);
+      if (reviewsRes != null) {
+        reviewsCount = (reviewsRes as List).length;
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _reviewsCount = reviewsCount;
+      });
     }
 
     try {
@@ -512,7 +530,6 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       final String? avatarUrl = _targetAvatarUrl;
       
       final rating = (_stats['avg_rating'] as num?)?.toDouble() ?? 0.0;
-      final transactions = _stats['transactions'] as int? ?? 0;
       final likes = _stats['likes'] as int? ?? 0;
       final followers = _stats['followers'] as int? ?? 0;
       final following = _stats['following'] as int? ?? 0;
@@ -564,7 +581,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildVinylAvatar(avatarUrl, username, isDark)
                               .animate()
@@ -575,18 +592,46 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        username,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleLarge?.copyWith(
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: -0.5,
-                                        ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            username,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleLarge?.copyWith(
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: -0.5,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          GestureDetector(
+                                            onTap: () {
+                                              Navigator.of(context).push(MaterialPageRoute(
+                                                builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
+                                              ));
+                                            },
+                                            behavior: HitTestBehavior.opaque,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                _buildStarRating(rating),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  '($_reviewsCount reviews)',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                     if (!_isSelf) ...[
@@ -594,30 +639,6 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                       _buildFollowButton(isDark),
                                     ],
                                   ],
-                                ),
-                                const SizedBox(height: 6),
-                                GestureDetector(
-                                  onTap: () {
-                                    Navigator.of(context).push(MaterialPageRoute(
-                                      builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
-                                    ));
-                                  },
-                                  behavior: HitTestBehavior.opaque,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _buildStarRating(rating),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        '($transactions)',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                                 const SizedBox(height: 10),
                                 Row(
