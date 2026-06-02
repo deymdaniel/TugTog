@@ -69,6 +69,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   void initState() {
     super.initState();
     _tabController = TabController(length: _isSelf ? 3 : 2, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        setState(() {});
+      }
+    });
     _fetchProfileData();
   }
 
@@ -197,9 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           .from('reviews')
           .select('id')
           .eq('reviewee_id', targetUserId);
-      if (reviewsRes != null) {
-        reviewsCount = (reviewsRes as List).length;
-      }
+      reviewsCount = (reviewsRes as List).length;
     } catch (_) {}
 
     if (mounted) {
@@ -581,168 +584,149 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         body: RefreshIndicator(
           color: AppColors.primary,
           onRefresh: _fetchProfileData,
-          notificationPredicate: (ScrollNotification notification) {
-            return notification.depth == 0;
-          },
-          child: NestedScrollView(
-            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 8.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildVinylAvatar(avatarUrl, username, isDark)
-                                .animate()
-                                .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              username,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.titleLarge?.copyWith(
-                                                fontWeight: FontWeight.w900,
-                                                letterSpacing: -0.5,
-                                              ),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20.0, 16.0, 20.0, 8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildVinylAvatar(avatarUrl, username, isDark)
+                              .animate()
+                              .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            username,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleLarge?.copyWith(
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: -0.5,
                                             ),
-                                            const SizedBox(height: 2),
-                                            GestureDetector(
-                                              onTap: () {
-                                                Navigator.of(context).push(MaterialPageRoute(
-                                                  builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
-                                                ));
-                                              },
-                                              behavior: HitTestBehavior.opaque,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  _buildStarRating(rating),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    '($_reviewsCount reviews)',
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                                    ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          GestureDetector(
+                                            onTap: () {
+                                              Navigator.of(context).push(MaterialPageRoute(
+                                                builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
+                                              ));
+                                            },
+                                            behavior: HitTestBehavior.opaque,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                _buildStarRating(rating),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  '($_reviewsCount reviews)',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
                                                   ),
-                                                ],
-                                              ),
+                                                ),
+                                              ],
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
-                                      if (!_isSelf) ...[
-                                        const SizedBox(width: 12),
-                                        _buildFollowButton(isDark),
-                                      ],
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    children: [
-                                      Text(
-                                        '$followers',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'followers',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                                        ),
-                                      ),
+                                    ),
+                                    if (!_isSelf) ...[
                                       const SizedBox(width: 12),
-                                      Text(
-                                        '$following',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'following',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Icon(LucideIcons.heart, size: 14, color: Colors.redAccent),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '$likes',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'likes',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                                        ),
-                                      ),
+                                      _buildFollowButton(isDark),
                                     ],
-                                  ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '$followers',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'followers',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      '$following',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'following',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Icon(LucideIcons.heart, size: 14, color: Colors.redAccent),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$likes',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'likes',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          bio,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                            height: 1.4,
                           ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        bio,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                          height: 1.4,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _SliverAppBarDelegate(
-                    ProfileTabBar(
-                      controller: _tabController,
-                      tabs: _isSelf ? const ['Listings', 'Sold', 'Orders'] : const ['Listings', 'Sold'],
-                    ),
-                  ),
-                ),
-              ];
-            },
-            body: _isLoadingTabs
-                ? const Center(child: CircularProgressIndicator())
-                : TabBarView(
+              ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _SliverAppBarDelegate(
+                  ProfileTabBar(
                     controller: _tabController,
-                    children: _isSelf 
-                        ? [
-                            _buildListingsGrid(_activeListings),
-                            _buildListingsGrid(_soldListings),
-                            _buildOrdersList(_orderHistory),
-                          ]
-                        : [
-                            _buildListingsGrid(_activeListings),
-                            _buildListingsGrid(_soldListings),
-                          ],
+                    tabs: _isSelf ? const ['Listings', 'Sold', 'Orders'] : const ['Listings', 'Sold'],
                   ),
+                ),
+              ),
+              _buildActiveTabSliver(),
+            ],
           ),
         ),
       );
@@ -944,175 +928,216 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     );
   }
 
-  Widget _buildListingsGrid(List<dynamic> listings) {
-    if (listings.isEmpty) {
-      return ListView(
-        physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        children: [
-          SizedBox(
-            height: MediaQuery.of(context).size.height * 0.45,
-            child: const EmptyStateView(
-              icon: LucideIcons.disc,
-              title: 'No listings here yet',
-              message: 'Physical CDs or Vinyl drops will appear in this space.',
-            ),
-          ),
-        ],
+  Widget _buildActiveTabSliver() {
+    if (_isLoadingTabs) {
+      return const SliverFillRemaining(
+        child: Center(child: CircularProgressIndicator()),
       );
     }
     
-    return GridView.builder(
-      physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-      padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        childAspectRatio: 0.62,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-      ),
-      itemCount: listings.length,
-      itemBuilder: (context, index) {
-        final item = listings[index];
-        final listingId = item['id'] as String;
-        final isFavorited = _favoritedIds.contains(listingId);
-        
-        int favoriteCount = 0;
-        final favoritesData = item['favorites'];
-        if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
-          favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-        }
-        if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+    final index = _tabController.index;
+    if (_isSelf) {
+      if (index == 0) return _buildListingsSliver(_activeListings);
+      if (index == 1) return _buildListingsSliver(_soldListings);
+      return _buildOrdersSliver(_orderHistory);
+    } else {
+      if (index == 0) return _buildListingsSliver(_activeListings);
+      return _buildListingsSliver(_soldListings);
+    }
+  }
 
-        return ListingCard(
-          listing: item,
-          heroTag: 'profile_listing_${item['id']}',
-          isFavorited: isFavorited,
-          favoriteCount: favoriteCount,
-          onTap: () async {
-            await Navigator.push(
-              context,
-              Theme.of(context).platform == TargetPlatform.iOS
-                  ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}'))
-                  : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}')),
+  Widget _buildListingsSliver(List<dynamic> listings) {
+    if (listings.isEmpty) {
+      return SliverToBoxAdapter(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.45,
+          child: const EmptyStateView(
+            icon: LucideIcons.disc,
+            title: 'No listings here yet',
+            message: 'Physical CDs or Vinyl drops will appear in this space.',
+          ),
+        ),
+      );
+    }
+    
+    return SliverPadding(
+      padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          childAspectRatio: 0.62,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final item = listings[index];
+            final listingId = item['id'] as String;
+            final isFavorited = _favoritedIds.contains(listingId);
+            
+            int favoriteCount = 0;
+            final favoritesData = item['favorites'];
+            if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
+              favoriteCount = favoritesData[0]['count'] as int? ?? 0;
+            }
+            if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+
+            return ListingCard(
+              listing: item,
+              heroTag: 'profile_listing_${item['id']}',
+              isFavorited: isFavorited,
+              favoriteCount: favoriteCount,
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  Theme.of(context).platform == TargetPlatform.iOS
+                      ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}'))
+                      : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}')),
+                );
+                _fetchProfileData();
+              },
+              onFavoriteTap: () => _toggleFavorite(listingId),
             );
-            _fetchProfileData();
           },
-          onFavoriteTap: () => _toggleFavorite(listingId),
-        );
-      },
+          childCount: listings.length,
+        ),
+      ),
     );
   }
 
-  Widget _buildOrdersList(List<dynamic> orders) {
+  Widget _buildOrdersSliver(List<dynamic> orders) {
     if (orders.isEmpty) {
-      return ListView(
-        physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        children: [
-          SizedBox(
-            height: MediaQuery.of(context).size.height * 0.45,
-            child: const EmptyStateView(
-              icon: LucideIcons.package,
-              title: 'No order history',
-              message: 'Your ongoing and completed purchases will appear here.',
-            ),
+      return SliverToBoxAdapter(
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.45,
+          child: const EmptyStateView(
+            icon: LucideIcons.package,
+            title: 'No order history',
+            message: 'Your ongoing and completed purchases will appear here.',
           ),
-        ],
+        ),
       );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
-    return ListView.separated(
-      physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    return SliverPadding(
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
-      itemCount: orders.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final order = orders[index];
-        final total = (order['total_price_cents'] as int) / 100;
-        final listingsList = order['listings'] as List?;
-        final listing = (listingsList != null && listingsList.isNotEmpty) ? listingsList.first : null;
-        
-        final String title = listing?['title'] as String? ?? 'Physical Media';
-        final String artist = listing?['artist'] as String? ?? 'Various Artists';
-        final String? coverUrl = listing?['cover_art_url'] as String?;
-        final String mediaType = listing?['media_type'] as String? ?? 'CD';
-        final String status = order['status'] as String? ?? 'pending_payment';
-        
-        final resolvedCover = coverUrl != null ? SupabaseService.instance.getImageUrl(coverUrl) : null;
-        final imageHeaders = SupabaseService.instance.authHeaders;
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final order = orders[index];
+            final total = (order['total_price_cents'] as int) / 100;
+            final listingsList = order['listings'] as List?;
+            final listing = (listingsList != null && listingsList.isNotEmpty) ? listingsList.first : null;
+            
+            final String title = listing?['title'] as String? ?? 'Physical Media';
+            final String artist = listing?['artist'] as String? ?? 'Various Artists';
+            final String? coverUrl = listing?['cover_art_url'] as String?;
+            final String mediaType = listing?['media_type'] as String? ?? 'CD';
+            final String status = order['status'] as String? ?? 'pending_payment';
+            
+            final resolvedCover = coverUrl != null ? SupabaseService.instance.getImageUrl(coverUrl) : null;
+            final imageHeaders = SupabaseService.instance.authHeaders;
 
-        return InteractiveCard(
-          onTap: () {
-            Navigator.push(
-              context,
-              Theme.of(context).platform == TargetPlatform.iOS
-                  ? CupertinoPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id']))
-                  : MaterialPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id'])),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    color: isDark ? Colors.white10 : Colors.black12,
-                    child: resolvedCover != null
-                        ? CachedNetworkImage(
-                            imageUrl: resolvedCover,
-                            httpHeaders: imageHeaders,
-                            fit: BoxFit.cover,
-                            errorWidget: (context, url, err) => const Icon(LucideIcons.disc, size: 30),
-                          )
-                        : const Icon(LucideIcons.disc, size: 30),
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12.0),
+              child: InteractiveCard(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    Theme.of(context).platform == TargetPlatform.iOS
+                        ? CupertinoPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id']))
+                        : MaterialPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id'])),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkSurface : Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                      Text(
-                        artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 60,
+                          height: 60,
+                          color: isDark ? Colors.white10 : Colors.black12,
+                          child: resolvedCover != null
+                              ? CachedNetworkImage(
+                                  imageUrl: resolvedCover,
+                                  httpHeaders: imageHeaders,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (context, url, err) => const Icon(LucideIcons.disc, size: 30),
+                                )
+                              : const Icon(LucideIcons.disc, size: 30),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          _buildStatusBadge(status, isDark),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-                              borderRadius: BorderRadius.circular(6),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                             ),
-                            child: Text(
-                              mediaType,
+                            Text(
+                              artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                fontSize: 12,
+                                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                               ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                _buildStatusBadge(status, isDark),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    mediaType,
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '₱${total.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '#${order['id'].toString().substring(0, 6).toUpperCase()}',
+                            style: TextStyle(
+                              fontSize: 9,
+                              color: isDark ? Colors.white30 : Colors.black38,
                             ),
                           ),
                         ],
@@ -1120,33 +1145,12 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '₱${total.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '#${order['id'].toString().substring(0, 6).toUpperCase()}',
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: isDark ? Colors.white30 : Colors.black38,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+              ),
+            );
+          },
+          childCount: orders.length,
+        ),
+      ),
     );
   }
 }
@@ -1270,12 +1274,15 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           alignment: Alignment.center,
-                          child: Text(
-                            widget.tabs[index],
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.tabs[index],
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                              ),
                             ),
                           ),
                         ),
