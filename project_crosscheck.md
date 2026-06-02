@@ -1,72 +1,110 @@
-# Project Requirements Crosscheck
+# TugTog Project Progress Checklist
 
-This report audits the TugTog codebase against the specifications outlined in [prd.md](file:///Users/danielbiacan/Desktop/TugTog/prd.md) and [AGENTS.md](file:///Users/danielbiacan/Desktop/TugTog/AGENTS.md). 
-
----
-
-## 1. Relational Schema & Backend (Database & Storage)
-
-| Feature / Requirement | Spec / Guidelines | Status | Locations |
-| :--- | :--- | :---: | :--- |
-| **3NF Database Structure** | Rigorous Third Normal Form for profiles, listings, orders, ledger, shipping, disputes. | ✅ COMPLETED | `20260525122229_initial_schema.sql` |
-| **Row-Level Security (RLS)** | Enabled on all tables; strict direct access policies (e.g. disputes visible only to buyer, seller, admin). | ✅ COMPLETED | `20260525122229_initial_schema.sql` |
-| **Auto Profile Creation** | Auth signup must trigger trigger `handle_new_user` inserting auth metadata to `profiles`. | ✅ COMPLETED | `on_auth_user_created` Postgres Trigger |
-| **Storage Bucket Initialization** | Private storage bucket `disputes` created with RLS restrictions. | ✅ COMPLETED | `storage.buckets` insert policy |
-| **ACID Escrow Transitions** | Relational transactions or stored procedures (RPC) to prevent ledger success on order failure. | ✅ COMPLETED | `20260526224500_checkout_and_shipping.sql` |
-| **Stateless Discogs Auto-Fill** | Use proxy for stateless Discogs lookups, avoiding DB caching per TOS. | ✅ COMPLETED | `discogs-proxy`, `20260602000000_drop_cached_releases.sql` |
-| **Review & Accuracy Schema** | `reviews` table with `grading_accuracy` separate from stars. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
-| **Favorites Table** | `favorites` table (`id`, `user_id`, `listing_id`) with owner-only access. | ✅ COMPLETED | `20260528182000_update_schema.sql` |
-| **Extended Listings Schema** | Added `image_urls`, `does_skip`, `notes`, and fixed `condition_grade` constraints. | ✅ COMPLETED | `20260529130454_expand_listings.sql` |
-| **Security Remediations** | Patched RPC exploits, added search_path to functions, fixed caching poisoning. | ✅ COMPLETED | `20260531000000_security_remediation.sql` |
+This checklist tracks the implementation status of features and systems defined in [prd.md](file:///Users/danielbiacan/Desktop/TugTog/prd.md) and [agents.md](file:///Users/danielbiacan/Desktop/TugTog/agents.md).
 
 ---
 
-## 2. Velocity Listing Systems
+## 1. Database & Relational Backend (Supabase & Postgres)
 
-| Feature / Requirement | Spec / Guidelines | Status | Locations |
-| :--- | :--- | :---: | :--- |
-| **On-Device Barcode Scanner** | ML Kit scanning; on-device extraction; queries sequential background queue. | ✅ COMPLETED | `scan_listing_screen.dart` |
-| **Pro Seller Upsell Paywall** | Blocks access to High-Velocity Bulk Listing features and batch editing workflows. | ✅ COMPLETED | `premium_paywall_screen.dart` |
-| **Throttling Queue Isolate** | Sequential background isolate execution; 1.5s delay to ensure <60 requests/minute. | ✅ COMPLETED | `discogs_queue_service.dart` |
-| **Queue Persistence** | Queue items stored locally (Hive) and resumed/cleared automatically on startup. | ✅ COMPLETED | `discogs_queue_service.dart` |
-| **Condition Grading** | Goldmine grid (Mint, VG+, Good); explicit Play-Tested vs Visual tag requirement. | ✅ COMPLETED | `listing_form_screen.dart` |
-| **Discogs Auth Headers** | Auth header (`Discogs token=<token>`) + custom non-generic `User-Agent`. | ✅ COMPLETED | `discogs_queue_service.dart` |
-| **Authenticated Images** | Pass uniform auth headers directly into image loading network configurations. | ✅ COMPLETED | Various Network Image configurations |
-| **Listing Image Uploads** | Upload 1-5 photos to Supabase Storage (`listing_images`) before saving to DB. | ✅ COMPLETED | `listing_form_screen.dart` |
-| **High-Velocity Bulk Listing** | Multi-select queue, batch actions, glassy action bar, defaults configurator. | ✅ COMPLETED | `scan_listing_screen.dart` |
-
----
-
-## 3. Marketplace Feed, Search & Escrow
-
-| Feature / Requirement | Spec / Guidelines | Status | Locations |
-| :--- | :--- | :---: | :--- |
-| **Marketplace Feed & Search** | Fuzzy `pg_trgm` matching; filter by media type (All/CD/Vinyl); seller tag. | ✅ COMPLETED | `marketplace_feed_screen.dart`, `explore_screen.dart` |
-| **Navigation Shell** | Floating frosted-glass navigation bar; Tab State preservation (`IndexedStack`). | ✅ COMPLETED | `main_navigation_screen.dart` |
-| **Lucide Icon Pack** | Unified high-quality stroke icons across iOS and Android. | ✅ COMPLETED | `main_navigation_screen.dart` |
-| **User Authentication** | Supabase Auth (Sign Up, Sign In, Sign Out) with username/email validations. | ✅ COMPLETED | `profile_screen.dart` |
-| **Homepage Feeds** | Horizontal scrolling feeds: Just Dropped, Staff Picks, Browse by Genre. | ✅ COMPLETED | `marketplace_feed_screen.dart` |
-| **Like/Favorite Interaction** | Liking a listing to save for later on the frontend. | ✅ COMPLETED | `listing_detail_screen.dart` |
-| **Interactive Checkout Screen** | Gather shipping address inputs, query shipping rates, calculate platform commission. | ✅ COMPLETED | `checkout_screen.dart` |
-| **PayMongo Escrow API** | Edge functions to create PayMongo checkout sessions, webhooks, trigger DB RPCs. | ✅ COMPLETED | `checkout-session` & `checkout-webhook` TS Functions |
+- `[x]` **3NF Relational Structure**: Normalized tables for `profiles`, `listings`, `orders`, `escrow_ledger`, `shipping_rates`, `reviews`, `favorites` to eliminate redundancy.
+  - *Location*: [20260525122229_initial_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260525122229_initial_schema.sql), [20260528182000_update_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260528182000_update_schema.sql)
+- `[x]` **Row-Level Security (RLS)**: Policies enabled on all tables; direct data access is restricted (e.g., profiles/favorites owned check, disputes visible only to buyer, seller, admin).
+  - *Location*: Migration scripts RLS commands.
+- `[x]` **Auto Profile Creation**: Trigger `handle_new_user` on auth signups to insert metadata to public `profiles`.
+  - *Location*: [20260525122229_initial_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260525122229_initial_schema.sql)
+- `[x]` **Storage Bucket Initializations**:
+  - `[x]` Private `disputes` storage bucket with custom access rules.
+  - `[x]` Public `listing_images` storage bucket.
+  - *Location*: [20260530144000_listing_images_storage.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260530144000_listing_images_storage.sql)
+- `[x]` **ACID Stored Procedures (RPC)**: Stored procedures handling financial updates and transitions so order status updates and ledger logging succeed or fail as a single transaction.
+  - *Location*: [20260526224500_checkout_and_shipping.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260526224500_checkout_and_shipping.sql)
+- `[x]` **Stateless Discogs Proxy**: Eschewed persistent local release details database/cache. Lookups map directly to transient client state.
+  - *Location*: [discogs-proxy Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/discogs-proxy), [20260602000000_drop_cached_releases.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260602000000_drop_cached_releases.sql)
+- `[x]` **Reviews Accuracy Schema**: Numeric `grading_accuracy` separate from standard star ratings to monitor seller condition grading consistency.
+  - *Location*: [20260528182000_update_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260528182000_update_schema.sql)
+- `[x]` **Security Hardening**: Fixed RPC search_path vulnerabilities, SQL injection checks, and environment isolation.
+  - *Location*: [20260531000000_security_remediation.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260531000000_security_remediation.sql)
+- `[ ]` **Dispute Video Expiry Script**: Edge Function scheduled to permanently delete dispute video files from `disputes` storage bucket exactly 7 days after dispute reaches terminal resolution.
+  - *Location*: ⏳ PENDING
 
 ---
 
-## 4. Dispute Engine & Media Compression (Pending)
+## 2. Velocity Listing & Quality Grading Systems
 
-| Feature / Requirement | Spec / Guidelines | Status | Notes |
-| :--- | :--- | :---: | :--- |
-| **Buyer Dispute View UI** | UI for buyers to request refunds. Must enforce single-take unboxing continuity UI. | ⏳ PENDING | Not started |
-| **Media Compression** | `video_compress` package to process proof videos locally (max 15s at 480p). | ⏳ PENDING | Not started |
-| **Partial Refund UI** | UI for bulk sellers to offer partial refunds to buyers, bypassing full return logistics. | ⏳ PENDING | Not started |
-| **Video Cleanup Edge Function** | Auto-delete script for `disputes` bucket exactly 7 days after resolution. | ⏳ PENDING | Not started |
+- `[x]` **On-Device Barcode Scanner**: Integrates `mobile_scanner` (Google ML Kit) to extract barcodes on-device without cloud costs.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart)
+- `[x]` **Throttling Queue Isolate**: Sequenced background queues limiting Discogs cold lookups to 1 query per 1.5 seconds to avoid exceeding the 60 requests/minute API limit.
+  - *Location*: `discogs_queue_service.dart`
+- `[x]` **Local Queue Persistence**: Sync queue stored in local database/Hive, persisting across application restarts.
+  - *Location*: `discogs_queue_service.dart`
+- `[x]` **Discogs API Compliance**: Passes authenticated header `Authorization: Discogs token=<token>` and explicit user agent.
+  - *Location*: `discogs_queue_service.dart` and `discogs-proxy` edge function.
+- `[x]` **Streamed Image Assets**: Cover art streamed securely from Discogs via proxy headers rather than stored locally inside Supabase buckets.
+  - *Location*: Various UI image loader widgets passing required auth headers.
+- `[x]` **Unified Condition Grading**: Tap-grid selector based on Goldmine Standard (Mint, VG+, Good).
+  - *Location*: [listing_form_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/listing_form_screen.dart), [scan_defaults_configurator.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/scan_defaults_configurator.dart)
+- `[x]` **Forced grading tag**: Mandatory toggle indicating whether the item was "Play-Tested" or "Visual Grade Only".
+  - *Location*: [listing_form_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/listing_form_screen.dart), [scan_defaults_configurator.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/scan_defaults_configurator.dart)
+- `[x]` **Multi-photo Uploads**: Support for uploading 1–5 actual photos to the public `listing_images` bucket before publishing.
+  - *Location*: [listing_form_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/listing_form_screen.dart)
+- `[x]` **High-Velocity Bulk Listing**: Multi-select scan queue, batch metadata edits (price, condition grade, testing tags), glassmorphism action bar, and scan-defaults configurator to list multiple records instantly.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [scan_defaults_configurator.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/scan_defaults_configurator.dart)
+- `[x]` **Pro Seller Paywall**: Restricts bulk scanning and quick list features to subscribed/pro tier users.
+  - *Location*: [premium_paywall_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/premium_paywall_screen.dart)
 
 ---
 
-## 5. Admin Dashboard, Compliance & Subscriptions (Pending)
+## 3. Secure Escrow & Shipping Systems
 
-| Feature / Requirement | Spec / Guidelines | Status | Notes |
-| :--- | :--- | :---: | :--- |
-| **Standalone Web Admin App** | React/Vue web app to manage `is_staff_pick`, arbitrate disputes, profile management. | ⏳ PENDING | Not started |
-| **RevenueCat SDK Setup** | App Store / Google Play in-app purchases for premium monthly/annual subscriptions. | ⏳ PENDING | Not started |
-| **Discogs Legal Notice** | Settings/About page must include exact legal disclaimer string as per PRD 7.0. | ⏳ PENDING | Not started |
+- `[x]` **PayMongo Payment Integration**: Checkout session creation and webhook handlers routing transactions via QR Ph (GCash/Maya) or card payment.
+  - *Location*: [checkout-session Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-session), [checkout-webhook Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-webhook)
+- `[x]` **J&T Express Shipping Matrix**: Weight-based local courier pricing calculation (computed at checkout based on weight brackets and shipping regions).
+  - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
+- `[ ]` **Anti-Fraud Unboxing Continuity UI**: UI prompts showing video specifications to enforce single-take unboxing continuity proof before allowing disputes to proceed.
+  - *Location*: ⏳ PENDING
+- `[ ]` **Client-Side Media Compression**: Integrating `video_compress` to compress buyer dispute videos locally to max 15 seconds at 480p resolution (~3MB max) before uploading.
+  - *Location*: ⏳ PENDING
+- `[ ]` **Buyer Dispute View UI**: Complete dispute submittal form and progress tracker.
+  - *Location*: ⏳ PENDING
+- `[ ]` **Seller Partial Refund Interface**: Form for bulk sellers to propose and send partial refunds through the PayMongo escrow split.
+  - *Location*: ⏳ PENDING
+
+---
+
+## 4. Homepage, Feed, Search & Navigation
+
+- `[x]` **Navigation Shell**: Floating frosted-glass navigation bar preserving tab states via `IndexedStack`.
+  - *Location*: [main_navigation_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/main_navigation_screen.dart)
+- `[x]` **Lucide Icon Pack**: Unified stroke iconography for all buttons, menus, and nav bars.
+  - *Location*: Core widgets.
+- `[x]` **Homepage Feeds**:
+  - `[x]` *Just Dropped*: Chronological items feed.
+  - `[x]` *Staff Picks*: Filters listings on `is_staff_pick = true`.
+  - `[x]` *Browse by Genre*: Grid indexing genre categories.
+  - *Location*: [marketplace_feed_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/marketplace_feed_screen.dart)
+- `[x]` **Fuzzy Search Engine**: Sanitizes punctuation and queries title, artist, genre, and notes.
+  - *Location*: [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [20260530140430_native_search.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260530140430_native_search.sql)
+- `[x]` **Like/Favorite Loop**: Add listings to favorites.
+  - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart), [listing_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/listing_card.dart)
+
+---
+
+## 5. Admin Dashboard & Store Synchronization
+
+- `[ ]` **Standalone Web Admin App**: Standalone dashboard (React/Vue) connecting directly to Supabase to curation of staff picks (`is_staff_pick`), dispute video arbitrations, and account metrics.
+  - *Location*: ⏳ PENDING
+- `[ ]` **Multi-Channel Inventory Sync**: Unlocking real-time updates for brick-and-mortar store POS configurations.
+  - *Location*: ⏳ PENDING
+- `[x]` **Real-time De-listing**: Real-time listing update trigger that removes items from stock feeds upon database status changes or deletion.
+  - *Location*: [20260525122229_initial_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260525122229_initial_schema.sql)
+
+---
+
+## 6. Subscriptions, Compliance & Licensing
+
+- `[ ]` **RevenueCat SDK Setup**: In-app purchase verification for monthly/annual Pro subscriptions.
+  - *Location*: ⏳ PENDING
+- `[x]` **Discogs Data Attribution**: Displays data attribution adjacent to metadata fields.
+  - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart)
+- `[ ]` **Discogs Legal Disclaimer Settings Notice**: Setting up Settings page detailing required Discogs legal attribution text (PRD 7.0).
+  - *Location*: ⏳ PENDING
