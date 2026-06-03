@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
@@ -115,9 +116,17 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     } catch (_) {}
   }
 
-  Future<void> _toggleFavorite(String listingId) async {
+  Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) return;
+
+    if (sellerId != null && sellerId == user.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You cannot favorite your own listing.')),
+      );
+      return;
+    }
+
     final isAlreadyFavorited = _favoritedIds.contains(listingId);
     final client = SupabaseService.instance.client;
     setState(() {
@@ -817,7 +826,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                 );
                 _fetchProfileData();
               },
-              onFavoriteTap: () => _toggleFavorite(listingId),
+              onFavoriteTap: () => _toggleFavorite(listingId, item['seller_id'] as String?),
             );
           },
           childCount: listings.length,
@@ -891,9 +900,25 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                   imageUrl: resolvedCover,
                                   httpHeaders: imageHeaders,
                                   fit: BoxFit.cover,
-                                  errorWidget: (context, url, err) => const Icon(LucideIcons.disc, size: 30),
+                                  errorWidget: (context, url, err) => SvgPicture.asset(
+                                    mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                    width: 30,
+                                    height: 30,
+                                    colorFilter: ColorFilter.mode(
+                                      isDark ? Colors.white30 : Colors.black26,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
                                 )
-                              : const Icon(LucideIcons.disc, size: 30),
+                              : SvgPicture.asset(
+                                  mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                  width: 30,
+                                  height: 30,
+                                  colorFilter: ColorFilter.mode(
+                                    isDark ? Colors.white30 : Colors.black26,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 12),

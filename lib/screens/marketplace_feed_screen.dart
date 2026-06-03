@@ -72,10 +72,17 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     }
   }
 
-  Future<void> _toggleFavorite(String listingId) async {
+  Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
       AuthBottomSheet.show(context);
+      return;
+    }
+
+    if (sellerId != null && sellerId == user.id) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You cannot favorite your own listing.')),
+      );
       return;
     }
 
@@ -383,7 +390,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                                           );
                                           _fetchFavorites();
                                         },
-                                        onFavoriteTap: () => _toggleFavorite(listingId),
+                                        onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
                                       ),
                                     ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
                                   },
@@ -452,7 +459,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                                           );
                                           _fetchFavorites();
                                         },
-                                        onFavoriteTap: () => _toggleFavorite(listingId),
+                                        onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
                                       ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
                                     },
                                   ),

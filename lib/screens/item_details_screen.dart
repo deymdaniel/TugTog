@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
@@ -324,7 +325,15 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: _carouselImages.isEmpty 
-                        ? const Icon(LucideIcons.disc, size: 90)
+                        ? SvgPicture.asset(
+                            mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                            width: 90,
+                            height: 90,
+                            colorFilter: ColorFilter.mode(
+                              isDark ? Colors.white30 : Colors.black26,
+                              BlendMode.srcIn,
+                            ),
+                          )
                         : Stack(
                             children: [
                               PageView.builder(
@@ -340,7 +349,15 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                     placeholder: (context, url) => const Center(
                                       child: CircularProgressIndicator(),
                                     ),
-                                    errorWidget: (context, url, error) => const Icon(LucideIcons.disc, size: 90),
+                                    errorWidget: (context, url, error) => SvgPicture.asset(
+                                      mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                      width: 90,
+                                      height: 90,
+                                      colorFilter: ColorFilter.mode(
+                                        isDark ? Colors.white30 : Colors.black26,
+                                        BlendMode.srcIn,
+                                      ),
+                                    ),
                                   );
                                 },
                               ),
@@ -675,7 +692,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               const SizedBox(width: 24),
               Expanded(
                 child: BouncingButton(
-                  onPressed: isSold
+                  onPressed: (isSold || _isSelfSeller)
                       ? null
                       : () {
                           final user = SupabaseService.instance.client.auth.currentUser;
@@ -698,14 +715,16 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         },
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   borderRadius: 100,
-                  backgroundColor: isSold 
+                  backgroundColor: (isSold || _isSelfSeller)
                       ? (isDark ? Colors.white10 : Colors.black12) 
                       : (isDark ? AppColors.darkPrimary : AppColors.primary),
-                  foregroundColor: isSold 
+                  foregroundColor: (isSold || _isSelfSeller)
                       ? (isDark ? Colors.white38 : Colors.black38) 
                       : Colors.white,
                   child: Text(
-                    isSold ? 'SOLD OUT' : 'BUY NOW', 
+                    isSold 
+                        ? 'SOLD OUT' 
+                        : (_isSelfSeller ? 'MY LISTING' : 'BUY NOW'), 
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0),
                   ),
                 ),

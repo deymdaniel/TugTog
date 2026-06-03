@@ -22,11 +22,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _isAddButtonPressed = false;
   int? _pressedIndex;
   late PageController _pageController;
+  final GlobalKey<ExploreScreenState> _exploreKey = GlobalKey<ExploreScreenState>();
+  late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _currentIndex);
+    _screens = [
+      const MarketplaceFeedScreen(),
+      ExploreScreen(key: _exploreKey),
+      const ProfileScreen(),
+    ];
   }
 
   @override
@@ -38,6 +45,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _handleSlide(Offset localPosition, double width) {
     final segmentWidth = width / 3;
     int newIndex = (localPosition.dx / segmentWidth).floor().clamp(0, 2);
+
+    if (_currentIndex == newIndex && newIndex == 1) {
+      _exploreKey.currentState?.resetFilters();
+    }
 
     if (_pressedIndex != newIndex) {
       if (_pressedIndex != null) HapticFeedback.selectionClick();
@@ -52,12 +63,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       );
     }
   }
-
-  final List<Widget> _screens = const [
-    MarketplaceFeedScreen(),
-    ExploreScreen(),
-    ProfileScreen(),
-  ];
 
   @override
   Widget build(BuildContext context) {

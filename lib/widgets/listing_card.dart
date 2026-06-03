@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
@@ -101,7 +101,16 @@ class ListingCard extends StatelessWidget {
                           )
                         : Container(
                             color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
-                            child: const Icon(LucideIcons.disc, size: 48),
+                            alignment: Alignment.center,
+                            child: SvgPicture.asset(
+                              mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                              width: 48,
+                              height: 48,
+                              colorFilter: ColorFilter.mode(
+                                isDark ? Colors.white30 : Colors.black26,
+                                BlendMode.srcIn,
+                              ),
+                            ),
                           ),
                     
                     if (isSold)

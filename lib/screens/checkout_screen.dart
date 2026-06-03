@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tugtog/services/supabase_service.dart';
@@ -213,9 +214,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ? Image.network(
                                 coverUrl,
                                 fit: BoxFit.cover,
-                                errorBuilder: (c, e, s) => const Icon(LucideIcons.disc),
+                                errorBuilder: (c, e, s) => SvgPicture.asset(
+                                  widget.listing['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                  width: 32,
+                                  height: 32,
+                                  colorFilter: ColorFilter.mode(
+                                    isDark ? Colors.white30 : Colors.black26,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
                               )
-                            : const Icon(LucideIcons.disc),
+                            : SvgPicture.asset(
+                                widget.listing['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                width: 32,
+                                height: 32,
+                                colorFilter: ColorFilter.mode(
+                                  isDark ? Colors.white30 : Colors.black26,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
