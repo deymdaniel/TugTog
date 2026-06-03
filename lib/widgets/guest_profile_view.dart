@@ -12,7 +12,8 @@ class GuestProfileView extends StatefulWidget {
   State<GuestProfileView> createState() => _GuestProfileViewState();
 }
 
-class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerProviderStateMixin {
+class _GuestProfileViewState extends State<GuestProfileView>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   int _sequenceIndex = 0;
 
@@ -39,13 +40,31 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
     );
 
     _barcodeOpacity = TweenSequence<double>([
-      TweenSequenceItem(tween: ConstantTween<double>(1.0), weight: 30), // 0.0 -> 0.30
-      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeOut)), weight: 10), // 0.30 -> 0.40
-      TweenSequenceItem(tween: ConstantTween<double>(0.0), weight: 45), // 0.40 -> 0.85
-      TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeIn)), weight: 15), // 0.85 -> 1.00
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 30,
+      ), // 0.0 -> 0.30
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 10,
+      ), // 0.30 -> 0.40
+      TweenSequenceItem(
+        tween: ConstantTween<double>(0.0),
+        weight: 45,
+      ), // 0.40 -> 0.85
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 0.0,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 15,
+      ), // 0.85 -> 1.00
     ]).animate(_controller);
 
-    _laserPosition = Tween<double>(begin: 38.0, end: 202.0).animate(
+    _laserPosition = Tween<double>(begin: 95.0, end: 180.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.0, 0.30, curve: Curves.easeInOutSine),
@@ -53,23 +72,62 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
     );
 
     _laserOpacity = TweenSequence<double>([
-      TweenSequenceItem(tween: ConstantTween<double>(1.0), weight: 30), // 0.0 -> 0.30
-      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.0), weight: 5), // 0.30 -> 0.35
-      TweenSequenceItem(tween: ConstantTween<double>(0.0), weight: 65), // 0.35 -> 1.00
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 30,
+      ), // 0.0 -> 0.30
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.0),
+        weight: 5,
+      ), // 0.30 -> 0.35
+      TweenSequenceItem(
+        tween: ConstantTween<double>(0.0),
+        weight: 65,
+      ), // 0.35 -> 1.00
     ]).animate(_controller);
 
     _albumScale = TweenSequence<double>([
-      TweenSequenceItem(tween: ConstantTween<double>(0.0), weight: 40), // 0.0 -> 0.40
-      TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeOutBack)), weight: 15), // 0.40 -> 0.55
-      TweenSequenceItem(tween: ConstantTween<double>(1.0), weight: 30), // 0.55 -> 0.85
-      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.9).chain(CurveTween(curve: Curves.easeInOut)), weight: 15), // 0.85 -> 1.00
+      TweenSequenceItem(
+        tween: ConstantTween<double>(0.0),
+        weight: 40,
+      ), // 0.0 -> 0.40
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 0.0,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 15,
+      ), // 0.40 -> 0.55
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 30,
+      ), // 0.55 -> 0.85
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 1.0,
+          end: 0.9,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 15,
+      ), // 0.85 -> 1.00
     ]).animate(_controller);
 
     _albumOpacity = TweenSequence<double>([
-      TweenSequenceItem(tween: ConstantTween<double>(0.0), weight: 40), // 0.0 -> 0.40
-      TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0), weight: 10), // 0.40 -> 0.50
-      TweenSequenceItem(tween: ConstantTween<double>(1.0), weight: 35), // 0.50 -> 0.85
-      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 0.0), weight: 15), // 0.85 -> 1.00
+      TweenSequenceItem(
+        tween: ConstantTween<double>(0.0),
+        weight: 40,
+      ), // 0.0 -> 0.40
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.0, end: 1.0),
+        weight: 10,
+      ), // 0.40 -> 0.50
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 35,
+      ), // 0.50 -> 0.85
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.0),
+        weight: 15,
+      ), // 0.85 -> 1.00
     ]).animate(_controller);
 
     _controller.addStatusListener((status) {
@@ -99,12 +157,15 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
 
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final String breakpoint = dpr <= 2.0 ? '-300' : '-600';
-    final String currentAlbumAsset = '${_albumBases[_sequenceIndex]}$breakpoint.webp';
+    final String currentAlbumAsset =
+        '${_albumBases[_sequenceIndex]}$breakpoint.webp';
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text(
@@ -114,7 +175,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
       ),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -122,8 +183,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
               // Pure Flutter Animated Barcode Scanner Showcase
               Center(
                 child: SizedBox(
-                  width: 240,
-                  height: 240,
+                  width: 280,
+                  height: 280,
                   child: AnimatedBuilder(
                     animation: _controller,
                     builder: (context, child) {
@@ -135,20 +196,20 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                             opacity: _barcodeOpacity.value,
                             child: SvgPicture.asset(
                               'Barcode.svg',
-                              width: 240,
-                              height: 240,
+                              width: 280,
+                              height: 280,
                               colorFilter: ColorFilter.mode(
                                 isDark ? Colors.white24 : Colors.black26,
                                 BlendMode.srcIn,
                               ),
                             ),
                           ),
-                          
+
                           // Animated Scanning Red Line
                           Positioned(
                             top: _laserPosition.value,
-                            left: 60,
-                            right: 60,
+                            left: 50,
+                            right: 50,
                             child: Opacity(
                               opacity: _laserOpacity.value,
                               child: Container(
@@ -158,7 +219,9 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                   borderRadius: BorderRadius.circular(2),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.redAccent.withValues(alpha: 0.6),
+                                      color: Colors.redAccent.withValues(
+                                        alpha: 0.6,
+                                      ),
                                       blurRadius: 12,
                                       spreadRadius: 2,
                                     ),
@@ -167,23 +230,25 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                               ),
                             ),
                           ),
-                          
+
                           // Album Art Popup
                           if (_albumOpacity.value > 0.0)
                             Positioned.fill(
                               child: Center(
-                                child: Transform.scale(
-                                  scale: _albumScale.value,
-                                  child: Opacity(
-                                    opacity: _albumOpacity.value,
+                                child: Opacity(
+                                  opacity: _albumOpacity.value,
+                                  child: Transform.scale(
+                                    scale: _albumScale.value,
                                     child: Container(
-                                      width: 180,
-                                      height: 180,
+                                      width: 220,
+                                      height: 220,
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(16),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.15),
+                                            color: Colors.black.withValues(
+                                              alpha: isDark ? 0.4 : 0.15,
+                                            ),
                                             blurRadius: 16,
                                             offset: const Offset(0, 8),
                                           ),
@@ -193,7 +258,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                         children: [
                                           Positioned.fill(
                                             child: ClipRRect(
-                                              borderRadius: BorderRadius.circular(16),
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
                                               child: Image.asset(
                                                 currentAlbumAsset,
                                                 fit: BoxFit.cover,
@@ -203,9 +269,12 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                           Positioned.fill(
                                             child: Container(
                                               decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(16),
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
                                                 border: Border.all(
-                                                  color: isDark ? Colors.white12 : Colors.black12,
+                                                  color: isDark
+                                                      ? Colors.white12
+                                                      : Colors.black12,
                                                   width: 1.0,
                                                 ),
                                               ),
@@ -224,43 +293,43 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                   ),
                 ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 28),
               const Text(
                 'Unlock the full TugTog experience',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.w900,
                   height: 1.2,
                   letterSpacing: -0.5,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Text(
                 'Create an account to track orders, save your favorite listings, and start selling your media with our rapid barcode scanner.',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   color: isDark ? Colors.white60 : Colors.black54,
-                  height: 1.5,
+                  height: 1.4,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 28),
               BouncingButton(
                 onPressed: () {
                   AuthBottomSheet.show(context, isSignUp: true);
                 },
-                padding: const EdgeInsets.symmetric(vertical: 18),
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 child: const Text(
                   'JOIN TUGTOG',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    fontSize: 16,
+                    fontSize: 15,
                     letterSpacing: 1.0,
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -278,7 +347,9 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                     child: Text(
                       'Sign In',
                       style: TextStyle(
-                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        color: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -292,4 +363,3 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
     );
   }
 }
-
