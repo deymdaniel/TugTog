@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'marketplace_feed_screen.dart';
 import 'explore_screen.dart';
 import 'scan_listing_screen.dart';
@@ -179,23 +181,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   },
                   onTapCancel: () => setState(() => _isAddButtonPressed = false),
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      PageRouteBuilder(
-                        pageBuilder: (context, animation, secondaryAnimation) => const ScanListingScreen(),
-                        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                          const begin = Offset(0.0, 1.0); // Slide up from bottom
-                          const end = Offset.zero;
-                          const curve = Curves.easeOutCubic;
-                          final tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-                          return SlideTransition(
-                            position: animation.drive(tween),
-                            child: child,
-                          );
-                        },
-                        transitionDuration: const Duration(milliseconds: 300),
-                      ),
-                    );
+                    final user = SupabaseService.instance.client.auth.currentUser;
+                    void navigateToScan() {
+                      Navigator.push(
+                        context,
+                        PageRouteBuilder(
+                          pageBuilder: (context, animation, secondaryAnimation) => const ScanListingScreen(),
+                          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                            const begin = Offset(0.0, 1.0); // Slide up from bottom
+                            const end = Offset.zero;
+                            const curve = Curves.easeOutCubic;
+                            final tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                            return SlideTransition(
+                              position: animation.drive(tween),
+                              child: child,
+                            );
+                          },
+                          transitionDuration: const Duration(milliseconds: 300),
+                        ),
+                      );
+                    }
+
+                    if (user == null) {
+                      AuthBottomSheet.show(context, onSuccess: navigateToScan);
+                    } else {
+                      navigateToScan();
+                    }
                   },
                   child: AnimatedScale(
                     scale: _isAddButtonPressed ? 0.88 : 1.0,

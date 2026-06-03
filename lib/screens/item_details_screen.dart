@@ -6,6 +6,7 @@ import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'checkout_screen.dart';
 import 'profile_screen.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
@@ -87,9 +88,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     final sellerId = widget.listing['seller_id'];
     if (user == null || sellerId == null || _isSelfSeller) {
       if (user == null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please sign in or create an account to follow sellers.')),
-        );
+        AuthBottomSheet.show(context);
       }
       return;
     }
@@ -194,11 +193,24 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   }
 
   Future<void> _toggleFavorite() async {
+    final isSold = widget.listing['is_sold'] as bool? ?? false;
+    if (isSold) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot favorite a sold item.')),
+      );
+      return;
+    }
+
+    if (_isSelfSeller) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot favorite your own listing.')),
+      );
+      return;
+    }
+
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please sign in to favorite listings.')),
-      );
+      AuthBottomSheet.show(context);
       return;
     }
 
@@ -276,7 +288,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     _isFavorited ? Icons.favorite : Icons.favorite_border,
                     color: _isFavorited ? Colors.redAccent : null,
                   ),
-                  onPressed: _toggleFavorite,
+                  onPressed: (isSold || _isSelfSeller) ? null : _toggleFavorite,
                 ),
         ],
       ),
@@ -667,19 +679,22 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       ? null
                       : () {
                           final user = SupabaseService.instance.client.auth.currentUser;
-                          if (user == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please sign in or create an account in the Profile tab to purchase.')),
+                          
+                          void navigateToCheckout() {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => CheckoutScreen(listing: widget.listing),
+                              ),
                             );
+                          }
+
+                          if (user == null) {
+                            AuthBottomSheet.show(context, onSuccess: navigateToCheckout);
                             return;
                           }
                           
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CheckoutScreen(listing: widget.listing),
-                            ),
-                          );
+                          navigateToCheckout();
                         },
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   borderRadius: 100,
@@ -696,21 +711,27 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                  shape: BoxShape.circle,
+              if (!isSold && !_isSelfSeller)
+                Container(
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    onPressed: () {
+                      final user = SupabaseService.instance.client.auth.currentUser;
+                      if (user == null) {
+                        AuthBottomSheet.show(context);
+                        return;
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Messaging feature coming soon!')),
+                      );
+                    },
+                    padding: const EdgeInsets.all(16),
+                    icon: const Icon(LucideIcons.messageCircle),
+                  ),
                 ),
-                child: IconButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Messaging feature coming soon!')),
-                    );
-                  },
-                  padding: const EdgeInsets.all(16),
-                  icon: const Icon(LucideIcons.messageCircle),
-                ),
-              ),
             ],
           ),
         ),

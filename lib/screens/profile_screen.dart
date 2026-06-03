@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
+import 'package:tugtog/widgets/guest_profile_view.dart';
 import 'package:tugtog/screens/settings_screen.dart';
 import 'package:tugtog/screens/reviews_screen.dart';
 import 'package:tugtog/screens/order_status_screen.dart';
@@ -24,14 +27,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
-  final _formKey = GlobalKey<FormState>();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _usernameController = TextEditingController();
-
-  bool _isSignUp = false;
-  bool _isLoadingAuth = false;
-  String? _errorMessage;
+  StreamSubscription<AuthState>? _authStateSubscription;
 
   Map<String, dynamic> _stats = {
     'avg_rating': 0.0,
@@ -53,6 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   String? _targetUsername;
   String? _targetAvatarUrl;
   String? _targetBio;
+  String? _memberSince;
   bool _isFollowing = false;
   
   late TabController _tabController;
@@ -74,14 +71,28 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         setState(() {});
       }
     });
+
+    _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
+      if (mounted) {
+        setState(() {});
+        if (data.session != null) {
+          _fetchProfileData();
+        } else {
+          _targetUsername = null;
+          _targetAvatarUrl = null;
+          _targetBio = null;
+          _memberSince = null;
+          _stats = {};
+        }
+      }
+    });
+
     _fetchProfileData();
   }
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    _usernameController.dispose();
+    _authStateSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
   }
@@ -167,7 +178,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     try {
       final profileRes = await client
           .from('profiles')
-          .select('username, avatar_url, bio')
+          .select('username, avatar_url, bio, created_at')
           .eq('id', targetUserId)
           .single();
       if (mounted) {
@@ -175,6 +186,13 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           _targetUsername = profileRes['username'] as String?;
           _targetAvatarUrl = profileRes['avatar_url'] as String?;
           _targetBio = profileRes['bio'] as String?;
+          if (profileRes['created_at'] != null) {
+            final date = DateTime.tryParse(profileRes['created_at'] as String);
+            if (date != null) {
+              final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+              _memberSince = '${months[date.month - 1]} ${date.year}';
+            }
+          }
         });
       }
     } catch (_) {}
@@ -310,43 +328,6 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to update follow: $e')),
         );
-      }
-    }
-  }
-
-  Future<void> _handleAuth() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isLoadingAuth = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final client = SupabaseService.instance.client;
-      if (_isSignUp) {
-        await client.auth.signUp(
-          email: _emailController.text.trim(),
-          password: _passwordController.text.trim(),
-          data: {'username': _usernameController.text.trim()},
-        );
-      } else {
-        await client.auth.signInWithPassword(
-          email: _emailController.text.trim(),
-          password: _passwordController.text.trim(),
-        );
-      }
-      
-      if (mounted) {
-        setState(() => _isLoadingAuth = false);
-        _fetchProfileData();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.toString().replaceFirst('Exception: ', '');
-          _isLoadingAuth = false;
-        });
       }
     }
   }
@@ -712,6 +693,23 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                           height: 1.4,
                         ),
                       ),
+                      if (_memberSince != null) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.calendar, size: 14, color: isDark ? Colors.white54 : Colors.black54),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Member since $_memberSince',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? Colors.white54 : Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -732,185 +730,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       );
     }
 
-    // Auth screen fallback
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
-      appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          _isSignUp ? 'CREATE ACCOUNT' : 'WELCOME BACK',
-          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
-        ),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(24.0),
-          child: Form(
-            key: _formKey,
-            child: Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
-              ),
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: (isDark ? AppColors.darkPrimary : AppColors.primary).withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        LucideIcons.disc, 
-                        size: 48, 
-                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                      ),
-                    ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
-                    const SizedBox(height: 24),
-                    Text(
-                      _isSignUp ? 'Join TugTog community' : 'Sign in to buy and sell media',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_isSignUp) ...[
-                      TextFormField(
-                        controller: _usernameController,
-                        style: const TextStyle(fontSize: 14),
-                        decoration: InputDecoration(
-                          labelText: 'USERNAME',
-                          labelStyle: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white70 : Colors.black87,
-                            fontSize: 13,
-                          ),
-                          prefixIcon: const Icon(LucideIcons.user, size: 18),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(
-                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        ),
-                        validator: (val) => val == null || val.trim().length < 3 ? 'Username must be at least 3 characters' : null,
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(fontSize: 14),
-                      decoration: InputDecoration(
-                        labelText: 'EMAIL ADDRESS',
-                        labelStyle: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white70 : Colors.black87,
-                          fontSize: 13,
-                        ),
-                        prefixIcon: const Icon(LucideIcons.mail, size: 18),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      ),
-                      validator: (val) => val == null || !val.contains('@') ? 'Enter a valid email address' : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      style: const TextStyle(fontSize: 14),
-                      decoration: InputDecoration(
-                        labelText: 'PASSWORD',
-                        labelStyle: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white70 : Colors.black87,
-                          fontSize: 13,
-                        ),
-                        prefixIcon: const Icon(LucideIcons.lock, size: 18),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      ),
-                      validator: (val) => val == null || val.length < 6 ? 'Password must be at least 6 characters' : null,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_errorMessage != null) ...[
-                      Text(
-                        _errorMessage!,
-                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    BouncingButton(
-                      onPressed: _isLoadingAuth ? null : _handleAuth,
-                      child: _isLoadingAuth
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Text(_isSignUp ? 'SIGN UP' : 'SIGN IN', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                    const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _isSignUp = !_isSignUp;
-                          _errorMessage = null;
-                        });
-                      },
-                      child: Text(_isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ).animate().fadeIn(duration: 200.ms),
-    );
+    // Unauthenticated fallback
+    return const GuestProfileView();
   }
 
   Widget _buildStarRating(double rating) {

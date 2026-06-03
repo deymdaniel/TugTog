@@ -12,6 +12,7 @@ import 'package:tugtog/screens/item_details_screen.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/media_type_selector.dart';
+import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
   const MarketplaceFeedScreen({super.key});
@@ -74,9 +75,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   Future<void> _toggleFavorite(String listingId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please sign in to favorite listings.')),
-      );
+      AuthBottomSheet.show(context);
       return;
     }
 
