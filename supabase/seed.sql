@@ -1,174 +1,96 @@
--- Seed script for local development
+-- Seed script for local development - Populated with realistic data
 
--- Create two mock users in auth.users
--- This will automatically trigger the 'handle_new_user' function to create public.profiles
-INSERT INTO auth.users (
-  id, 
-  instance_id, 
-  aud, 
-  role, 
-  email, 
-  encrypted_password, 
-  email_confirmed_at, 
-  last_sign_in_at, 
-  raw_app_meta_data, 
-  raw_user_meta_data, 
-  created_at, 
-  updated_at,
-  is_sso_user
-) VALUES
-  (
-    '11111111-1111-1111-1111-111111111111', 
-    '00000000-0000-0000-0000-000000000000', 
-    'authenticated', 
-    'authenticated', 
-    'seller1@test.com', 
-    crypt('password123', gen_salt('bf')), 
-    now(), 
-    now(), 
-    '{"provider":"email","providers":["email"]}', 
-    '{"username":"vinyl_junkie","full_name":"John Doe","avatar_url":"https://i.pravatar.cc/150?u=seller1"}', 
-    now(), 
-    now(),
-    false
-  ),
-  (
-    '22222222-2222-2222-2222-222222222222', 
-    '00000000-0000-0000-0000-000000000000', 
-    'authenticated', 
-    'authenticated', 
-    'seller2@test.com', 
-    crypt('password123', gen_salt('bf')), 
-    now(), 
-    now(), 
-    '{"provider":"email","providers":["email"]}', 
-    '{"username":"cd_master","full_name":"Jane Smith","avatar_url":"https://i.pravatar.cc/150?u=seller2"}', 
-    now(), 
-    now(),
-    false
-  );
+-- ==========================================
+-- 1. Create Users
+-- ==========================================
+INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_sso_user) VALUES
+  ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'marcus_records@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"marcus_records","full_name":"Marcus Trenton","avatar_url":"https://i.pravatar.cc/150?u=1111"}', now(), now(), false),
+  ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sarah_spins@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"sarah_spins","full_name":"Sarah Jenkins","avatar_url":"https://i.pravatar.cc/150?u=2222"}', now(), now(), false),
+  ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'vinyl_junkie88@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"vinyl_junkie88","full_name":"David Chen","avatar_url":"https://i.pravatar.cc/150?u=3333"}', now(), now(), false),
+  ('44444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cd_collector@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"cd_collector","full_name":"Emma Watson","avatar_url":"https://i.pravatar.cc/150?u=4444"}', now(), now(), false),
+  ('55555555-5555-5555-5555-555555555555', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tokyo_groove@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"tokyo_groove","full_name":"Kenji Sato","avatar_url":"https://i.pravatar.cc/150?u=5555"}', now(), now(), false);
 
--- Update the profiles with some custom roles if needed
-UPDATE public.profiles SET role = 'seller_pro' WHERE id = '11111111-1111-1111-1111-111111111111';
+-- Set Pro Roles
+UPDATE public.profiles SET role = 'seller_pro' WHERE id IN ('11111111-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555');
 
--- Seed Listings
+-- ==========================================
+-- 2. Seed Listings (Active & Sold)
+-- ==========================================
 INSERT INTO public.listings (
-  seller_id, 
-  title, 
-  artist, 
-  media_type, 
-  release_year, 
-  genre, 
-  condition_grade, 
-  grading_method, 
-  price_cents, 
-  quantity, 
-  cover_art_url, 
-  is_staff_pick, 
-  notes
+  id, seller_id, title, artist, media_type, release_year, genre, condition_grade, grading_method, price_cents, quantity, cover_art_url, is_staff_pick, is_sold, notes
 ) VALUES
-  (
-    '11111111-1111-1111-1111-111111111111',
-    'Nevermind',
-    'Nirvana',
-    'Vinyl',
-    1991,
-    ARRAY['Rock', 'Alternative'],
-    'Very Good Plus (VG+)',
-    'Visual Grade Only',
-    350000, -- 3500.00 PHP
-    1,
-    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=600&auto=format&fit=crop',
-    true,
-    'Slight shelf wear on the corners, but the record itself plays perfectly.'
-  ),
-  (
-    '11111111-1111-1111-1111-111111111111',
-    'Abbey Road',
-    'The Beatles',
-    'Vinyl',
-    1969,
-    ARRAY['Rock', 'Pop'],
-    'Near Mint (NM)',
-    'Play-Tested',
-    450000,
-    1,
-    'https://images.unsplash.com/photo-1539635278303-d4002c07eae3?q=80&w=600&auto=format&fit=crop',
-    true,
-    'Pristine condition. Remastered 180g pressing.'
-  ),
-  (
-    '11111111-1111-1111-1111-111111111111',
-    'Thriller',
-    'Michael Jackson',
-    'Vinyl',
-    1982,
-    ARRAY['Pop', 'R&B / Soul'],
-    'Very Good (VG)',
-    'Visual Grade Only',
-    250000,
-    1,
-    'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=600&auto=format&fit=crop',
-    false,
-    'Original 1982 pressing. Gatefold sleeve has some creases.'
-  ),
-  (
-    '22222222-2222-2222-2222-222222222222',
-    'Currents',
-    'Tame Impala',
-    'CD',
-    2015,
-    ARRAY['Rock', 'Electronic', 'Alternative'],
-    'Mint (M)',
-    'Visual Grade Only',
-    120000,
-    3,
-    'https://images.unsplash.com/photo-1603048588665-791ca8aea617?q=80&w=600&auto=format&fit=crop',
-    false,
-    'Sealed brand new.'
-  ),
-  (
-    '22222222-2222-2222-2222-222222222222',
-    'To Pimp A Butterfly',
-    'Kendrick Lamar',
-    'CD',
-    2015,
-    ARRAY['Hip Hop'],
-    'Very Good Plus (VG+)',
-    'Play-Tested',
-    150000,
-    1,
-    'https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?q=80&w=600&auto=format&fit=crop',
-    true,
-    'Includes the booklet. No scratches on disc.'
-  ),
-  (
-    '22222222-2222-2222-2222-222222222222',
-    'Random Access Memories',
-    'Daft Punk',
-    'Vinyl',
-    2013,
-    ARRAY['Electronic', 'Pop', 'Disco'],
-    'Mint (M)',
-    'Visual Grade Only',
-    500000,
-    1,
-    'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=600&auto=format&fit=crop',
-    true,
-    'Brand new, sealed 180g double vinyl.'
-  ),
-  (
-    '22222222-2222-2222-2222-222222222222',
-    'Rumours',
-    'Fleetwood Mac',
-    'Vinyl',
-    1977,
-    ARRAY['Rock', 'Pop'],
-    'Good (G)',
-    'Play-Tested',
-    180000,
-    1,
-    'https://images.unsplash.com/photo-1506157786151-b8491531f063?q=80&w=600&auto=format&fit=crop',
-    false,
-    'Has some surface noise and pops, but doesn''t skip. Great starter copy.'
-  );
+  -- Marcus Records (1111...)
+  ('aaaa1111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'Random Access Memories', 'Daft Punk', 'Vinyl', 2013, ARRAY['Electronic', 'Pop', 'Disco'], 'Mint (M)', 'Visual Grade Only', 450000, 1, 'https://upload.wikimedia.org/wikipedia/en/a/a7/Random_Access_Memories.jpg', true, false, 'Sealed 180g double vinyl. Pristine condition.'),
+  ('aaaa1111-2222-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'The Dark Side Of The Moon', 'Pink Floyd', 'Vinyl', 1973, ARRAY['Rock', 'Progressive Rock'], 'Very Good Plus (VG+)', 'Play-Tested', 320000, 1, 'https://upload.wikimedia.org/wikipedia/en/3/3b/Dark_Side_of_the_Moon.png', true, false, 'Original UK pressing. Includes posters and stickers. Plays beautifully with minimal surface noise.'),
+  ('aaaa1111-3333-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'Rumours', 'Fleetwood Mac', 'Vinyl', 1977, ARRAY['Rock', 'Pop'], 'Good (G)', 'Play-Tested', 150000, 1, 'https://upload.wikimedia.org/wikipedia/en/f/fb/FMacRumours.PNG', false, false, 'Has some surface scratches but plays all the way through without skipping. Great starter copy.'),
+  ('aaaa1111-4444-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'OK Computer', 'Radiohead', 'Vinyl', 1997, ARRAY['Rock', 'Alternative'], 'Near Mint (NM)', 'Play-Tested', 550000, 1, 'https://upload.wikimedia.org/wikipedia/en/b/ba/Radioheadokcomputer.png', true, true, 'SOLD - First pressing.'),
+
+  -- Sarah Spins (2222...)
+  ('aaaa2222-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'Thriller', 'Michael Jackson', 'Vinyl', 1982, ARRAY['Pop', 'Funk / Soul'], 'Very Good (VG)', 'Visual Grade Only', 280000, 1, 'https://upload.wikimedia.org/wikipedia/en/5/55/Michael_Jackson_-_Thriller.png', false, false, 'Original 1982 pressing. Gatefold sleeve has some edge wear.'),
+  ('aaaa2222-2222-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'Abbey Road', 'The Beatles', 'Vinyl', 1969, ARRAY['Rock', 'Pop'], 'Near Mint (NM)', 'Play-Tested', 600000, 1, 'https://upload.wikimedia.org/wikipedia/en/4/42/Beatles_-_Abbey_Road.jpg', true, false, 'Immaculate copy. Kept in anti-static inner sleeves.'),
+  ('aaaa2222-3333-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'To Pimp A Butterfly', 'Kendrick Lamar', 'CD', 2015, ARRAY['Hip Hop', 'Jazz'], 'Mint (M)', 'Visual Grade Only', 120000, 2, 'https://upload.wikimedia.org/wikipedia/en/f/f6/Kendrick_Lamar_-_To_Pimp_a_Butterfly.png', false, false, 'Brand new in jewel case.'),
+  ('aaaa2222-4444-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'Nevermind', 'Nirvana', 'CD', 1991, ARRAY['Rock', 'Grunge'], 'Very Good Plus (VG+)', 'Play-Tested', 95000, 1, 'https://upload.wikimedia.org/wikipedia/en/b/b7/NirvanaNevermindalbumcover.jpg', false, true, 'SOLD - Plays perfectly.'),
+
+  -- Tokyo Groove (5555...)
+  ('aaaa5555-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555', 'Kind Of Blue', 'Miles Davis', 'Vinyl', 1959, ARRAY['Jazz'], 'Near Mint (NM)', 'Play-Tested', 750000, 1, 'https://upload.wikimedia.org/wikipedia/en/9/9c/MilesDavisKindofBlue.jpg', true, false, 'Japanese pressing with Obi strip. Phenomenal sound quality.'),
+  ('aaaa5555-2222-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555', 'Enter The Wu-Tang (36 Chambers)', 'Wu-Tang Clan', 'Vinyl', 1993, ARRAY['Hip Hop'], 'Very Good Plus (VG+)', 'Visual Grade Only', 350000, 1, 'https://upload.wikimedia.org/wikipedia/en/5/53/Wu-TangClanEntertheWu-Tangalbumcover.jpg', false, false, 'Sleeve has a punch hole, but vinyl is clean.'),
+  ('aaaa5555-3333-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555', 'Discovery', 'Daft Punk', 'CD', 2001, ARRAY['Electronic', 'House'], 'Very Good (VG)', 'Play-Tested', 150000, 1, 'https://upload.wikimedia.org/wikipedia/en/a/ae/Daft_Punk_-_Discovery.jpg', false, false, 'Daft Club card included. Some scuffs on the back of the case.'),
+  ('aaaa5555-4444-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555', 'Plastic Beach', 'Gorillaz', 'Vinyl', 2010, ARRAY['Electronic', 'Hip Hop', 'Pop'], 'Mint (M)', 'Visual Grade Only', 420000, 1, 'https://upload.wikimedia.org/wikipedia/en/d/d1/Plasticbeach452.jpg', true, true, 'SOLD - Rare pressing.');
+
+-- ==========================================
+-- 3. Seed Orders (Escrow Ledger triggers automatically)
+-- ==========================================
+INSERT INTO public.orders (
+  id, buyer_id, seller_id, status, total_price_cents, shipping_fee_cents, platform_fee_cents, shipping_address
+) VALUES
+  -- Completed Order 1 (Buyer 3 bought OK Computer from Seller 1)
+  ('bbbb1111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 'completed', 550000, 15000, 27500, '{"street": "123 Vinyl St", "city": "Manila", "zip": "1000", "country": "PH"}'),
+  
+  -- Completed Order 2 (Buyer 4 bought Nevermind from Seller 2)
+  ('bbbb2222-2222-2222-2222-222222222222', '44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', 'completed', 95000, 12000, 4750, '{"street": "456 CD Ave", "city": "Cebu", "zip": "6000", "country": "PH"}'),
+  
+  -- Completed Order 3 (Buyer 3 bought Plastic Beach from Seller 5)
+  ('bbbb3333-3333-3333-3333-333333333333', '33333333-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555', 'completed', 420000, 18000, 21000, '{"street": "123 Vinyl St", "city": "Manila", "zip": "1000", "country": "PH"}'),
+  
+  -- In Progress Order (Shipped) (Buyer 4 bought Abbey Road from Seller 2)
+  ('bbbb4444-4444-4444-4444-444444444444', '44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', 'shipped', 600000, 15000, 30000, '{"street": "456 CD Ave", "city": "Cebu", "zip": "6000", "country": "PH"}');
+
+-- Link orders to listings by updating the listings' order_id if you had an order_items table, 
+-- but in this schema, is_sold = true is handled at the listing level, and escrow tracks the money.
+
+-- Simulate Escrow Ledger entries for the completed orders
+INSERT INTO public.escrow_ledger (order_id, transaction_type, amount_cents, paymongo_payment_id, status) VALUES
+  ('bbbb1111-1111-1111-1111-111111111111', 'payment', 565000, 'pay_mock_111', 'succeeded'),
+  ('bbbb2222-2222-2222-2222-222222222222', 'payment', 107000, 'pay_mock_222', 'succeeded'),
+  ('bbbb3333-3333-3333-3333-333333333333', 'payment', 438000, 'pay_mock_333', 'succeeded'),
+  ('bbbb4444-4444-4444-4444-444444444444', 'payment', 615000, 'pay_mock_444', 'succeeded');
+
+INSERT INTO public.escrow_ledger (order_id, transaction_type, amount_cents, paymongo_payout_id, status) VALUES
+  ('bbbb1111-1111-1111-1111-111111111111', 'payout', 537500, 'po_mock_111', 'succeeded'),
+  ('bbbb2222-2222-2222-2222-222222222222', 'payout', 102250, 'po_mock_222', 'succeeded'),
+  ('bbbb3333-3333-3333-3333-333333333333', 'payout', 417000, 'po_mock_333', 'succeeded');
+
+-- ==========================================
+-- 4. Seed Reviews (With grading_accuracy)
+-- ==========================================
+INSERT INTO public.reviews (
+  order_id, reviewer_id, reviewee_id, rating, grading_accuracy, comment
+) VALUES
+  ('bbbb1111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 5, 5, 'Record arrived perfectly packaged. Exactly as described. NM means NM with Marcus!'),
+  ('bbbb2222-2222-2222-2222-222222222222', '44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', 4, 3, 'Fast shipping, but the CD case had a small crack not mentioned. Disc plays fine though.'),
+  ('bbbb3333-3333-3333-3333-333333333333', '33333333-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555', 5, 5, 'Incredible Japanese pressing. Kenji is a top tier seller.');
+
+-- ==========================================
+-- 5. Seed Favorites & Follows
+-- ==========================================
+INSERT INTO public.favorites (user_id, listing_id) VALUES
+  ('33333333-3333-3333-3333-333333333333', 'aaaa1111-1111-1111-1111-111111111111'), -- Buyer 3 favorited Daft Punk
+  ('33333333-3333-3333-3333-333333333333', 'aaaa5555-1111-1111-1111-111111111111'), -- Buyer 3 favorited Kind of Blue
+  ('44444444-4444-4444-4444-444444444444', 'aaaa2222-1111-1111-1111-111111111111'), -- Buyer 4 favorited Thriller
+  ('44444444-4444-4444-4444-444444444444', 'aaaa1111-2222-1111-1111-111111111111'); -- Buyer 4 favorited Dark Side
+
+INSERT INTO public.follows (follower_id, following_id) VALUES
+  ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111'), -- Buyer 3 follows Marcus Records
+  ('33333333-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555'), -- Buyer 3 follows Tokyo Groove
+  ('44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222'), -- Buyer 4 follows Sarah Spins
+  ('11111111-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555'); -- Marcus Records follows Tokyo Groove

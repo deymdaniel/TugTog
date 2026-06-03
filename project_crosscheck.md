@@ -88,6 +88,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart), [listing_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/listing_card.dart)
 - `[x]` **Profile Page**: User profile displaying bio, active/sold listings, order history, ratings, and follower counts using glassmorphism styling.
   - *Location*: [profile_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/profile_screen.dart), [reviews_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/reviews_screen.dart)
+- `[x]` **Personalized Feed & Watchlist Crates**: Rebuilt the Explore screen to support guest discovery views and dynamic, database-synced personal Crates (genres and custom keyword watchlists) limited to 3 per user.
+  - *Location*: [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [explore_crate.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/explore_crate.dart), [20260604000000_add_trending_listings_rpc.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604000000_add_trending_listings_rpc.sql)
 
 ---
 
