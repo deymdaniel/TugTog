@@ -1,21 +1,24 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show ImageFilter;
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:tugtog/models/scan_defaults.dart';
+import 'package:tugtog/screens/in_app_camera_screen.dart';
+import 'package:tugtog/screens/premium_paywall_screen.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
-import 'package:tugtog/widgets/bouncing_button.dart';
-import 'package:tugtog/models/scan_defaults.dart';
-import 'package:tugtog/widgets/scan_defaults_configurator.dart';
-import 'package:tugtog/widgets/queue_item_card.dart';
+import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/widgets/batch_action_bar.dart';
-import 'package:tugtog/screens/in_app_camera_screen.dart';
-import 'package:camera/camera.dart';
-import 'dart:io';
+import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
+import 'package:tugtog/widgets/queue_item_card.dart';
+import 'package:tugtog/widgets/scan_defaults_configurator.dart';
 import 'listing_form_screen.dart';
-import 'package:tugtog/screens/premium_paywall_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
   const ScanListingScreen({super.key});
@@ -24,13 +27,14 @@ class ScanListingScreen extends StatefulWidget {
   State<ScanListingScreen> createState() => _ScanListingScreenState();
 }
 
-class _ScanListingScreenState extends State<ScanListingScreen> {
+class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin {
   final MobileScannerController _scannerController = MobileScannerController();
   final TextEditingController _manualController = TextEditingController();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   ScrollController? _listScrollController;
   StreamSubscription<DiscogsSearchResponse>? _resultsSubscription;
+  late AnimationController _laserController;
 
   bool _isLoading = false;
   bool _isScannerPaused = false;
@@ -58,6 +62,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
       _handleSearchResult,
     );
     _sheetController.addListener(_onSheetScroll);
+    _laserController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
   }
 
   Future<void> _checkProStatus() async {
@@ -98,6 +106,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
     _manualController.dispose();
     _sheetController.removeListener(_onSheetScroll);
     _sheetController.dispose();
+    _laserController.dispose();
     super.dispose();
   }
 
@@ -176,12 +185,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
         _editPhoto(0);
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Added to queue!'),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2),
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Added to queue!',
+        icon: LucideIcons.plusCircle,
       );
     } else {
       setState(() {
@@ -452,8 +459,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           }
           _selectedIndexes.clear();
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Price applied to selected items')),
+        AppSnackBar.show(
+          context,
+          message: 'Price applied to selected items',
         );
       }
     });
@@ -538,8 +546,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
           }
           _selectedIndexes.clear();
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Condition applied to selected items')),
+        AppSnackBar.show(
+          context,
+          message: 'Condition applied to selected items',
         );
       }
     });
@@ -561,11 +570,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
 
     // Check if already in queue
     if (_queuedItems.any((item) => item['barcode'] == barcode)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Item already in queue!'),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'Item already in queue!',
+        isError: true,
       );
       return;
     }
@@ -598,96 +606,154 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
             height: MediaQuery.of(context).size.height * 0.55, // Top portion
             child: GestureDetector(
               onTap: _collapseSheet,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  MobileScanner(
-                    controller: _scannerController,
-                    onDetect: (capture) {
-                      if (_isLoading || _isScannerPaused) return;
-                      final List<Barcode> barcodes = capture.barcodes;
-                      for (final barcode in barcodes) {
-                        if (barcode.rawValue != null) {
-                          _submitBarcode(barcode.rawValue!);
-                          break;
-                        }
-                      }
-                    },
-                  ),
-                  // Overlay frame
-                  Center(
-                    child: Container(
-                      width: 250,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.primary, width: 4),
-                        borderRadius: BorderRadius.circular(16),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final viewportWidth = constraints.maxWidth;
+                  final viewportHeight = constraints.maxHeight;
+                  final scanBoxRect = Rect.fromCenter(
+                    center: Offset(viewportWidth / 2, viewportHeight / 2),
+                    width: 250,
+                    height: 120,
+                  );
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      MobileScanner(
+                        controller: _scannerController,
+                        onDetect: (capture) {
+                          if (_isLoading || _isScannerPaused) return;
+                          final List<Barcode> barcodes = capture.barcodes;
+                          for (final barcode in barcodes) {
+                            if (barcode.rawValue != null) {
+                              _submitBarcode(barcode.rawValue!);
+                              break;
+                            }
+                          }
+                        },
                       ),
-                    ),
-                  ),
-                  // Status overlay
-                  if (_isLoading)
-                    Container(
-                      color: Colors.black54,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator(
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              _loadingStatus ?? 'Loading...',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
+                      // Viewport mask overlay
+                      CustomPaint(
+                        painter: ScannerOverlayPainter(scanBoxRect: scanBoxRect),
+                      ),
+                      // Overlay frame and Animated Laser
+                      Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            width: 250,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                width: 2.5,
                               ),
+                              borderRadius: BorderRadius.circular(16),
                             ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else if (_errorMessage != null)
-                    Positioned(
-                      top: 100,
-                      left: 24,
-                      right: 24,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.redAccent.withOpacity(0.9),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _errorMessage ?? 'Not found',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
+                            child: Stack(
+                              children: [
+                                AnimatedBuilder(
+                                  animation: _laserController,
+                                  builder: (context, child) {
+                                    return Positioned(
+                                      top: _laserController.value * 115,
+                                      left: 0,
+                                      right: 0,
+                                      child: Container(
+                                        height: 3,
+                                        decoration: BoxDecoration(
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                  .withValues(alpha: 0.8),
+                                              blurRadius: 8,
+                                              spreadRadius: 2,
+                                            ),
+                                          ],
+                                          gradient: LinearGradient(
+                                            colors: [
+                                              (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                  .withValues(alpha: 0.1),
+                                              isDark ? AppColors.darkPrimary : AppColors.primary,
+                                              (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                  .withValues(alpha: 0.1),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
+                              ],
                             ),
-                            GestureDetector(
-                              onTap: () {
-                                setState(() => _errorMessage = null);
-                              },
-                              child: const Icon(
-                                LucideIcons.x,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                      // Status overlay
+                      if (_isLoading)
+                        Container(
+                          color: Colors.black54,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const CircularProgressIndicator(
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  _loadingStatus ?? 'Loading...',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else if (_errorMessage != null)
+                        Positioned(
+                          top: 100,
+                          left: 24,
+                          right: 24,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _errorMessage ?? 'Not found',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() => _errorMessage = null);
+                                  },
+                                  child: const Icon(
+                                    LucideIcons.x,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -699,18 +765,31 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
             right: 16,
             child: Row(
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.4),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      LucideIcons.arrowLeft,
-                      color: Colors.white,
-                      size: 24,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.pop(context);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          LucideIcons.arrowLeft,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -726,45 +805,52 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                     ),
                   ),
                 ),
-                GestureDetector(
-                  onTap: () async {
-                    if (!_isPro) {
-                      _showPaywall();
-                      return;
-                    }
-                    _scannerController.stop();
-                    final result = await showModalBottomSheet<ScanDefaults>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => ScanDefaultsConfigurator(
-                        initialDefaults: _scanDefaults,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: GestureDetector(
+                      onTap: () async {
+                        if (!_isPro) {
+                          _showPaywall();
+                          return;
+                        }
+                        _scannerController.stop();
+                        final result = await showModalBottomSheet<ScanDefaults>(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (context) => ScanDefaultsConfigurator(
+                            initialDefaults: _scanDefaults,
+                          ),
+                        );
+                        _scannerController.start();
+                        if (result != null) {
+                          setState(() {
+                            _scanDefaults = result;
+                          });
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
+                              ? AppColors.primary.withValues(alpha: 0.85)
+                              : Colors.black.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
+                                ? Colors.white.withValues(alpha: 0.24)
+                                : Colors.white.withValues(alpha: 0.15),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          LucideIcons.settings2,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                       ),
-                    );
-                    _scannerController.start();
-                    if (result != null) {
-                      setState(() {
-                        _scanDefaults = result;
-                      });
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
-                          ? AppColors.primary
-                          : Colors.black.withOpacity(0.4),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
-                            ? Colors.white24
-                            : Colors.transparent,
-                      ),
-                    ),
-                    child: const Icon(
-                      LucideIcons.settings2,
-                      color: Colors.white,
-                      size: 24,
                     ),
                   ),
                 ),
@@ -782,20 +868,36 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
             snapSizes: const [0.5, 0.88],
             builder: (context, scrollController) {
               _listScrollController = scrollController;
-              return Container(
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF18181B) : Colors.white,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(32),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
-                      blurRadius: 10,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
+              return ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
                 ),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkSurface.withValues(alpha: 0.85)
+                          : Colors.white.withValues(alpha: 0.85),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                      border: Border(
+                        top: BorderSide(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : Colors.black.withValues(alpha: 0.08),
+                          width: 1.0,
+                        ),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 10,
+                          offset: const Offset(0, -4),
+                        ),
+                      ],
+                    ),
                 child: ListView(
                   controller: scrollController,
                   physics: const ClampingScrollPhysics(),
@@ -851,15 +953,31 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                   controller: _manualController,
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(
-                                    hintText: 'Enter Barcode',
-                                    filled: true,
-                                    fillColor: isDark
-                                        ? Colors.white10
-                                        : Colors.black.withOpacity(0.04),
+                                    labelText: 'BARCODE',
+                                    labelStyle: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? Colors.white70 : Colors.black87,
+                                      fontSize: 12,
+                                    ),
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(16),
-                                      borderSide: BorderSide.none,
+                                      borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
                                     ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      borderSide: BorderSide(
+                                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    filled: true,
+                                    fillColor: isDark
+                                        ? AppColors.darkSurface.withValues(alpha: 0.5)
+                                        : AppColors.surface.withValues(alpha: 0.5),
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 16,
                                       vertical: 14,
@@ -868,69 +986,71 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              GestureDetector(
-                                onTap: () {
-                                  _submitBarcode(_manualController.text);
-                                  _manualController.clear();
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
+                              SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: BouncingButton(
+                                  onPressed: () {
+                                    _submitBarcode(_manualController.text);
+                                    _manualController.clear();
+                                  },
+                                  padding: EdgeInsets.zero,
+                                  borderRadius: 16,
                                   child: const Icon(
                                     LucideIcons.search,
                                     color: Colors.white,
+                                    size: 20,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              GestureDetector(
-                                onTap: () {
-                                  _scannerController.stop();
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const ListingFormScreen(
-                                            barcode: '',
-                                            discogsData: {},
-                                          ),
-                                    ),
-                                  ).then((result) {
-                                    if (result != null && result is Map) {
-                                      setState(() {
-                                        _manualItems.insert(0, {
-                                          'barcode': '',
-                                          'data': {},
-                                          'scannedAt': DateTime.now(),
-                                          'price': result['price'],
-                                          'condition': result['condition'],
-                                          'grading_method': result['grading_method'],
-                                          'does_skip': result['does_skip'],
-                                          'notes': result['notes'],
-                                          'title': result['title'],
-                                          'artist': result['artist'],
-                                          'genres': result['genres'],
-                                          'custom_images': result['custom_images'],
+                              SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: BouncingButton(
+                                  onPressed: () {
+                                    _scannerController.stop();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const ListingFormScreen(
+                                              barcode: '',
+                                              discogsData: {},
+                                            ),
+                                      ),
+                                    ).then((result) {
+                                      if (result != null && result is Map) {
+                                        setState(() {
+                                          _manualItems.insert(0, {
+                                            'barcode': '',
+                                            'data': {},
+                                            'scannedAt': DateTime.now(),
+                                            'price': result['price'],
+                                            'condition': result['condition'],
+                                            'grading_method': result['grading_method'],
+                                            'does_skip': result['does_skip'],
+                                            'notes': result['notes'],
+                                            'title': result['title'],
+                                            'artist': result['artist'],
+                                            'genres': result['genres'],
+                                            'custom_images': result['custom_images'],
+                                          });
                                         });
-                                      });
-                                    }
-                                    _scannerController.start();
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? Colors.white10
-                                        : Colors.black.withOpacity(0.04),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
+                                      }
+                                      _scannerController.start();
+                                    });
+                                  },
+                                  backgroundColor: isDark
+                                      ? const Color(0xFF27272A)
+                                      : const Color(0xFFE4E4E7),
+                                  foregroundColor: isDark ? Colors.white : Colors.black,
+                                  padding: EdgeInsets.zero,
+                                  borderRadius: 16,
                                   child: Icon(
                                     LucideIcons.filePlus,
                                     color: isDark ? Colors.white : Colors.black,
+                                    size: 20,
                                   ),
                                 ),
                               ),
@@ -1002,16 +1122,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                               itemBuilder: (context, index) {
                                 final item = _queuedItems[index];
                                 final data = item['data'] ?? {};
-                                final results = data['results'] as List?;
-                                final result =
-                                    (results != null && results.isNotEmpty)
-                                    ? results.first as Map
-                                    : {};
-                                final fullTitle =
-                                    result['title'] as String? ??
-                                    'Unknown Release';
-                                final coverUrl =
-                                    result['cover_image'] as String?;
 
                                 final bool isInvalid =
                                     _showValidationErrors &&
@@ -1166,7 +1276,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                         item['grading_method'] == null);
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
-                                  child: GestureDetector(
+                                  child: InteractiveCard(
                                     onTap: () {
                                       _scannerController.stop();
                                       Navigator.push(
@@ -1218,23 +1328,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                                       padding: const EdgeInsets.all(12),
                                       decoration: BoxDecoration(
                                         color: isInvalid
-                                            ? Colors.redAccent.withOpacity(0.05)
+                                            ? Colors.redAccent.withValues(alpha: 0.05)
                                             : (isDark
-                                                  ? Colors.white.withOpacity(
-                                                      0.05,
-                                                    )
-                                                  : Colors.black.withOpacity(
-                                                      0.03,
-                                                    )),
+                                                  ? Colors.white.withValues(alpha: 0.05)
+                                                  : const Color(0xFFF4F4F5)),
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
                                           color: isInvalid
                                               ? Colors.redAccent
                                               : (isDark
-                                                    ? Colors.white10
-                                                    : Colors.black.withOpacity(
-                                                        0.05,
-                                                      )),
+                                                    ? Colors.white.withValues(alpha: 0.1)
+                                                    : Colors.black.withValues(alpha: 0.05)),
                                         ),
                                       ),
                                       child: Row(
@@ -1351,13 +1455,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
 
                                       if (hasErrors) {
                                         setState(() => _showValidationErrors = true);
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Please add missing info to highlighted listings.',
-                                            ),
-                                            backgroundColor: Colors.redAccent,
-                                          ),
+                                        AppSnackBar.show(
+                                          context,
+                                          message: 'Please add missing info to highlighted listings.',
+                                          isError: true,
                                         );
                                       } else {
                                         setState(() => _showValidationErrors = false);
@@ -1385,9 +1486,11 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
                     ),
                   ],
                 ),
-              );
-            },
-          ),
+              ),
+            ),
+          );
+        },
+      ),
           BatchActionBar(
             selectedCount: _selectedIndexes.length,
             onClearSelection: () {
@@ -1406,8 +1509,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
     final client = SupabaseService.instance.client;
     final sellerId = client.auth.currentUser?.id;
     if (sellerId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error: Not logged in.'), backgroundColor: Colors.redAccent),
+      AppSnackBar.show(
+        context,
+        message: 'Error: Not logged in.',
+        isError: true,
       );
       return;
     }
@@ -1500,23 +1605,58 @@ class _ScanListingScreenState extends State<ScanListingScreen> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully published ${allItems.length} listings!'),
-            backgroundColor: Colors.green,
-          ),
+        AppSnackBar.show(
+          context,
+          message: 'Successfully published ${allItems.length} listings!',
         );
       }
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error publishing listings: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
+        AppSnackBar.show(
+          context,
+          message: 'Error publishing listings: $e',
+          isError: true,
         );
       }
     }
+  }
+}
+
+class ScannerOverlayPainter extends CustomPainter {
+  final Rect scanBoxRect;
+  final double borderRadius;
+
+  ScannerOverlayPainter({
+    required this.scanBoxRect,
+    this.borderRadius = 16.0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final backgroundPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final cutoutPath = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        scanBoxRect,
+        Radius.circular(borderRadius),
+      ));
+
+    // Combine them to get the background mask with a hole
+    final maskPath = Path.combine(
+      PathOperation.difference,
+      backgroundPath,
+      cutoutPath,
+    );
+
+    final paint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.55)
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(maskPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant ScannerOverlayPainter oldDelegate) {
+    return oldDelegate.scanBoxRect != scanBoxRect || oldDelegate.borderRadius != borderRadius;
   }
 }

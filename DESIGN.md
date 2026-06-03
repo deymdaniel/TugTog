@@ -163,6 +163,7 @@ Static components feel dead. Any user interaction must respond with tactile scal
    - Scales down to `0.95` on tap over `120ms` (`Curves.easeOutCubic`).
    - Opacity dims to `0.5` with `200ms` transition when disabled (`onPressed == null`).
    - Shadows shrink slightly on press (e.g. blur radius transitions from `12` down to `4`, offset from `(0, 6)` to `(0, 2)`).
+   - **Translucent Background Rule (Prevent Blurry Smudges)**: Never apply shadows (`boxShadow`) directly under buttons, cards, or containers that use translucent/semi-transparent background colors (e.g. `Colors.black.withValues(alpha: 0.04)`). If a background has transparency, the shadow underneath will bleed through, creating a muddy, blurry smudge. To maintain design crispness, either use a solid background (e.g., `Color(0xFFE4E4E7)` or `Color(0xFFF4F4F5)` in light mode, and `Color(0xFF27272A)` in dark mode) or set the shadow color to transparent.
 
 ---
 
