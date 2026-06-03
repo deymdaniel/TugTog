@@ -1,11 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "http://127.0.0.1:3000",
-  "Access-Control-Allow-Headers": "content-type, paymongo-signature",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+// Webhooks are server-to-server and do not require CORS headers.
 
 // Verifies HMAC-SHA256 signature from PayMongo header
 async function verifyPaymongoSignature(
@@ -74,7 +70,7 @@ async function verifyPaymongoSignature(
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok");
   }
 
   try {
@@ -96,7 +92,7 @@ serve(async (req) => {
       console.error("Signature header missing");
       return new Response(JSON.stringify({ error: "Missing Paymongo-Signature header" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -106,7 +102,7 @@ serve(async (req) => {
       console.error("Webhook signature verification failed");
       return new Response(JSON.stringify({ error: "Invalid webhook signature" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -128,7 +124,7 @@ serve(async (req) => {
         console.error("Webhook event missing metadata.order_id");
         return new Response(JSON.stringify({ error: "Missing order_id metadata" }), {
           status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json" },
         });
       }
 
@@ -152,14 +148,14 @@ serve(async (req) => {
 
     return new Response(JSON.stringify({ received: true }), {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
     });
 
   } catch (error: any) {
     console.error("Checkout Webhook Error:", error);
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
     });
   }
 });

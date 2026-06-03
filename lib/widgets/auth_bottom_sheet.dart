@@ -31,6 +31,7 @@ class AuthBottomSheet extends StatefulWidget {
 class _AuthBottomSheetState extends State<AuthBottomSheet> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   final _usernameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -48,6 +49,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _usernameController.dispose();
     super.dispose();
   }
@@ -63,10 +65,16 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
     try {
       final client = SupabaseService.instance.client;
       if (_isSignUp) {
+        final username = _usernameController.text.trim();
+        final usernameCheck = await client.from('profiles').select('id').eq('username', username).maybeSingle();
+        if (usernameCheck != null) {
+          throw Exception('Username is already taken.');
+        }
+
         await client.auth.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
-          data: {'username': _usernameController.text.trim()},
+          data: {'username': username},
         );
       } else {
         await client.auth.signInWithPassword(
@@ -85,11 +93,31 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+          _errorMessage = _mapAuthError(e.toString());
           _isLoadingAuth = false;
         });
       }
     }
+  }
+
+  String _mapAuthError(String error) {
+    if (error.contains('already registered') || error.contains('already been registered')) {
+      return 'Unable to create account. Please try a different email.';
+    }
+    if (error.contains('Invalid login credentials')) {
+      return 'Invalid email or password.';
+    }
+    if (error.contains('Username is already taken')) {
+      return 'Username is already taken.';
+    }
+    if (error.contains('Password should contain') || error.contains('weak_password')) {
+      return 'Password must contain letters and numbers.';
+    }
+    if (error.contains('Invalid email') || error.contains('invalid_email')) {
+      return 'Please enter a valid email address.';
+    }
+    // Fallback: strip the generic exception prefix to show the actual helpful message from the backend
+    return error.replaceFirst('Exception: ', '').replaceFirst('AuthException: ', '');
   }
 
   @override
@@ -183,7 +211,13 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
-                      validator: (val) => val == null || val.trim().length < 3 ? 'Username must be at least 3 chars' : null,
+                      validator: (val) {
+                        if (val == null || val.trim().length < 3) return 'Username must be at least 3 chars';
+                        if (val.trim().length > 20) return 'Username cannot exceed 20 chars';
+                        final cleanRegex = RegExp(r'^[a-zA-Z0-9_.]+$');
+                        if (!cleanRegex.hasMatch(val.trim())) return 'Only letters, numbers, _, and . allowed';
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -216,7 +250,12 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                       ),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     ),
-                    validator: (val) => val == null || !val.contains('@') ? 'Enter a valid email address' : null,
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Email is required';
+                      final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+                      if (!emailRegex.hasMatch(val.trim())) return 'Enter a valid email address';
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -248,8 +287,46 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                       ),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     ),
-                    validator: (val) => val == null || val.length < 6 ? 'Password must be at least 6 characters' : null,
+                    validator: (val) => val == null || val.length < 8 ? 'Password must be at least 8 characters' : null,
                   ),
+                  if (_isSignUp) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _confirmPasswordController,
+                      obscureText: true,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: 'CONFIRM PASSWORD',
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white70 : Colors.black87,
+                          fontSize: 12,
+                        ),
+                        prefixIcon: const Icon(LucideIcons.lock, size: 18),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.isEmpty) return 'Please confirm your password';
+                        if (val != _passwordController.text) return 'Passwords do not match';
+                        return null;
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   if (_errorMessage != null) ...[
                     Text(

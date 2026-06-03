@@ -96,4 +96,4 @@ BEGIN
   VALUES (p_order_id, 'fee', -v_platform_fee, p_payment_id, 'succeeded');
 
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
