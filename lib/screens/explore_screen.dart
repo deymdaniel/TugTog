@@ -35,6 +35,7 @@ class ExploreScreenState extends State<ExploreScreen>
   List<Map<String, dynamic>> _listings = [];
   Set<String> _favoritedIds = {};
   String? _selectedGenre;
+  bool _isBrowsingGenre = false;
 
   final List<String> _parentGenres = const [
     'Rock',
@@ -132,6 +133,7 @@ class ExploreScreenState extends State<ExploreScreen>
         _searchController.clear();
         _selectedGenre = null;
         _selectedMediaType = 'All';
+        _isBrowsingGenre = false;
       });
       _fetchListings();
     }
@@ -531,8 +533,7 @@ class ExploreScreenState extends State<ExploreScreen>
     final isIOS = !kIsWeb && Platform.isIOS;
     final showHomepage =
         _searchController.text.isEmpty &&
-        _selectedGenre == null &&
-        _selectedMediaType == 'All';
+        !_isBrowsingGenre;
 
     return Scaffold(
       appBar: AppBar(
@@ -646,6 +647,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                           onTap: () {
                                             setState(() {
                                               _selectedGenre = null;
+                                              _isBrowsingGenre = false;
                                             });
                                             _fetchListings();
                                           },
@@ -1456,6 +1458,7 @@ class ExploreScreenState extends State<ExploreScreen>
                   onTap: () {
                     setState(() {
                       _selectedGenre = genre;
+                      _isBrowsingGenre = true;
                     });
                     _fetchListings(showSkeleton: true);
                   },
@@ -2076,7 +2079,9 @@ class ExploreScreenState extends State<ExploreScreen>
                                     _includeSold = false;
                                     _selectedMediaType = 'All';
                                   });
-                                  setState(() {});
+                                  setState(() {
+                                    _isBrowsingGenre = false;
+                                  });
                                   _fetchListings();
                                 },
                                 child: Text(
