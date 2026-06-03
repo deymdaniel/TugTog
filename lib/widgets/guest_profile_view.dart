@@ -50,7 +50,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
       TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeIn)), weight: 15), // 0.85 -> 1.00
     ]).animate(_controller);
 
-    _laserPosition = Tween<double>(begin: 24.0, end: 132.0).animate(
+    _laserPosition = Tween<double>(begin: 30.0, end: 165.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.0, 0.30, curve: Curves.easeInOutSine),
@@ -123,8 +123,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
               // Pure Flutter Animated Barcode Scanner Showcase
               Center(
                 child: SizedBox(
-                  width: 160,
-                  height: 160,
+                  width: 200,
+                  height: 200,
                   child: AnimatedBuilder(
                     animation: _controller,
                     builder: (context, child) {
@@ -136,8 +136,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                             opacity: _barcodeOpacity.value,
                             child: SvgPicture.asset(
                               'Barcode.svg',
-                              width: 160,
-                              height: 160,
+                              width: 200,
+                              height: 200,
                               colorFilter: ColorFilter.mode(
                                 isDark ? Colors.white24 : Colors.black26,
                                 BlendMode.srcIn,
@@ -178,8 +178,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                   child: Opacity(
                                     opacity: _albumOpacity.value,
                                     child: Container(
-                                      width: 120,
-                                      height: 120,
+                                      width: 150,
+                                      height: 150,
                                       decoration: BoxDecoration(
                                         color: isDark ? Colors.white10 : Colors.black12,
                                         borderRadius: BorderRadius.circular(16),
