@@ -13,6 +13,7 @@ import 'package:tugtog/widgets/empty_state_view.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/media_type_selector.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
+import 'package:tugtog/widgets/app_snackbar.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
   const MarketplaceFeedScreen({super.key});
@@ -80,8 +81,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     }
 
     if (sellerId != null && sellerId == user.id) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You cannot favorite your own listing.')),
+      AppSnackBar.show(
+        context,
+        message: 'You cannot favorite your own listing.',
+        isError: true,
       );
       return;
     }
@@ -127,9 +130,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         }
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update favorite: $e')),
-        );
+        AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
       }
     }
   }

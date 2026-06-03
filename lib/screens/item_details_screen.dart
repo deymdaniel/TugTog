@@ -8,6 +8,7 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
+import 'package:tugtog/widgets/app_snackbar.dart';
 import 'checkout_screen.dart';
 import 'profile_screen.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
@@ -126,9 +127,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         setState(() {
           _isFollowingSeller = wasFollowing;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update follow: $e')),
-        );
+        AppSnackBar.show(context, message: 'Failed to update follow: $e', isError: true);
       }
     }
   }
@@ -196,16 +195,12 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   Future<void> _toggleFavorite() async {
     final isSold = widget.listing['is_sold'] as bool? ?? false;
     if (isSold) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cannot favorite a sold item.')),
-      );
+      AppSnackBar.show(context, message: 'Cannot favorite a sold item.', isError: true);
       return;
     }
 
     if (_isSelfSeller) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cannot favorite your own listing.')),
-      );
+      AppSnackBar.show(context, message: 'Cannot favorite your own listing.', isError: true);
       return;
     }
 
@@ -242,9 +237,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       }
       if (mounted) {
         setState(() => _isFavorited = !nextState);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update favorite: $e')),
-        );
+        AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
       }
     }
   }
@@ -743,9 +736,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         AuthBottomSheet.show(context);
                         return;
                       }
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Messaging feature coming soon!')),
-                      );
+                      AppSnackBar.show(context, message: 'Messaging feature coming soon!');
                     },
                     padding: const EdgeInsets.all(16),
                     icon: const Icon(LucideIcons.messageCircle),

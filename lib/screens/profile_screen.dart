@@ -12,6 +12,7 @@ import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
 import 'package:tugtog/widgets/guest_profile_view.dart';
+import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/screens/settings_screen.dart';
 import 'package:tugtog/screens/reviews_screen.dart';
 import 'package:tugtog/screens/order_status_screen.dart';
@@ -121,8 +122,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     if (user == null) return;
 
     if (sellerId != null && sellerId == user.id) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You cannot favorite your own listing.')),
+      AppSnackBar.show(
+        context,
+        message: 'You cannot favorite your own listing.',
+        isError: true,
       );
       return;
     }
@@ -334,8 +337,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             _stats['followers'] = (_stats['followers'] as int? ?? 1) - 1;
           }
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update follow: $e')),
+        AppSnackBar.show(
+          context,
+          message: 'Failed to update follow: $e',
+          isError: true,
         );
       }
     }

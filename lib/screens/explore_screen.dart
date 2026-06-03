@@ -18,6 +18,7 @@ import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/models/explore_crate.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -269,21 +270,15 @@ class ExploreScreenState extends State<ExploreScreen>
   Future<void> _addCrate(String type, String value) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please sign in to personalize your feed.'),
-        ),
-      );
+      AppSnackBar.show(context, message: 'Please sign in to personalize your feed.');
       return;
     }
 
     if (_crates.length >= 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'You can only have up to 3 crates. Delete one to add another.',
-          ),
-        ),
+      AppSnackBar.show(
+        context,
+        message: 'You can only have up to 3 crates. Delete one to add another.',
+        isError: true,
       );
       return;
     }
@@ -294,9 +289,7 @@ class ExploreScreenState extends State<ExploreScreen>
           c.crateValue.toLowerCase() == value.toLowerCase(),
     );
     if (isDuplicate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This crate already exists.')),
-      );
+      AppSnackBar.show(context, message: 'This crate already exists.', isError: true);
       return;
     }
 
@@ -309,9 +302,7 @@ class ExploreScreenState extends State<ExploreScreen>
       await _fetchCrates();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to add crate: $e')));
+      AppSnackBar.show(context, message: 'Failed to add crate: $e', isError: true);
     }
   }
 
@@ -324,9 +315,7 @@ class ExploreScreenState extends State<ExploreScreen>
       await _fetchCrates();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to delete crate: $e')));
+      AppSnackBar.show(context, message: 'Failed to delete crate: $e', isError: true);
     }
   }
 
@@ -404,15 +393,15 @@ class ExploreScreenState extends State<ExploreScreen>
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please sign in to favorite listings.')),
-      );
+      AppSnackBar.show(context, message: 'Please sign in to favorite listings.');
       return;
     }
 
     if (sellerId != null && sellerId == user.id) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You cannot favorite your own listing.')),
+      AppSnackBar.show(
+        context,
+        message: 'You cannot favorite your own listing.',
+        isError: true,
       );
       return;
     }
@@ -460,9 +449,7 @@ class ExploreScreenState extends State<ExploreScreen>
         }
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update favorite: $e')),
-        );
+        AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
       }
     }
   }
