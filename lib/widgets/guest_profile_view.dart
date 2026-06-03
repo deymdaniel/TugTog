@@ -45,7 +45,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
       TweenSequenceItem(tween: Tween<double>(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeIn)), weight: 15), // 0.85 -> 1.00
     ]).animate(_controller);
 
-    _laserPosition = Tween<double>(begin: 30.0, end: 165.0).animate(
+    _laserPosition = Tween<double>(begin: 38.0, end: 202.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.0, 0.30, curve: Curves.easeInOutSine),
@@ -122,8 +122,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
               // Pure Flutter Animated Barcode Scanner Showcase
               Center(
                 child: SizedBox(
-                  width: 200,
-                  height: 200,
+                  width: 240,
+                  height: 240,
                   child: AnimatedBuilder(
                     animation: _controller,
                     builder: (context, child) {
@@ -135,8 +135,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                             opacity: _barcodeOpacity.value,
                             child: SvgPicture.asset(
                               'Barcode.svg',
-                              width: 200,
-                              height: 200,
+                              width: 240,
+                              height: 240,
                               colorFilter: ColorFilter.mode(
                                 isDark ? Colors.white24 : Colors.black26,
                                 BlendMode.srcIn,
@@ -147,8 +147,8 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                           // Animated Scanning Red Line
                           Positioned(
                             top: _laserPosition.value,
-                            left: 10,
-                            right: 10,
+                            left: 60,
+                            right: 60,
                             child: Opacity(
                               opacity: _laserOpacity.value,
                               child: Container(
@@ -177,15 +177,10 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                   child: Opacity(
                                     opacity: _albumOpacity.value,
                                     child: Container(
-                                      width: 150,
-                                      height: 150,
+                                      width: 180,
+                                      height: 180,
                                       decoration: BoxDecoration(
-                                        color: isDark ? Colors.white10 : Colors.black12,
                                         borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: isDark ? Colors.white12 : Colors.black12,
-                                          width: 1.0,
-                                        ),
                                         boxShadow: [
                                           BoxShadow(
                                             color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.15),
@@ -194,10 +189,29 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                           ),
                                         ],
                                       ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: Image.asset(
-                                        currentAlbumAsset,
-                                        fit: BoxFit.cover,
+                                      child: Stack(
+                                        children: [
+                                          Positioned.fill(
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(16),
+                                              child: Image.asset(
+                                                currentAlbumAsset,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                          ),
+                                          Positioned.fill(
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                borderRadius: BorderRadius.circular(16),
+                                                border: Border.all(
+                                                  color: isDark ? Colors.white12 : Colors.black12,
+                                                  width: 1.0,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
