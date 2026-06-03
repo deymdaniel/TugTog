@@ -22,17 +22,12 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
   late Animation<double> _albumScale;
   late Animation<double> _albumOpacity;
 
-  // --------------------------------------------------------------------------
-  // USER CONFIGURATION:
-  // Add or change the local image paths below to showcase the album art of your choice!
-  // Currently using high-quality local mockups for instantaneous zero-latency loading.
-  // --------------------------------------------------------------------------
-  final List<String> _albumCovers = [
-    'assets/images/mockups/album1.png',
-    'assets/images/mockups/album2.png',
-    'assets/images/mockups/album3.png',
-    'assets/images/mockups/album4.png',
-    'assets/images/mockups/album5.png',
+  final List<String> _albumBases = [
+    'assets/images/mockups/album1',
+    'assets/images/mockups/album2',
+    'assets/images/mockups/album3',
+    'assets/images/mockups/album4',
+    'assets/images/mockups/album5',
   ];
 
   @override
@@ -81,7 +76,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
       if (status == AnimationStatus.completed) {
         if (mounted) {
           setState(() {
-            _sequenceIndex = (_sequenceIndex + 1) % _albumCovers.length;
+            _sequenceIndex = (_sequenceIndex + 1) % _albumBases.length;
           });
         }
         _controller.forward(from: 0.0);
@@ -101,6 +96,10 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final String breakpoint = dpr <= 2.0 ? '-300' : '-600';
+    final String currentAlbumAsset = '${_albumBases[_sequenceIndex]}$breakpoint.webp';
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
@@ -197,7 +196,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                                       ),
                                       clipBehavior: Clip.antiAlias,
                                       child: Image.asset(
-                                        _albumCovers[_sequenceIndex],
+                                        currentAlbumAsset,
                                         fit: BoxFit.cover,
                                       ),
                                     ),
