@@ -248,7 +248,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
               const SizedBox(height: 40),
               BouncingButton(
                 onPressed: () {
-                  AuthBottomSheet.show(context);
+                  AuthBottomSheet.show(context, isSignUp: true);
                 },
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: const Text(
@@ -273,7 +273,7 @@ class _GuestProfileViewState extends State<GuestProfileView> with SingleTickerPr
                   ),
                   GestureDetector(
                     onTap: () {
-                      AuthBottomSheet.show(context);
+                      AuthBottomSheet.show(context, isSignUp: false);
                     },
                     child: Text(
                       'Sign In',

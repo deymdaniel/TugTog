@@ -8,17 +8,18 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 
 class AuthBottomSheet extends StatefulWidget {
   final VoidCallback? onSuccess;
+  final bool isSignUp;
 
-  const AuthBottomSheet({super.key, this.onSuccess});
+  const AuthBottomSheet({super.key, this.onSuccess, this.isSignUp = false});
 
-  static Future<void> show(BuildContext context, {VoidCallback? onSuccess}) {
+  static Future<void> show(BuildContext context, {VoidCallback? onSuccess, bool isSignUp = false}) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: AuthBottomSheet(onSuccess: onSuccess),
+        child: AuthBottomSheet(onSuccess: onSuccess, isSignUp: isSignUp),
       ),
     );
   }
@@ -35,7 +36,13 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
 
   bool _isLoadingAuth = false;
   String? _errorMessage;
-  bool _isSignUp = false;
+  late bool _isSignUp;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSignUp = widget.isSignUp;
+  }
 
   @override
   void dispose() {
