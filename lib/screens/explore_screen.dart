@@ -1770,7 +1770,6 @@ class ExploreScreenState extends State<ExploreScreen>
                               crossFadeState: activeTab == 0
                                   ? CrossFadeState.showFirst
                                   : CrossFadeState.showSecond,
-                              clipBehavior: Clip.none,
                               firstChild: Wrap(
                                 spacing: 8,
                                 runSpacing: 8,
