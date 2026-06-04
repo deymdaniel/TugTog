@@ -129,5 +129,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
 - `[x]` **Chat Room Realtime Enablement**: Added `chat_rooms` and `messages` tables to the `supabase_realtime` publication to enable instant message and offer status updates in the UI.
   - *Location*: [20260604170000_enable_chat_realtime.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604170000_enable_chat_realtime.sql)
+- `[x]` **Checkout Integration with Offers (Phase 3)**: Modified the `checkout-session` Edge Function to securely query for active accepted offers database-side, recalculating platform fee and grand total pricing before submitting checkout to PayMongo.
+  - *Location*: [checkout-session Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-session/index.ts)
+
 
 

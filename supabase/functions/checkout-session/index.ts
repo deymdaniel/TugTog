@@ -338,11 +338,39 @@ serve(async (req) => {
 
     const shipping_fee_cents = rateData.rate_cents;
 
-    // Platform commission is 5% of listing price
-    const platform_fee_cents = Math.round(listing.price_cents * 0.05);
+    // Check if there is an active accepted offer for this buyer and listing
+    const { data: chatRoom } = await supabaseAdmin
+      .from("chat_rooms")
+      .select("id")
+      .eq("listing_id", listing_id)
+      .eq("buyer_id", user.id)
+      .maybeSingle();
+
+    let itemPriceCents = listing.price_cents;
+
+    if (chatRoom) {
+      const { data: activeOffer } = await supabaseAdmin
+        .from("messages")
+        .select("offer_amount_cents, offer_expires_at")
+        .eq("room_id", chatRoom.id)
+        .eq("offer_status", "accepted")
+        .not("offer_amount_cents", "is", null)
+        .gt("offer_expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (activeOffer) {
+        itemPriceCents = activeOffer.offer_amount_cents;
+        console.log(`Applying accepted offer price: ₱${(itemPriceCents / 100).toFixed(2)}`);
+      }
+    }
+
+    // Platform commission is 5% of final item price (negotiated offer or listing price)
+    const platform_fee_cents = Math.round(itemPriceCents * 0.05);
 
     // Grand total
-    const total_price_cents = listing.price_cents + shipping_fee_cents + platform_fee_cents;
+    const total_price_cents = itemPriceCents + shipping_fee_cents + platform_fee_cents;
 
     // 5. Insert order as pending
     const { data: order, error: orderError } = await supabaseAdmin
@@ -377,63 +405,69 @@ serve(async (req) => {
     }
 
     // 7. Call PayMongo checkout session creation endpoint
-    const redirectBase = `${url.origin}${url.pathname}`;
-    const paymongoResponse = await fetch("https://api.paymongo.com/v1/checkout_sessions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Basic ${btoa(paymongoSecret + ":")}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        data: {
-          attributes: {
-            cancel_url: `${redirectBase}?action=cancel`,
-            success_url: `${redirectBase}?action=success`,
-            payment_method_types: ["gcash", "paymaya", "card"],
-            send_email_receipt: true,
-            show_description: true,
-            show_line_items: true,
-            description: `Order checkout for album "${listing.title}" on TugTog.`,
-            line_items: [
-              {
-                amount: listing.price_cents,
-                currency: "PHP",
-                name: listing.title,
-                quantity: 1,
-                description: `Media: ${listing.media_type} | Artist: ${listing.artist}`
-              },
-              {
-                amount: shipping_fee_cents,
-                currency: "PHP",
-                name: "J&T Express Shipping",
-                quantity: 1
-              },
-              {
-                amount: platform_fee_cents,
-                currency: "PHP",
-                name: "TugTog Platform Commission (5%)",
-                quantity: 1
+    let checkoutUrl = "";
+    if (paymongoSecret === "sk_test_mockkey_tugtog_development") {
+      console.log("Using mock PayMongo key: returning mock checkout session.");
+      checkoutUrl = `https://mock.paymongo.com/checkout/mock_session_${order.id}`;
+    } else {
+      const redirectBase = `${url.origin}${url.pathname}`;
+      const paymongoResponse = await fetch("https://api.paymongo.com/v1/checkout_sessions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Basic ${btoa(paymongoSecret + ":")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          data: {
+            attributes: {
+              cancel_url: `${redirectBase}?action=cancel`,
+              success_url: `${redirectBase}?action=success`,
+              payment_method_types: ["gcash", "paymaya", "card"],
+              send_email_receipt: true,
+              show_description: true,
+              show_line_items: true,
+              description: `Order checkout for album "${listing.title}" on TugTog.`,
+              line_items: [
+                {
+                  amount: itemPriceCents,
+                  currency: "PHP",
+                  name: listing.title,
+                  quantity: 1,
+                  description: `Media: ${listing.media_type} | Artist: ${listing.artist}`
+                },
+                {
+                  amount: shipping_fee_cents,
+                  currency: "PHP",
+                  name: "J&T Express Shipping",
+                  quantity: 1
+                },
+                {
+                  amount: platform_fee_cents,
+                  currency: "PHP",
+                  name: "TugTog Platform Commission (5%)",
+                  quantity: 1
+                }
+              ],
+              metadata: {
+                order_id: order.id,
               }
-            ],
-            metadata: {
-              order_id: order.id,
             }
           }
-        }
-      })
-    });
+        })
+      });
 
-    if (!paymongoResponse.ok) {
-      const pmErr = await paymongoResponse.text();
-      console.error("PayMongo Error Details:", pmErr);
-      throw new Error(`PayMongo API error: ${paymongoResponse.status} - ${pmErr}`);
-    }
+      if (!paymongoResponse.ok) {
+        const pmErr = await paymongoResponse.text();
+        console.error("PayMongo Error Details:", pmErr);
+        throw new Error(`PayMongo API error: ${paymongoResponse.status} - ${pmErr}`);
+      }
 
-    const pmResult = await paymongoResponse.json();
-    const checkoutUrl = pmResult.data?.attributes?.checkout_url;
+      const pmResult = await paymongoResponse.json();
+      checkoutUrl = pmResult.data?.attributes?.checkout_url;
 
-    if (!checkoutUrl) {
-      throw new Error("PayMongo session creation did not return checkout_url");
+      if (!checkoutUrl) {
+        throw new Error("PayMongo session creation did not return checkout_url");
+      }
     }
 
     return new Response(JSON.stringify({ checkout_url: checkoutUrl, order_id: order.id }), {
