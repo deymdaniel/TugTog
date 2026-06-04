@@ -14,8 +14,9 @@ import 'order_status_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
+  final int? offerPriceCents;
 
-  const CheckoutScreen({super.key, required this.listing});
+  const CheckoutScreen({super.key, required this.listing, this.offerPriceCents});
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -52,7 +53,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _calculatePlatformFee() {
-    final priceCents = widget.listing['price_cents'] as int? ?? 0;
+    final priceCents = widget.offerPriceCents ?? (widget.listing['price_cents'] as int? ?? 0);
     setState(() {
       _platformFeeCents = (priceCents * 0.05).round();
     });
@@ -178,7 +179,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
-    final priceCents = widget.listing['price_cents'] as int? ?? 0;
+    final priceCents = widget.offerPriceCents ?? (widget.listing['price_cents'] as int? ?? 0);
     final totalCents = priceCents + _shippingFeeCents + _platformFeeCents;
     final imageList = widget.listing['image_urls'] as List?;
     final rawCoverUrl = widget.listing['cover_art_url'] as String? ?? 
