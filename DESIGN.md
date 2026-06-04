@@ -198,3 +198,21 @@ TugTog features custom pill-styled tab bars (`ProfileTabBar`, `MediaTypeSelector
   - The capsule must scale down to `0.90` on tap or horizontal swipe, matching the scale action of `MediaTypeSelector`.
   - When swiping or dragging across tabs, trigger `HapticFeedback.selectionClick()` to verify tactile index boundaries.
 - **Avoid Content Animations**: While headers and views can gently fade/slide in on load, avoid wrapping scroll grid items (like listing cards or order lists) in entry slide-up animations. Grid items should render instantly to keep scroll performance premium.
+
+---
+
+## 10. Messaging & Chat UI Standards
+
+TugTog features a real-time negotiation chat room screen designed to maintain the app's premium visual aesthetics:
+
+- **Glassmorphic Listing Header Banner**:
+  - Pinned at the top of the chat room. Includes a listing image thumbnail ($40 \times 40$ with concentric $8.0$ corner radius) adjacent to the title/price information and a direct "Buy Now" button.
+- **Reversed Message Layout**:
+  - The chat list uses a reversed message feed (`reverse: true` on `ListView.builder`) so messages start at the bottom of the viewport, with the latest message always pinned nearest the input bar.
+- **Message Timestamps**:
+  - Render time labels (`9sp` or `8sp` font size with muted text color) directly below each text bubble, offset to the right for `isMe` and left for incoming messages. For special blocks like `ChatOfferBubble`, embed the timestamp directly in the card's bottom-right corner.
+- **Capsule Inputs & Safe Area Padding**:
+  - To respect notch indicators on modern mobile devices, the message input bar **must** be wrapped in a `SafeArea(top: false)` to prevent it from sitting too close to the bottom screen edge.
+  - The input `TextFormField` must adopt a capsule shape (`BorderRadius.circular(24.0)` or higher) with a filled background (`Color(0xFF27272A)` in dark mode, `Color(0xFFF4F4F5)` in light mode) and thin borders.
+  - All accessory row buttons (such as Tag and Send) must match the capsule input's border radius (`24.0` or circular pill shape).
+
