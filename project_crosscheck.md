@@ -127,4 +127,7 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [chat_offer_bubble.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/chat_offer_bubble.dart)
 - `[x]` **Chat Room Offer Integration (Phase 2)**: Integrated the offer bubble, buyer-specific offer key, and "Make an Offer" modal bottom sheet inside the chat room.
   - *Location*: [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
+- `[x]` **Chat Room Realtime Enablement**: Added `chat_rooms` and `messages` tables to the `supabase_realtime` publication to enable instant message and offer status updates in the UI.
+  - *Location*: [20260604170000_enable_chat_realtime.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604170000_enable_chat_realtime.sql)
+
 
