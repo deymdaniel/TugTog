@@ -22,9 +22,11 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [discogs-proxy Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/discogs-proxy), [20260602000000_drop_cached_releases.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260602000000_drop_cached_releases.sql)
 - `[x]` **Reviews Accuracy Schema**: Numeric `grading_accuracy` separate from standard star ratings to monitor seller condition grading consistency.
   - *Location*: [20260528182000_update_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260528182000_update_schema.sql)
-- `[x]` **Security Hardening**: Fixed RPC search_path vulnerabilities, SQL injection checks, environment isolation, closed order/dispute UPDATE escalation vectors, and self-interaction restrictions (buying own items, self-favoriting, self-reviewing, self-following).
+- [x] **Security Hardening**: Fixed RPC search_path vulnerabilities, SQL injection checks, environment isolation, closed order/dispute UPDATE escalation vectors, and self-interaction restrictions (buying own items, self-favoriting, self-reviewing, self-following).
   - *Location*: [20260531000000_security_remediation.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260531000000_security_remediation.sql), [20260603000000_security_audit_fixes.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260603000000_security_audit_fixes.sql), [20260604000001_security_audit_self_interaction.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604000001_security_audit_self_interaction.sql)
-- `[ ]` **Dispute Video Expiry Script**: Edge Function scheduled to permanently delete dispute video files from `disputes` storage bucket exactly 7 days after dispute reaches terminal resolution.
+- [x] **Chat & Messaging Schema Setup**: Created `chat_rooms` and `messages` tables, triggers for updating room updated_at timestamps, security check triggers, and robust Row-Level Security (RLS) policies.
+  - *Location*: [20260604154100_add_chat_and_messaging.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604154100_add_chat_and_messaging.sql)
+- [ ] **Dispute Video Expiry Script**: Edge Function scheduled to permanently delete dispute video files from `disputes` storage bucket exactly 7 days after dispute reaches terminal resolution.
   - *Location*: ⏳ PENDING
 
 ---
