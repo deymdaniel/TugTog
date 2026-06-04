@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:io' show Platform;
+import 'package:tugtog/models/chat_room.dart';
+import 'package:tugtog/models/chat_message.dart';
 
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -94,5 +96,95 @@ class SupabaseService {
       }
     }
     return normalized.toList();
+  }
+
+  Future<List<ChatRoom>> getChatRooms() async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) throw Exception("User not authenticated");
+
+    final response = await client
+        .from('chat_rooms')
+        .select('''
+          *,
+          listings:listing_id(*),
+          buyer:buyer_id(id, username, avatar_url),
+          seller:seller_id(id, username, avatar_url)
+        ''')
+        .or('buyer_id.eq.$currentUserId,seller_id.eq.$currentUserId')
+        .order('updated_at', ascending: false);
+
+    return (response as List)
+        .map((r) => ChatRoom.fromJson(r, currentUserId))
+        .toList();
+  }
+
+  Future<ChatRoom> getOrCreateChatRoom(String listingId, String sellerId) async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) throw Exception("User not authenticated");
+
+    final existing = await client
+        .from('chat_rooms')
+        .select('''
+          *,
+          listings:listing_id(*),
+          buyer:buyer_id(id, username, avatar_url),
+          seller:seller_id(id, username, avatar_url)
+        ''')
+        .eq('listing_id', listingId)
+        .eq('buyer_id', currentUserId)
+        .maybeSingle();
+
+    if (existing != null) {
+      return ChatRoom.fromJson(existing, currentUserId);
+    }
+
+    final newRoom = await client
+        .from('chat_rooms')
+        .insert({
+          'listing_id': listingId,
+          'buyer_id': currentUserId,
+          'seller_id': sellerId,
+        })
+        .select('''
+          *,
+          listings:listing_id(*),
+          buyer:buyer_id(id, username, avatar_url),
+          seller:seller_id(id, username, avatar_url)
+        ''')
+        .single();
+
+    return ChatRoom.fromJson(newRoom, currentUserId);
+  }
+
+  Stream<List<ChatMessage>> streamMessages(String roomId) {
+    return client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('room_id', roomId)
+        .order('created_at', ascending: false)
+        .map((list) => list.map((m) => ChatMessage.fromJson(m)).toList());
+  }
+
+  Future<void> sendMessage(String roomId, String content) async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) throw Exception("User not authenticated");
+
+    await client.from('messages').insert({
+      'room_id': roomId,
+      'sender_id': currentUserId,
+      'content': content.trim(),
+    });
+  }
+
+  Future<void> markMessagesAsRead(String roomId) async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+
+    await client
+        .from('messages')
+        .update({'is_read': true})
+        .eq('room_id', roomId)
+        .neq('sender_id', currentUserId)
+        .eq('is_read', false);
   }
 }
