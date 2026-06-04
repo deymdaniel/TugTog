@@ -187,4 +187,45 @@ class SupabaseService {
         .neq('sender_id', currentUserId)
         .eq('is_read', false);
   }
+
+  Future<void> sendOffer(String roomId, int amountCents) async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) throw Exception("User not authenticated");
+
+    final amountStr = (amountCents / 100).toStringAsFixed(2);
+    await client.from('messages').insert({
+      'room_id': roomId,
+      'sender_id': currentUserId,
+      'content': 'Sent an offer for ₱$amountStr',
+      'offer_amount_cents': amountCents,
+    });
+  }
+
+  Future<void> respondToOffer(String messageId, bool isAccepted) async {
+    await client
+        .from('messages')
+        .update({
+          'offer_status': isAccepted ? 'accepted' : 'declined',
+        })
+        .eq('id', messageId);
+  }
+
+  Future<void> retractOffer(String messageId) async {
+    await client
+        .from('messages')
+        .update({
+          'offer_status': 'retracted',
+        })
+        .eq('id', messageId);
+  }
+
+  Future<int> getOfferCount(String roomId) async {
+    final response = await client
+        .from('messages')
+        .select('id')
+        .eq('room_id', roomId)
+        .not('offer_amount_cents', 'is', null);
+    
+    return (response as List).length;
+  }
 }

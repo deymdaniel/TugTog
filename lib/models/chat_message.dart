@@ -5,6 +5,9 @@ class ChatMessage {
   final String content;
   final bool isRead;
   final DateTime createdAt;
+  final int? offerAmountCents;
+  final String? offerStatus;
+  final DateTime? offerExpiresAt;
 
   ChatMessage({
     required this.id,
@@ -13,6 +16,9 @@ class ChatMessage {
     required this.content,
     required this.isRead,
     required this.createdAt,
+    this.offerAmountCents,
+    this.offerStatus,
+    this.offerExpiresAt,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -23,6 +29,11 @@ class ChatMessage {
       content: json['content'] as String,
       isRead: json['is_read'] as bool,
       createdAt: DateTime.parse(json['created_at'] as String),
+      offerAmountCents: json['offer_amount_cents'] as int?,
+      offerStatus: json['offer_status'] as String?,
+      offerExpiresAt: json['offer_expires_at'] != null
+          ? DateTime.parse(json['offer_expires_at'] as String)
+          : null,
     );
   }
 }
