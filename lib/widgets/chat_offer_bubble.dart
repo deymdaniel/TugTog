@@ -325,10 +325,30 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                 ),
               ),
             ],
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Text(
+                _formatTimestamp(widget.message.createdAt),
+                style: TextStyle(
+                  fontSize: 8,
+                  color: isDark ? Colors.white30 : Colors.black38,
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    final local = dt.toLocal();
+    final hour = local.hour;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final formattedHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    return '$formattedHour:$minute $period';
   }
 
   Widget _buildStatusBadge(String status, bool isDark) {

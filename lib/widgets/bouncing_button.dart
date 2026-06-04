@@ -68,7 +68,7 @@ class _BouncingButtonState extends State<BouncingButton> {
               color: bgColor,
               borderRadius: BorderRadius.circular(widget.borderRadius),
               boxShadow: [
-                if (!isDisabled)
+                if (!isDisabled && bgColor.opacity == 1.0)
                   BoxShadow(
                     color: bgColor.withValues(alpha: 0.3),
                     blurRadius: _isPressed ? 4 : 12,
