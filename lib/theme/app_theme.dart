@@ -65,6 +65,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         foregroundColor: AppColors.foreground,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       buttonTheme: const ButtonThemeData(
@@ -141,6 +142,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         foregroundColor: AppColors.darkForeground,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

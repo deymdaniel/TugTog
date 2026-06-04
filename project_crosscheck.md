@@ -114,3 +114,17 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart)
 - `[ ]` **Discogs Legal Disclaimer Settings Notice**: Setting up Settings page detailing required Discogs legal attribution text (PRD 7.0).
   - *Location*: ⏳ PENDING
+
+---
+
+## 7. Negotiation & In-Chat Offer System
+
+- `[x]` **Database Migration & Schema Setup (Phase 2)**: Added offer columns to `messages`, created rules trigger `check_message_offer_rules` (3-offer cap, min 70% price floor, auto-expirations), and added pgTAP tests.
+  - *Location*: [20260604161000_add_chat_offers.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604161000_add_chat_offers.sql)
+- `[x]` **Model & Service Extensions (Phase 2)**: Updated `ChatMessage` model with offer serialization and implemented offer action methods in `SupabaseService`.
+  - *Location*: [chat_message.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/chat_message.dart), [supabase_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/supabase_service.dart)
+- `[x]` **Chat Offer Bubble UI (Phase 2)**: Created `ChatOfferBubble` supporting pending, accepted, declined, expired, and retracted states with real-time countdown timer.
+  - *Location*: [chat_offer_bubble.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/chat_offer_bubble.dart)
+- `[x]` **Chat Room Offer Integration (Phase 2)**: Integrated the offer bubble, buyer-specific offer key, and "Make an Offer" modal bottom sheet inside the chat room.
+  - *Location*: [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
+

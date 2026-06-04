@@ -14,6 +14,6 @@ void main() {
     await tester.pumpWidget(const MyApp());
 
     // Verify that the discover header is present.
-    expect(find.text('DISCOVER MEDIA'), findsOneWidget);
+    expect(find.text('Browse'), findsOneWidget);
   });
 }

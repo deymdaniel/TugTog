@@ -13,11 +13,11 @@ void main() {
     );
 
     // Verify key titles and texts
-    expect(find.text('PRO SELLER TIER'), findsOneWidget);
-    expect(find.text('TugTog Pro Seller'), findsOneWidget);
-    expect(find.text('Supercharge your inventory. Sell faster.'), findsOneWidget);
-    expect(find.text('Unlimited Spine OCR Scans'), findsOneWidget);
-    expect(find.text('UNLOCK PRO SELLER • ₱149/mo'), findsOneWidget);
-    expect(find.text('Cancel and back to scan'), findsOneWidget);
+    expect(find.text('TUGTOG'), findsOneWidget);
+    expect(find.text('PRO'), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
+    expect(find.text('Yearly'), findsOneWidget);
+    expect(find.text('Unlock Pro Seller'), findsOneWidget);
+    expect(find.text('Restore'), findsOneWidget);
   });
 }

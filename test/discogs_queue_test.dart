@@ -3,7 +3,22 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/discogs_queue_service.dart';
+
+class MockLocalStorage extends LocalStorage {
+  @override
+  Future<void> initialize() async {}
+  @override
+  Future<String?> accessToken() async => null;
+  @override
+  Future<void> removePersistedSession() async {}
+  @override
+  Future<void> persistSession(String session) async {}
+  @override
+  Future<bool> hasAccessToken() async => false;
+}
 
 void main() {
   group('DiscogsQueueService Throttling and Persistence Tests', () {
@@ -13,6 +28,19 @@ void main() {
     setUp(() async {
       tempDir = Directory.systemTemp.createTempSync('hive_tests');
       Hive.init(tempDir.path);
+      SharedPreferences.setMockInitialValues({});
+      try {
+        Supabase.instance;
+      } catch (_) {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        await Supabase.initialize(
+          url: 'http://localhost:54321',
+          anonKey: 'dummy',
+          authOptions: FlutterAuthClientOptions(
+            localStorage: MockLocalStorage(),
+          ),
+        );
+      }
       service = DiscogsQueueService.instance;
     });
 

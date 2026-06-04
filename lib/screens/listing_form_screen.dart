@@ -104,6 +104,25 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   }
 
   void _parseDiscogsData() {
+    if (widget.discogsData.isEmpty) {
+      _titleController = TextEditingController(text: widget.initialTitle ?? '');
+      _artistController = TextEditingController(text: widget.initialArtist ?? '');
+      _yearController = TextEditingController(text: '');
+      _priceController = TextEditingController(text: widget.initialPrice ?? '');
+      _notesController = TextEditingController(text: widget.initialNotes ?? '');
+      if (widget.initialCondition != null) {
+        _conditionGrade = widget.initialCondition!;
+      }
+      if (widget.initialGradingMethod != null) {
+        _gradingMethod = widget.initialGradingMethod!;
+      }
+      _doesSkip = widget.initialDoesSkip;
+      if (widget.initialGenres != null) {
+        _genres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
+      }
+      return;
+    }
+
     final results = widget.discogsData['results'] as List?;
     final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
 
@@ -114,11 +133,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     final yearStr = result['year'] as String? ?? '';
 
     _titleController = TextEditingController(text: title == 'Unknown Release' ? '' : title);
-    _artistController = TextEditingController(text: artist == 'Unknown Artist' ? '' : artist);
+    _artistController = TextEditingController(text: (artist == 'Unknown Artist' || artist == 'Unknown Release') ? '' : artist);
     _yearController = TextEditingController(text: yearStr);
     _priceController = TextEditingController(text: widget.initialPrice ?? '');
     _notesController = TextEditingController(text: widget.initialNotes ?? '');
-    
+
     if (widget.initialCondition != null) {
       _conditionGrade = widget.initialCondition!;
     }
@@ -547,6 +566,20 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
             color: isDark ? AppColors.darkPrimary : AppColors.primary,
+            width: 1.5,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: Colors.redAccent,
+            width: 1.0,
+          ),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: Colors.redAccent,
             width: 1.5,
           ),
         ),

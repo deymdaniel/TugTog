@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tugtog/models/chat_message.dart';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/widgets/chat_offer_bubble.dart';
-import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/theme/app_theme.dart';
 
 void main() {
