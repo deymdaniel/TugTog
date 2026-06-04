@@ -13,6 +13,7 @@ import 'checkout_screen.dart';
 import 'profile_screen.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:flutter/cupertino.dart';
+import 'chat_room_screen.dart';
 
 class ItemDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
@@ -726,17 +727,36 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               if (!isSold && !_isSelfSeller)
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
-                    onPressed: () {
+                    onPressed: () async {
                       final user = SupabaseService.instance.client.auth.currentUser;
                       if (user == null) {
                         AuthBottomSheet.show(context);
                         return;
                       }
-                      AppSnackBar.show(context, message: 'Messaging feature coming soon!');
+
+                      final sellerId = widget.listing['seller_id'] as String?;
+                      final listingId = widget.listing['id'] as String?;
+                      if (sellerId == null || listingId == null) return;
+
+                      try {
+                        final room = await SupabaseService.instance.getOrCreateChatRoom(listingId, sellerId);
+                        if (mounted) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ChatRoomScreen(room: room),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          AppSnackBar.show(context, message: 'Failed to start chat: $e', isError: true);
+                        }
+                      }
                     },
                     padding: const EdgeInsets.all(16),
                     icon: const Icon(LucideIcons.messageCircle),
