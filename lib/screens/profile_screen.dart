@@ -42,6 +42,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   int _reviewsCount = 0;
   List<dynamic> _activeListings = [];
   List<dynamic> _soldListings = [];
+  List<dynamic> _salesHistory = [];
   List<dynamic> _orderHistory = [];
   Set<String> _favoritedIds = {};
   bool _isLoadingTabs = true;
@@ -135,8 +136,20 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     setState(() {
       if (isAlreadyFavorited) {
         _favoritedIds.remove(listingId);
+        for (var l in _activeListings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+        }
+        for (var l in _soldListings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+        }
       } else {
         _favoritedIds.add(listingId);
+        for (var l in _activeListings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+        }
+        for (var l in _soldListings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+        }
       }
     });
     try {
@@ -166,8 +179,20 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       setState(() {
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
+          for (var l in _activeListings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
+          for (var l in _soldListings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         } else {
           _favoritedIds.remove(listingId);
+          for (var l in _activeListings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
+          for (var l in _soldListings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
       });
     }
@@ -258,28 +283,37 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
       // Fetch Active Listings
       final activeRes = await client.from('listings')
-          .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
+          .select('*, profiles:seller_id(username, avatar_url)')
           .eq('seller_id', targetUserId)
           .eq('is_sold', false)
           .order('created_at', ascending: false);
           
       // Fetch Sold Listings
       final soldRes = await client.from('listings')
-          .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
+          .select('*, profiles:seller_id(username, avatar_url)')
           .eq('seller_id', targetUserId)
           .eq('is_sold', true)
+          .order('created_at', ascending: false);
+
+      // Fetch Sales History (where target user is seller)
+      final salesRes = await client.from('orders')
+          .select('*, listings(*)')
+          .eq('seller_id', targetUserId)
+          .neq('status', 'cancelled_abandoned')
           .order('created_at', ascending: false);
 
       // Fetch Order History (where target user is buyer)
       final orderRes = await client.from('orders')
           .select('*, listings(*)')
           .eq('buyer_id', targetUserId)
+          .neq('status', 'cancelled_abandoned')
           .order('created_at', ascending: false);
 
       if (mounted) {
         setState(() {
           _activeListings = activeRes as List<dynamic>;
           _soldListings = soldRes as List<dynamic>;
+          _salesHistory = salesRes as List<dynamic>;
           _orderHistory = orderRes as List<dynamic>;
           _isLoadingTabs = false;
           _hasFetched = true;
@@ -549,22 +583,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             icon: const Icon(LucideIcons.arrowLeft, size: 24),
             onPressed: () => Navigator.of(context).pop(),
           ) : null,
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(LucideIcons.user, color: Colors.white, size: 16),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _isSelf ? 'Profile' : '${username.toUpperCase()}\'S PROFILE', 
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-              ),
-            ],
+          title: Text(
+            _isSelf ? 'Profile' : '${username.toUpperCase()}\'S PROFILE', 
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
           ),
           actions: _isSelf ? [
             IconButton(
@@ -733,7 +754,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                 delegate: _SliverAppBarDelegate(
                   ProfileTabBar(
                     controller: _tabController,
-                    tabs: _isSelf ? const ['Listings', 'Sold', 'Orders'] : const ['Listings', 'Sold'],
+                    tabs: _isSelf ? const ['Listings', 'Sales', 'Purchases'] : const ['Listings', 'Sold'],
                   ),
                 ),
               ),
@@ -773,8 +794,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     final index = _tabController.index;
     if (_isSelf) {
       if (index == 0) return _buildListingsSliver(_activeListings);
-      if (index == 1) return _buildListingsSliver(_soldListings);
-      return _buildOrdersSliver(_orderHistory);
+      if (index == 1) return _buildOrdersSliver(_salesHistory, isSales: true);
+      return _buildOrdersSliver(_orderHistory, isSales: false);
     } else {
       if (index == 0) return _buildListingsSliver(_activeListings);
       return _buildListingsSliver(_soldListings);
@@ -810,12 +831,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             final listingId = item['id'] as String;
             final isFavorited = _favoritedIds.contains(listingId);
             
-            int favoriteCount = 0;
-            final favoritesData = item['favorites'];
-            if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
-              favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-            }
-            if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+            int favoriteCount = item['favorite_count'] as int? ?? 0;
 
             return ListingCard(
               listing: item,
@@ -840,15 +856,15 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     );
   }
 
-  Widget _buildOrdersSliver(List<dynamic> orders) {
+  Widget _buildOrdersSliver(List<dynamic> orders, {bool isSales = false}) {
     if (orders.isEmpty) {
       return SliverToBoxAdapter(
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.45,
-          child: const EmptyStateView(
+          child: EmptyStateView(
             icon: LucideIcons.package,
-            title: 'No order history',
-            message: 'Your ongoing and completed purchases will appear here.',
+            title: isSales ? 'No sales yet' : 'No order history',
+            message: isSales ? 'Your ongoing and completed sales will appear here.' : 'Your ongoing and completed purchases will appear here.',
           ),
         ),
       );
@@ -877,13 +893,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             return Padding(
               padding: const EdgeInsets.only(bottom: 12.0),
               child: InteractiveCard(
-                onTap: () {
-                  Navigator.push(
+                onTap: () async {
+                  await Navigator.push(
                     context,
                     Theme.of(context).platform == TargetPlatform.iOS
                         ? CupertinoPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id']))
                         : MaterialPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id'])),
                   );
+                  _fetchProfileData();
                 },
                 child: Container(
                   padding: const EdgeInsets.all(12),

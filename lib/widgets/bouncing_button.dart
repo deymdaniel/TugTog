@@ -9,6 +9,7 @@ class BouncingButton extends StatefulWidget {
   final Color foregroundColor;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
+  final Border? border;
 
   const BouncingButton({
     super.key,
@@ -18,6 +19,7 @@ class BouncingButton extends StatefulWidget {
     this.foregroundColor = Colors.white,
     this.padding = const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
     this.borderRadius = 16.0,
+    this.border,
   });
 
   @override
@@ -66,6 +68,7 @@ class _BouncingButtonState extends State<BouncingButton> {
             padding: widget.padding,
             decoration: BoxDecoration(
               color: bgColor,
+              border: widget.border,
               borderRadius: BorderRadius.circular(widget.borderRadius),
               boxShadow: [
                 if (!isDisabled && bgColor.opacity == 1.0)

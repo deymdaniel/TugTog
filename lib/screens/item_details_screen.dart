@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -12,6 +13,7 @@ import 'package:tugtog/widgets/app_snackbar.dart';
 import 'checkout_screen.dart';
 import 'profile_screen.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
+import 'package:tugtog/screens/listing_form_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'chat_room_screen.dart';
 
@@ -26,6 +28,9 @@ class ItemDetailsScreen extends StatefulWidget {
 }
 
 class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
+  late Map<String, dynamic> _listingData;
+  StreamSubscription? _listingSubscription;
+  
   bool _isFavorited = false;
   bool _isLoadingFav = false;
   
@@ -41,12 +46,15 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _listingData = Map<String, dynamic>.from(widget.listing);
+    _setupRealtimeSubscription();
+    
     _checkIfFavorited();
     _checkFollowState();
     
-    final rawCoverUrl = widget.listing['cover_art_url'] as String?;
+    final rawCoverUrl = _listingData['cover_art_url'] as String?;
     final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
-    final extraImages = List<String>.from(widget.listing['image_urls'] ?? []);
+    final extraImages = List<String>.from(_listingData['image_urls'] ?? []);
     if (extraImages.isNotEmpty) {
       _carouselImages.addAll(extraImages.where((url) => url.isNotEmpty));
     } else if (coverUrl != null && coverUrl.isNotEmpty) {
@@ -56,9 +64,34 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     _fetchSellerRating();
   }
 
+  void _setupRealtimeSubscription() {
+    _listingSubscription = SupabaseService.instance.client
+        .from('listings')
+        .stream(primaryKey: ['id'])
+        .eq('id', _listingData['id'])
+        .listen((List<Map<String, dynamic>> data) {
+      if (data.isNotEmpty && mounted) {
+        setState(() {
+          final newData = data.first;
+          // Keep profiles data intact if it exists in the original listing map
+          if (_listingData['profiles'] != null && newData['profiles'] == null) {
+            newData['profiles'] = _listingData['profiles'];
+          }
+          _listingData.addAll(newData);
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _listingSubscription?.cancel();
+    super.dispose();
+  }
+
   Future<void> _checkFollowState() async {
     final user = SupabaseService.instance.client.auth.currentUser;
-    final sellerId = widget.listing['seller_id'];
+    final sellerId = _listingData['seller_id'];
     if (user == null || sellerId == null) return;
     
     if (user.id == sellerId) {
@@ -88,7 +121,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
   Future<void> _toggleFollowSeller() async {
     final user = SupabaseService.instance.client.auth.currentUser;
-    final sellerId = widget.listing['seller_id'];
+    final sellerId = _listingData['seller_id'];
     if (user == null || sellerId == null || _isSelfSeller) {
       if (user == null && mounted) {
         AuthBottomSheet.show(context);
@@ -134,7 +167,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   }
 
   Future<void> _fetchSellerRating() async {
-    final sellerId = widget.listing['seller_id'];
+    final sellerId = _listingData['seller_id'];
     if (sellerId == null) {
       if (mounted) setState(() => _isLoadingSeller = false);
       return;
@@ -179,7 +212,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
           .from('favorites')
           .select('id')
           .eq('user_id', user.id)
-          .eq('listing_id', widget.listing['id'])
+          .eq('listing_id', _listingData['id'])
           .maybeSingle();
 
       if (mounted) {
@@ -194,7 +227,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   }
 
   Future<void> _toggleFavorite() async {
-    final isSold = widget.listing['is_sold'] as bool? ?? false;
+    final isSold = _listingData['is_sold'] as bool? ?? false;
     if (isSold) {
       AppSnackBar.show(context, message: 'Cannot favorite a sold item.', isError: true);
       return;
@@ -220,14 +253,14 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       if (nextState) {
         await client.from('favorites').insert({
           'user_id': user.id,
-          'listing_id': widget.listing['id'],
+          'listing_id': _listingData['id'],
         });
       } else {
         await client
             .from('favorites')
             .delete()
             .eq('user_id', user.id)
-            .eq('listing_id', widget.listing['id']);
+            .eq('listing_id', _listingData['id']);
       }
     } catch (e) {
       if (nextState && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
@@ -243,22 +276,61 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     }
   }
 
+  Future<void> _joinWaitlist() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) {
+      AuthBottomSheet.show(context, onSuccess: _joinWaitlist);
+      return;
+    }
+
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator()),
+      );
+
+      await SupabaseService.instance.client.from('listing_waitlists').insert({
+        'listing_id': widget.listing['id'],
+        'user_id': user.id,
+      });
+
+      if (mounted) {
+        Navigator.pop(context);
+        AppSnackBar.show(context, message: 'Added to waitlist! We will notify you if this item becomes available.', isError: false);
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context);
+        final errStr = e.toString();
+        if (errStr.contains('unique constraint') || errStr.contains('duplicate key')) {
+           AppSnackBar.show(context, message: 'You are already on the waitlist for this item.', isError: false);
+        } else {
+           AppSnackBar.show(context, message: 'Failed to join waitlist: $e', isError: true);
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isSold = widget.listing['is_sold'] as bool? ?? false;
+    final isSold = _listingData['is_sold'] as bool? ?? false;
     
-    final double price = (widget.listing['price_cents'] as int) / 100;
-    final rawCoverUrl = widget.listing['cover_art_url'] as String?;
+    final String? lockedUntilStr = _listingData['locked_until'] as String?;
+    final bool isReserved = !isSold && lockedUntilStr != null && DateTime.parse(lockedUntilStr).toLocal().isAfter(DateTime.now());
+    
+    final double price = (_listingData['price_cents'] as int) / 100;
+    final rawCoverUrl = _listingData['cover_art_url'] as String?;
     final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
-    final title = widget.listing['title'] as String? ?? 'Unknown Title';
-    final artist = widget.listing['artist'] as String? ?? 'Unknown Artist';
-    final mediaType = widget.listing['media_type'] as String? ?? 'CD';
-    final grade = widget.listing['condition_grade'] as String? ?? 'VG+';
-    final method = widget.listing['grading_method'] as String? ?? 'Visual Grade Only';
-    final genres = List<String>.from(widget.listing['genre'] ?? []);
-    final year = widget.listing['release_year'] as int?;
+    final title = _listingData['title'] as String? ?? 'Unknown Title';
+    final artist = _listingData['artist'] as String? ?? 'Unknown Artist';
+    final mediaType = _listingData['media_type'] as String? ?? 'CD';
+    final grade = _listingData['condition_grade'] as String? ?? 'VG+';
+    final method = _listingData['grading_method'] as String? ?? 'Visual Grade Only';
+    final genres = List<String>.from(_listingData['genre'] ?? []);
+    final year = _listingData['release_year'] as int?;
 
     // Discogs token/headers setup for authenticated network images
     final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
@@ -297,7 +369,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                 children: [
             // Hero Image Carousel
             Hero(
-              tag: widget.heroTag ?? 'cover_${widget.listing['id']}',
+              tag: widget.heroTag ?? 'cover_${_listingData['id']}',
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
@@ -499,7 +571,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             const SizedBox(height: 24),
 
             // Seller Notes
-            if (widget.listing['notes'] != null && widget.listing['notes'].toString().isNotEmpty) ...[
+            if (_listingData['notes'] != null && _listingData['notes'].toString().isNotEmpty) ...[
               Text(
                 'SELLER NOTES',
                 style: theme.textTheme.titleLarge,
@@ -513,7 +585,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                   border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
                 ),
                 child: Text(
-                  widget.listing['notes'].toString(),
+                  _listingData['notes'].toString(),
                   style: const TextStyle(fontSize: 14, height: 1.5),
                 ),
               ),
@@ -528,7 +600,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             const SizedBox(height: 12),
             InteractiveCard(
               onTap: () async {
-                final sellerId = widget.listing['seller_id'];
+                final sellerId = _listingData['seller_id'];
                 if (sellerId != null) {
                   await Navigator.push(
                     context,
@@ -553,10 +625,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       CircleAvatar(
                         radius: 32,
                         backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                        backgroundImage: widget.listing['profiles']?['avatar_url'] != null
-                            ? NetworkImage(widget.listing['profiles']['avatar_url'])
+                        backgroundImage: _listingData['profiles']?['avatar_url'] != null
+                            ? NetworkImage(_listingData['profiles']['avatar_url'])
                             : null,
-                        child: widget.listing['profiles']?['avatar_url'] == null
+                        child: _listingData['profiles']?['avatar_url'] == null
                             ? const Icon(LucideIcons.user, size: 32)
                             : null,
                       ),
@@ -566,7 +638,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '@${widget.listing['profiles']?['username'] ?? 'unknown'}',
+                              '@${_listingData['profiles']?['username'] ?? 'unknown'}',
                               style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                             ),
                             const SizedBox(height: 6),
@@ -686,16 +758,88 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               const SizedBox(width: 24),
               Expanded(
                 child: BouncingButton(
-                  onPressed: (isSold || _isSelfSeller)
+                  onPressed: isSold
                       ? null
-                      : () {
+                      : isReserved && !_isSelfSeller
+                          ? _joinWaitlist
+                          : () async {
+                              if (_isSelfSeller) {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ListingFormScreen(
+                                  barcode: _listingData['barcode'] ?? '',
+                                  discogsData: const {},
+                                  initialPrice: ((_listingData['price_cents'] ?? 0) / 100).toStringAsFixed(0),
+                                  initialCondition: _listingData['condition_grade'],
+                                  initialGradingMethod: _listingData['grading_method'],
+                                  initialDoesSkip: _listingData['does_skip'],
+                                  initialNotes: _listingData['notes'],
+                                  initialGenres: _listingData['genre'] != null ? List<String>.from(_listingData['genre']) : null,
+                                  initialTitle: _listingData['title'],
+                                  initialArtist: _listingData['artist'],
+                                  initialCustomImages: _listingData['image_urls'] != null ? List<String>.from(_listingData['image_urls']) : null,
+                                ),
+                              ),
+                            );
+
+                            if (result != null && mounted) {
+                              showDialog(
+                                context: context,
+                                barrierDismissible: false,
+                                builder: (context) => const Center(child: CircularProgressIndicator()),
+                              );
+
+                              try {
+                                await SupabaseService.instance.updateListing(
+                                  _listingData['id'],
+                                  result,
+                                  _listingData['image_urls'] != null ? List<String>.from(_listingData['image_urls']) : null,
+                                );
+                                if (mounted) {
+                                  Navigator.pop(context);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Listing updated successfully')),
+                                  );
+                                  // Update local state so UI reflects changes
+                                  // This will also be picked up by the real-time stream subscription
+                                  setState(() {
+                                    _listingData['price_cents'] = (double.parse(result['price'].toString()) * 100).toInt();
+                                    _listingData['condition_grade'] = result['condition'];
+                                    _listingData['grading_method'] = result['grading_method'];
+                                    _listingData['does_skip'] = result['does_skip'];
+                                    _listingData['notes'] = result['notes'];
+                                    _listingData['title'] = result['title'];
+                                    _listingData['artist'] = result['artist'];
+                                    if (result['genres'] != null) {
+                                      _listingData['genre'] = SupabaseService.instance.normalizeGenres(List<dynamic>.from(result['genres']));
+                                    }
+                                    if (result['custom_images'] != null) {
+                                      // Note: we can't easily set imageUrls to the new network URLs here without querying DB,
+                                      // but the user will see it update when they refresh. We can leave image_urls alone 
+                                      // locally for now, since it requires downloading the public URLs.
+                                    }
+                                  });
+                                }
+                              } catch (e) {
+                                if (mounted) {
+                                  Navigator.pop(context);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Failed to update: $e')),
+                                  );
+                                }
+                              }
+                            }
+                            return;
+                          }
+
                           final user = SupabaseService.instance.client.auth.currentUser;
                           
                           void navigateToCheckout() {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => CheckoutScreen(listing: widget.listing),
+                                builder: (context) => CheckoutScreen(listing: _listingData),
                               ),
                             );
                           }
@@ -707,19 +851,28 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                           
                           navigateToCheckout();
                         },
-                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   borderRadius: 100,
-                  backgroundColor: (isSold || _isSelfSeller)
+                  backgroundColor: isSold
                       ? (isDark ? Colors.white10 : Colors.black12) 
-                      : (isDark ? AppColors.darkPrimary : AppColors.primary),
-                  foregroundColor: (isSold || _isSelfSeller)
+                      : isReserved && !_isSelfSeller
+                          ? (isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7))
+                          : (isDark ? AppColors.darkPrimary : AppColors.primary),
+                  foregroundColor: isSold
                       ? (isDark ? Colors.white38 : Colors.black38) 
-                      : Colors.white,
-                  child: Text(
-                    isSold 
-                        ? 'SOLD OUT' 
-                        : (_isSelfSeller ? 'MY LISTING' : 'BUY NOW'), 
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0),
+                      : isReserved && !_isSelfSeller
+                          ? (isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9))
+                          : Colors.white,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      isSold 
+                          ? 'SOLD OUT' 
+                          : isReserved && !_isSelfSeller
+                              ? 'WAITLIST'
+                              : (_isSelfSeller ? 'EDIT LISTING' : 'BUY NOW'), 
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0),
+                    ),
                   ),
                 ),
               ),
@@ -738,8 +891,8 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         return;
                       }
 
-                      final sellerId = widget.listing['seller_id'] as String?;
-                      final listingId = widget.listing['id'] as String?;
+                      final sellerId = _listingData['seller_id'] as String?;
+                      final listingId = _listingData['id'] as String?;
                       if (sellerId == null || listingId == null) return;
 
                       try {

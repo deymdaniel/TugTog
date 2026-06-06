@@ -20,6 +20,8 @@ import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tugtog/widgets/notification_bell.dart';
+import 'notifications_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -224,13 +226,10 @@ class ExploreScreenState extends State<ExploreScreen>
           final response = await client
               .from('listings')
               .select(
-                '*, profiles:seller_id(username, avatar_url), favorites(count)',
+                '*, profiles:seller_id(username, avatar_url)',
               )
               .eq('is_sold', false)
               .contains('genre', [crate.crateValue])
-              .or(
-                'locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}',
-              )
               .order('created_at', ascending: false)
               .limit(6);
           tempCrateListings[key] = List<Map<String, dynamic>>.from(response);
@@ -243,11 +242,8 @@ class ExploreScreenState extends State<ExploreScreen>
                   'include_sold': false,
                 },
               )
-              .or(
-                'locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}',
-              )
               .select(
-                '*, profiles:seller_id(username, avatar_url), favorites(count)',
+                '*, profiles:seller_id(username, avatar_url)',
               )
               .limit(6);
           tempCrateListings[key] = List<Map<String, dynamic>>.from(response);
@@ -325,7 +321,7 @@ class ExploreScreenState extends State<ExploreScreen>
       final response = await SupabaseService.instance.client
           .rpc('get_trending_listings')
           .select(
-            '*, profiles:seller_id(username, avatar_url), favorites(count)',
+            '*, profiles:seller_id(username, avatar_url)',
           );
 
       if (mounted) {
@@ -348,7 +344,7 @@ class ExploreScreenState extends State<ExploreScreen>
       final response = await client
           .from('listings')
           .select(
-            '*, profiles:seller_id(username, avatar_url), favorites(count)',
+            '*, profiles:seller_id(username, avatar_url)',
           )
           .eq('is_sold', true)
           .order('updated_at', ascending: false)
@@ -412,8 +408,20 @@ class ExploreScreenState extends State<ExploreScreen>
     setState(() {
       if (isAlreadyFavorited) {
         _favoritedIds.remove(listingId);
+        for (var l in _listings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+        }
+        for (var l in _trendingListings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+        }
       } else {
         _favoritedIds.add(listingId);
+        for (var l in _listings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+        }
+        for (var l in _trendingListings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+        }
       }
     });
 
@@ -444,8 +452,20 @@ class ExploreScreenState extends State<ExploreScreen>
       setState(() {
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
+          for (var l in _listings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
+          for (var l in _trendingListings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         } else {
           _favoritedIds.remove(listingId);
+          for (var l in _listings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
+          for (var l in _trendingListings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
       });
       if (mounted) {
@@ -480,11 +500,8 @@ class ExploreScreenState extends State<ExploreScreen>
               'include_sold': _includeSold,
             },
           )
-          .or(
-            'locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}',
-          )
           .select(
-            '*, profiles:seller_id(username, avatar_url), favorites(count)',
+            '*, profiles:seller_id(username, avatar_url)',
           );
 
       await _fetchFavorites();
@@ -530,22 +547,9 @@ class ExploreScreenState extends State<ExploreScreen>
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.zap, color: Colors.white, size: 16),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Explore',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
-            ),
-          ],
+        title: const Text(
+          'Explore',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
         ),
         actions: [
           IconButton(
@@ -554,12 +558,7 @@ class ExploreScreenState extends State<ExploreScreen>
               Navigator.pushNamed(context, '/likes');
             },
           ),
-          IconButton(
-            icon: const Icon(LucideIcons.bell, size: 24),
-            onPressed: () {
-              Navigator.pushNamed(context, '/notifications');
-            },
-          ),
+          const NotificationBell(),
           const SizedBox(width: 8),
         ],
       ),
@@ -794,17 +793,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                       listingId,
                                     );
 
-                                    int favoriteCount = 0;
-                                    final favoritesData = listing['favorites'];
-                                    if (favoritesData != null &&
-                                        favoritesData is List &&
-                                        favoritesData.isNotEmpty) {
-                                      favoriteCount =
-                                          favoritesData[0]['count'] as int? ??
-                                          0;
-                                    }
-                                    if (isFavorited && favoriteCount == 0)
-                                      favoriteCount = 1;
+                                    int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
                                     return ListingCard(
                                       listing: listing,
@@ -1084,14 +1073,7 @@ class ExploreScreenState extends State<ExploreScreen>
               final listingId = listing['id'] as String;
               final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = 0;
-              final favoritesData = listing['favorites'];
-              if (favoritesData != null &&
-                  favoritesData is List &&
-                  favoritesData.isNotEmpty) {
-                favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-              }
-              if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+              int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
               return Container(
                 width: 170,
@@ -1172,14 +1154,7 @@ class ExploreScreenState extends State<ExploreScreen>
               final listingId = listing['id'] as String;
               final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = 0;
-              final favoritesData = listing['favorites'];
-              if (favoritesData != null &&
-                  favoritesData is List &&
-                  favoritesData.isNotEmpty) {
-                favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-              }
-              if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+              int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
               return Container(
                 width: 170,
@@ -1259,14 +1234,7 @@ class ExploreScreenState extends State<ExploreScreen>
               final listingId = listing['id'] as String;
               final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = 0;
-              final favoritesData = listing['favorites'];
-              if (favoritesData != null &&
-                  favoritesData is List &&
-                  favoritesData.isNotEmpty) {
-                favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-              }
-              if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+              int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
               return Container(
                 width: 170,

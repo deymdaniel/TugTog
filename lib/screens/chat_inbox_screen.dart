@@ -1,8 +1,14 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/widgets/empty_state_view.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:tugtog/widgets/interactive_card.dart';
 import 'chat_room_screen.dart';
 
 class ChatInboxScreen extends StatefulWidget {
@@ -17,26 +23,160 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   List<ChatRoom> _rooms = [];
   bool _isLoading = true;
   String? _error;
+  int _currentTab = 0; // 0 for Buying, 1 for Selling
+  RealtimeChannel? _chatChannel;
 
   @override
   void initState() {
     super.initState();
     _loadRooms();
+    _subscribeToChatUpdates();
+  }
+
+  @override
+  void dispose() {
+    _chatChannel?.unsubscribe();
+    super.dispose();
+  }
+
+  void _subscribeToChatUpdates() {
+    _chatChannel = SupabaseService.instance.client
+        .channel('public:chat_rooms_inbox')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'chat_rooms',
+          callback: (payload) {
+            _loadRooms();
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          callback: (payload) {
+            _loadRooms();
+          },
+        )
+        .subscribe();
   }
 
   Future<void> _loadRooms() async {
     try {
       final getRooms = widget.getRoomsOverride ?? SupabaseService.instance.getChatRooms;
       final rooms = await getRooms();
-      setState(() {
-        _rooms = rooms;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _rooms = rooms;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Widget _buildSlidingTabs(BuildContext context, bool isDark) {
+    final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+          width: 1.0,
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                top: 0,
+                bottom: 0,
+                left: _currentTab == 0 ? 0 : constraints.maxWidth / 2,
+                width: constraints.maxWidth / 2,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: activeColor,
+                    borderRadius: BorderRadius.circular(100),
+                    boxShadow: [
+                      BoxShadow(
+                        color: activeColor.withValues(alpha: 0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      )
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _currentTab = 0),
+                      child: Center(
+                        child: Text(
+                          'Buying',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: _currentTab == 0 ? FontWeight.bold : FontWeight.w600,
+                            color: _currentTab == 0 ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _currentTab = 1),
+                      child: Center(
+                        child: Text(
+                          'Selling',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: _currentTab == 1 ? FontWeight.bold : FontWeight.w600,
+                            color: _currentTab == 1 ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  String _formatTimeAgo(DateTime? time) {
+    if (time == null) return '';
+    final diff = DateTime.now().difference(time);
+    if (diff.inDays > 7) {
+      return '${time.month}/${time.day}/${time.year}';
+    } else if (diff.inDays > 0) {
+      return '${diff.inDays}d';
+    } else if (diff.inHours > 0) {
+      return '${diff.inHours}h';
+    } else if (diff.inMinutes > 0) {
+      return '${diff.inMinutes}m';
+    } else {
+      return 'now';
     }
   }
 
@@ -44,122 +184,270 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final currentUserId = SupabaseService.instance.client.auth.currentUser?.id;
+
+    final filteredRooms = _rooms.where((room) {
+      if (_currentTab == 0) return room.buyerId == currentUserId;
+      return room.sellerId == currentUserId;
+    }).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('MESSAGES'),
-        actions: [
-          IconButton(
-            icon: const Icon(LucideIcons.refreshCw),
-            onPressed: () {
-              setState(() => _isLoading = true);
-              _loadRooms();
-            },
-          )
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text('Error: $_error'))
-              : _rooms.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(LucideIcons.messageSquare, 
-                            size: 48, 
-                            color: isDark ? Colors.white30 : Colors.black26,
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'No conversations yet',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: _rooms.length,
-                      separatorBuilder: (context, index) => Divider(
-                        height: 1, 
-                        color: isDark ? Colors.white10 : Colors.black12,
-                      ),
-                      itemBuilder: (context, index) {
-                        final room = _rooms[index];
-                        final otherName = room.otherMember?['username'] ?? 'User';
-                        final avatarUrl = room.otherMember?['avatar_url'] as String?;
-                        final isUnread = room.unreadCount > 0;
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        slivers: [
+          SliverAppBar(
+            backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            pinned: true,
+            title: const Text(
+              'Inbox',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
+            ),
+          ),
+          CupertinoSliverRefreshControl(
+            onRefresh: _loadRooms,
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SliverTabHeaderDelegate(
+              child: Container(
+                color: isDark ? AppColors.darkBackground : AppColors.background,
+                child: _buildSlidingTabs(context, isDark),
+              ),
+            ),
+          ),
+          if (_isLoading && _rooms.isEmpty)
+            const SliverFillRemaining(
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null)
+            SliverFillRemaining(
+              child: Center(child: Text('Error: $_error')),
+            )
+          else if (filteredRooms.isEmpty)
+            SliverFillRemaining(
+              child: Center(
+                child: EmptyStateView(
+                  icon: LucideIcons.messageSquare,
+                  title: _currentTab == 0 ? 'No buying conversations' : 'No selling conversations',
+                  message: 'When you message someone, it will appear here.',
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final room = filteredRooms[index];
+                    final otherName = room.otherMember?['username'] ?? 'User';
+                    final avatarUrl = room.otherMember?['avatar_url'] as String?;
+                    final isUnread = room.unreadCount > 0;
 
-                        return InkWell(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ChatRoomScreen(room: room),
-                              ),
-                            ).then((_) => _loadRooms());
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            child: Row(
+                    final listing = room.listing;
+                    final String listingTitle = listing?['title'] ?? 'Listing';
+                    
+                    final imageList = listing?['image_urls'] as List<dynamic>?;
+                    String? rawCoverUrl;
+                    if (imageList != null && imageList.isNotEmpty) {
+                      rawCoverUrl = imageList.first.toString();
+                    } else {
+                      rawCoverUrl = listing?['cover_art_url'] as String?;
+                    }
+                    final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty)
+                        ? SupabaseService.instance.getImageUrl(rawCoverUrl)
+                        : null;
+
+                    return InteractiveCard(
+                      onTap: () {
+                        setState(() {
+                          room.unreadCount = 0;
+                        });
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ChatRoomScreen(room: room),
+                          ),
+                        ).then((_) => _loadRooms());
+                      },
+                      scaleDownTo: 0.98,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        color: Colors.transparent, // Cardless layout
+                        child: Row(
+                          children: [
+                            Stack(
                               children: [
-                                CircleAvatar(
-                                  radius: 24,
-                                  backgroundColor: isDark ? Colors.white10 : Colors.black12,
-                                  backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                                  child: avatarUrl == null ? const Icon(LucideIcons.user) : null,
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  margin: const EdgeInsets.only(right: 6, bottom: 6),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.white10 : Colors.black12,
+                                    borderRadius: BorderRadius.circular(10.0),
+                                    border: Border.all(
+                                      color: isDark ? Colors.white10 : Colors.black12, 
+                                      width: 0.5,
+                                    ),
+                                    image: coverUrl != null 
+                                      ? DecorationImage(
+                                          image: CachedNetworkImageProvider(coverUrl),
+                                          fit: BoxFit.cover,
+                                        )
+                                      : null,
+                                  ),
+                                  child: coverUrl == null 
+                                    ? const Icon(LucideIcons.disc, size: 28, color: Colors.grey)
+                                    : null,
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: BoxDecoration(
+                                      color: isDark ? AppColors.darkBackground : AppColors.background,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor: isDark ? Colors.white24 : Colors.black26,
+                                      backgroundImage: avatarUrl != null 
+                                          ? CachedNetworkImageProvider(avatarUrl) 
+                                          : null,
+                                      child: avatarUrl == null 
+                                          ? const Icon(LucideIcons.user, size: 14, color: Colors.white) 
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
                                     children: [
-                                      Text(
-                                        otherName,
-                                        style: TextStyle(
-                                          fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
-                                          fontSize: 15,
+                                      Flexible(
+                                        child: Text(
+                                          '@$otherName',
+                                          style: TextStyle(
+                                            fontWeight: isUnread ? FontWeight.bold : FontWeight.w700,
+                                            fontSize: 16,
+                                            color: isDark ? Colors.white : Colors.black87,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        room.lastMessageContent ?? 'No messages yet',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                        '•',
                                         style: TextStyle(
-                                          color: isUnread 
-                                              ? (isDark ? Colors.white : Colors.black87)
-                                              : (isDark ? Colors.white54 : Colors.black54),
-                                          fontSize: 13,
+                                          color: isDark ? Colors.white54 : Colors.black54,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          listingTitle,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w500,
+                                            fontSize: 14,
+                                            color: isDark ? Colors.white54 : Colors.black54,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                if (isUnread) ...[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: theme.primaryColor,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      '${room.unreadCount}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 10,
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          room.lastMessageContent ?? 'No messages yet',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: isUnread 
+                                                ? (isDark ? Colors.white : Colors.black87)
+                                                : (isDark ? Colors.white54 : Colors.black54),
+                                            fontWeight: FontWeight.normal,
+                                            fontSize: 14,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      if (room.lastMessageAt != null) ...[
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _formatTimeAgo(room.lastMessageAt),
+                                          style: TextStyle(
+                                            color: isUnread 
+                                                ? (isDark ? Colors.white70 : Colors.black87)
+                                                : (isDark ? Colors.white38 : Colors.black45),
+                                            fontWeight: FontWeight.normal,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ],
-                              ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                            if (isUnread) ...[
+                              const SizedBox(width: 12),
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  childCount: filteredRooms.length,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
+
+class _SliverTabHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+
+  _SliverTabHeaderDelegate({required this.child});
+
+  @override
+  double get minExtent => 60.0;
+  @override
+  double get maxExtent => 60.0;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return child;
+  }
+
+  @override
+  bool shouldRebuild(_SliverTabHeaderDelegate oldDelegate) {
+    return true;
+  }
+}
+

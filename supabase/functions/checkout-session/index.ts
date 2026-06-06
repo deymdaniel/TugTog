@@ -221,6 +221,10 @@ const cancelHtml = `
 </html>
 `;
 
+function buf2hex(buffer: ArrayBuffer) {
+  return Array.prototype.map.call(new Uint8Array(buffer), x => ('00' + x.toString(16)).slice(-2)).join('');
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -244,11 +248,6 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const paymongoSecret = Deno.env.get("PAYMONGO_SECRET_KEY") ?? "";
-
-    if (!paymongoSecret) {
-      throw new Error("PAYMONGO_SECRET_KEY is not configured in Edge functions environment.");
-    }
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
@@ -271,9 +270,9 @@ serve(async (req) => {
     }
 
     // 2. Parse request parameters
-    const { listing_id, shipping_address } = await req.json();
-    if (!listing_id || !shipping_address || !shipping_address.region) {
-      return new Response(JSON.stringify({ error: "Missing listing_id or shipping_address.region" }), {
+    const { listing_id, shipping_address, shipping_method = "jnt", expected_item_price_cents } = await req.json();
+    if (!listing_id || !shipping_address || !shipping_address.region || expected_item_price_cents === undefined) {
+      return new Response(JSON.stringify({ error: "Missing listing_id, expected_item_price_cents, or shipping_address.region" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -287,30 +286,46 @@ serve(async (req) => {
       });
     }
 
-    // 3. Fetch listing from database to avoid client pricing injection
-    const { data: listing, error: dbError } = await supabaseAdmin
-      .from("listings")
-      .select("*")
-      .eq("id", listing_id)
-      .single();
+    // 3. ATOMIC LOCK: Try to update listing to locked_until = NOW() + 10 mins
+    // This uses Optimistic Concurrency Control to prevent two buyers from checking out simultaneously
+    const lockedUntilStr = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const nowStr = new Date().toISOString();
 
-    if (dbError || !listing) {
-      return new Response(JSON.stringify({ error: "Listing not found" }), {
-        status: 404,
+    const { data: updatedListings, error: updateError } = await supabaseAdmin
+      .from("listings")
+      .update({ locked_until: lockedUntilStr })
+      .eq("id", listing_id)
+      .eq("is_sold", false)
+      .or(`locked_until.is.null,locked_until.lt.${nowStr}`)
+      .select("*");
+
+    if (updateError) {
+      console.error("Error acquiring lock on listing:", updateError);
+      return new Response(JSON.stringify({ error: "Database error while acquiring lock" }), {
+        status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Check if listing is already sold or locked
-    const isLocked = listing.locked_until && new Date(listing.locked_until) > new Date();
-    if (listing.is_sold || isLocked) {
-      return new Response(JSON.stringify({ error: "Listing is already sold or locked in checkout process" }), {
+    if (!updatedListings || updatedListings.length === 0) {
+      // Could not acquire lock, meaning it is either sold or another buyer is currently checking out.
+      // High-Velocity System: Add this user to the silent waitlist so we can ping them if the winner abandons.
+      await supabaseAdmin.from("listing_waitlists").upsert(
+        { listing_id, user_id: user.id },
+        { onConflict: "listing_id, user_id" }
+      );
+
+      return new Response(JSON.stringify({ error: "Another buyer is currently checking out this item." }), {
         status: 409,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
+    const listing = updatedListings[0];
+
     if (listing.seller_id === user.id) {
+      // Release lock since buyer is seller
+      await supabaseAdmin.from("listings").update({ locked_until: null }).eq("id", listing.id);
       return new Response(JSON.stringify({ error: "You cannot buy your own listing" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -318,25 +333,85 @@ serve(async (req) => {
     }
 
     // 4. Calculate shipping weight & lookup rate
-    // CDs = 100g, Vinyls = 300g
-    const weight = listing.media_type === "Vinyl" ? 300 : 100;
+    let shipping_fee_cents = 0;
+    let shipping_name = "";
 
-    const { data: rateData, error: rateError } = await supabaseAdmin
-      .from("shipping_rates")
-      .select("rate_cents")
-      .eq("region", region)
-      .lte("min_weight_g", weight)
-      .gt("max_weight_g", weight)
-      .single();
+    if (shipping_method === "lalamove_api") {
+      // Buyer-funded escrow: Include Lalamove fee in PayMongo Escrow so platform can afford corporate wallet deduction
+      shipping_name = "Lalamove Delivery";
+      
+      const apiKey = Deno.env.get("LALAMOVE_API_KEY") || "pk_test_d455889f746d91a5ddf065cba90dc3b5";
+      const apiSecret = Deno.env.get("LALAMOVE_SECRET") || "sk_test_gOnu/mVUOu5yRva0TU3w7sfo6ADp/WE1Mh+10HPzez2U1/DF11fOn0MjbFJLTAvv";
+      const timestamp = new Date().getTime();
+      const method = "POST";
+      const path = "/v3/quotations";
+      
+      const bodyObj = {
+        data: {
+          serviceType: "MOTORCYCLE",
+          language: "en_PH",
+          stops: [
+            {
+              coordinates: { lat: "14.5843", lng: "121.0565" },
+              address: "SM Megamall, EDSA, Mandaluyong City, Metro Manila"
+            },
+            {
+              coordinates: { lat: "14.5524", lng: "121.0250" },
+              address: "Glorietta 4, Ayala Center, Makati City, Metro Manila"
+            }
+          ],
+          item: {
+            quantity: "1",
+            weight: "LESS_THAN_3KG",
+            categories: ["PARCEL"],
+            handlingInstructions: ["FRAGILE"]
+          }
+        }
+      };
 
-    if (rateError || !rateData) {
-      return new Response(JSON.stringify({ error: `Could not find shipping rate for ${region} at weight ${weight}g.` }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      const bodyStr = JSON.stringify(bodyObj);
+      const message = `${timestamp}\r\n${method}\r\n${path}\r\n\r\n${bodyStr}`;
+      
+      const encoder = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", encoder.encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const signatureBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
+      const authorization = `hmac ${apiKey}:${timestamp}:${buf2hex(signatureBuffer)}`;
+
+      const lalaRes = await fetch(`https://rest.sandbox.lalamove.com${path}`, {
+        method: "POST",
+        headers: {
+          "Authorization": authorization,
+          "Market": "PH_MNL",
+          "Request-ID": crypto.randomUUID(),
+          "Content-Type": "application/json"
+        },
+        body: bodyStr
       });
-    }
 
-    const shipping_fee_cents = rateData.rate_cents;
+      const lalaData = await lalaRes.json();
+      if (!lalaRes.ok) throw new Error("Lalamove Error: " + (lalaData?.message || lalaRes.statusText));
+
+      const priceStr = lalaData.data.priceBreakdown.total;
+      shipping_fee_cents = Math.round(parseFloat(priceStr) * 100);
+    } else {
+      const weight = listing.media_type === "Vinyl" ? 300 : 100;
+      const { data: rateData, error: rateError } = await supabaseAdmin
+        .from("shipping_rates")
+        .select("rate_cents")
+        .eq("region", region)
+        .lte("min_weight_g", weight)
+        .gt("max_weight_g", weight)
+        .single();
+
+      if (rateError || !rateData) {
+        return new Response(JSON.stringify({ error: `Could not find shipping rate for ${region} at weight ${weight}g.` }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      shipping_fee_cents = rateData.rate_cents;
+      shipping_name = "J&T Express Shipping";
+    }
 
     // Check if there is an active accepted offer for this buyer and listing
     const { data: chatRoom } = await supabaseAdmin
@@ -366,8 +441,21 @@ serve(async (req) => {
       }
     }
 
-    // Platform commission is 5% of final item price (negotiated offer or listing price)
-    const platform_fee_cents = Math.round(itemPriceCents * 0.05);
+    if (!chatRoom || itemPriceCents === listing.price_cents) {
+      // If no active offer overrode the price, then the true price is listing.price_cents.
+      // We must compare this to the expected price from the client.
+      if (itemPriceCents !== expected_item_price_cents) {
+        // Release the lock
+        await supabaseAdmin.from("listings").update({ locked_until: null }).eq("id", listing.id);
+        return new Response(JSON.stringify({ error: "The seller has changed the price of this item. Please refresh and try again." }), {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    // Buyer-Funded Escrow: 7% of (Item + Shipping)
+    const platform_fee_cents = Math.round((itemPriceCents + shipping_fee_cents) * 0.07);
 
     // Grand total
     const total_price_cents = itemPriceCents + shipping_fee_cents + platform_fee_cents;
@@ -391,84 +479,85 @@ serve(async (req) => {
       throw new Error(`Failed to create order: ${orderError?.message}`);
     }
 
-    // 6. Lock listing (expires in 30 minutes)
-    const { error: updateError } = await supabaseAdmin
+    // 6. Link listing to the created order (listing was already locked in Step 3)
+    const { error: linkError } = await supabaseAdmin
       .from("listings")
       .update({
         order_id: order.id,
-        locked_until: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       })
       .eq("id", listing.id);
 
-    if (updateError) {
-      throw new Error(`Failed to lock listing: ${updateError.message}`);
+    if (linkError) {
+      throw new Error(`Failed to link listing to order: ${linkError.message}`);
     }
 
-    // 7. Call PayMongo checkout session creation endpoint
+    // 7. Call Xendit Invoice creation endpoint
     let checkoutUrl = "";
-    if (paymongoSecret === "sk_test_mockkey_tugtog_development") {
-      console.log("Using mock PayMongo key: returning mock checkout session.");
-      checkoutUrl = `https://mock.paymongo.com/checkout/mock_session_${order.id}`;
+    const xenditSecret = Deno.env.get("XENDIT_SECRET_KEY");
+    
+    if (!xenditSecret) {
+      throw new Error("XENDIT_SECRET_KEY is not configured in Edge functions environment.");
+    }
+
+    if (xenditSecret === "mock_xendit_key_for_testing") {
+      console.log("Using mock Xendit key: returning mock invoice.");
+      checkoutUrl = `https://mock.xendit.co/checkout/mock_invoice_${order.id}`;
     } else {
       const redirectBase = `${url.origin}${url.pathname}`;
-      const paymongoResponse = await fetch("https://api.paymongo.com/v1/checkout_sessions", {
+      
+      const payload = {
+        external_id: order.id,
+        amount: total_price_cents / 100,
+        payer_email: user.email || "buyer@tugtog.com",
+        description: `Order checkout for album "${listing.title}" on TugTog.`,
+        invoice_duration: 600, // 10 minutes expiration
+        success_redirect_url: `${redirectBase}?action=success`,
+        failure_redirect_url: `${redirectBase}?action=cancel`,
+        currency: "PHP",
+        items: [
+          {
+            name: listing.title,
+            quantity: 1,
+            price: itemPriceCents / 100
+          },
+          ...(shipping_fee_cents > 0 ? [{
+            name: shipping_name,
+            quantity: 1,
+            price: shipping_fee_cents / 100
+          }] : []),
+          {
+            name: "TugTog Protection Fee (7%)",
+            quantity: 1,
+            price: platform_fee_cents / 100
+          }
+        ]
+      };
+
+      const xenditResponse = await fetch("https://api.xendit.co/v2/invoices", {
         method: "POST",
         headers: {
-          "Authorization": `Basic ${btoa(paymongoSecret + ":")}`,
+          "Authorization": `Basic ${btoa(xenditSecret + ":")}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          data: {
-            attributes: {
-              cancel_url: `${redirectBase}?action=cancel`,
-              success_url: `${redirectBase}?action=success`,
-              payment_method_types: ["gcash", "paymaya", "card"],
-              send_email_receipt: true,
-              show_description: true,
-              show_line_items: true,
-              description: `Order checkout for album "${listing.title}" on TugTog.`,
-              line_items: [
-                {
-                  amount: itemPriceCents,
-                  currency: "PHP",
-                  name: listing.title,
-                  quantity: 1,
-                  description: `Media: ${listing.media_type} | Artist: ${listing.artist}`
-                },
-                {
-                  amount: shipping_fee_cents,
-                  currency: "PHP",
-                  name: "J&T Express Shipping",
-                  quantity: 1
-                },
-                {
-                  amount: platform_fee_cents,
-                  currency: "PHP",
-                  name: "TugTog Platform Commission (5%)",
-                  quantity: 1
-                }
-              ],
-              metadata: {
-                order_id: order.id,
-              }
-            }
-          }
-        })
+        body: JSON.stringify(payload)
       });
 
-      if (!paymongoResponse.ok) {
-        const pmErr = await paymongoResponse.text();
-        console.error("PayMongo Error Details:", pmErr);
-        throw new Error(`PayMongo API error: ${paymongoResponse.status} - ${pmErr}`);
+      if (!xenditResponse.ok) {
+        const xenditErr = await xenditResponse.text();
+        console.error("Xendit Error Details:", xenditErr);
+        throw new Error(`Xendit API error: ${xenditResponse.status} - ${xenditErr}`);
       }
 
-      const pmResult = await paymongoResponse.json();
-      checkoutUrl = pmResult.data?.attributes?.checkout_url;
+      const xenditResult = await xenditResponse.json();
+      checkoutUrl = xenditResult.invoice_url;
 
       if (!checkoutUrl) {
-        throw new Error("PayMongo session creation did not return checkout_url");
+        throw new Error("Xendit invoice creation did not return invoice_url");
       }
     }
+
+    // Save the checkout URL to the order so it can be resumed
+    await supabaseAdmin.from("orders").update({ checkout_url: checkoutUrl }).eq("id", order.id);
 
     return new Response(JSON.stringify({ checkout_url: checkoutUrl, order_id: order.id }), {
       status: 200,

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'dart:io' show Platform;
+import 'dart:io';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/models/chat_message.dart';
 
@@ -98,6 +98,68 @@ class SupabaseService {
     return normalized.toList();
   }
 
+  Future<void> updateListing(String listingId, Map<String, dynamic> data, List<String>? currentImageUrls) async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) throw Exception("User not authenticated");
+
+    List<String> finalImageUrls = [];
+    final customImages = data['custom_images'] as List<String>?;
+
+    if (customImages != null) {
+      for (int i = 0; i < customImages.length; i++) {
+        final path = customImages[i];
+        if (path.startsWith('http')) {
+          finalImageUrls.add(path);
+        } else {
+          final file = File(path);
+          final fileName = '${DateTime.now().millisecondsSinceEpoch}_custom_$i.jpg';
+          final filePath = '$currentUserId/$fileName';
+          await client.storage.from('listing_images').upload(filePath, file);
+          final url = client.storage.from('listing_images').getPublicUrl(filePath);
+          finalImageUrls.add(url);
+        }
+      }
+    }
+
+    // Cleanup logic for orphaned images
+    if (currentImageUrls != null) {
+      final urlsToDelete = currentImageUrls.where((url) => !finalImageUrls.contains(url)).toList();
+      if (urlsToDelete.isNotEmpty) {
+        // Extract paths from URLs
+        // URL format: .../storage/v1/object/public/listing_images/seller_id/filename.jpg
+        List<String> pathsToDelete = [];
+        for (final url in urlsToDelete) {
+          try {
+            final uri = Uri.parse(url);
+            final segments = uri.pathSegments;
+            final bucketIndex = segments.indexOf('listing_images');
+            if (bucketIndex != -1 && bucketIndex + 1 < segments.length) {
+              final path = segments.sublist(bucketIndex + 1).join('/');
+              pathsToDelete.add(path);
+            }
+          } catch (e) {
+            // ignore parse errors
+          }
+        }
+        if (pathsToDelete.isNotEmpty) {
+          await client.storage.from('listing_images').remove(pathsToDelete);
+        }
+      }
+    }
+
+    await client.from('listings').update({
+      'price_cents': (double.parse(data['price'].toString()) * 100).toInt(),
+      'condition_grade': data['condition'],
+      'grading_method': data['grading_method'],
+      'does_skip': data['does_skip'],
+      'notes': data['notes'] ?? '',
+      'title': data['title'],
+      'artist': data['artist'],
+      'genre': normalizeGenres(List<dynamic>.from(data['genres'] ?? [])),
+      'image_urls': finalImageUrls.isNotEmpty ? finalImageUrls : null,
+    }).eq('id', listingId);
+  }
+
   Future<List<ChatRoom>> getChatRooms() async {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) throw Exception("User not authenticated");
@@ -165,9 +227,23 @@ class SupabaseService {
         .map((list) => list.map((m) => ChatMessage.fromJson(m)).toList());
   }
 
+  // Anti-Leakage Filters
+  static final _phonePattern = RegExp(r'(?:\+?6[\s\-\.]*3[\s\-\.]*9|0[\s\-\.]*9)(?:[\s\-\.]*\d){9}');
+  static final _paymentPattern = RegExp(r'\b(g\s*cash|gcash|maya|paymaya|bdo|bpi|ubp|union\s*bank|metrobank|rcbc|pnb|bank\s*transfer|deposit)\b', caseSensitive: false);
+  static final _socialPattern = RegExp(r'\b(fb|facebook|ig|instagram|viber|whatsapp|tg|telegram|messenger|discord|line|wechat)\b', caseSensitive: false);
+  static final _urlPattern = RegExp(r'(https?:\/\/[^\s]+)|(www\.[^\s]+)', caseSensitive: false);
+
   Future<void> sendMessage(String roomId, String content) async {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) throw Exception("User not authenticated");
+
+    final trimmedContent = content.trim();
+    if (_phonePattern.hasMatch(trimmedContent) || 
+        _paymentPattern.hasMatch(trimmedContent) || 
+        _socialPattern.hasMatch(trimmedContent) || 
+        _urlPattern.hasMatch(trimmedContent)) {
+      throw Exception('anti_leakage_violation');
+    }
 
     await client.from('messages').insert({
       'room_id': roomId,
@@ -180,13 +256,9 @@ class SupabaseService {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) return;
 
-    await client
-        .from('messages')
-        .update({'is_read': true})
-        .eq('room_id', roomId)
-        .neq('sender_id', currentUserId)
-        .eq('is_read', false);
+    await client.rpc('mark_chat_room_as_read', params: {'room_uuid': roomId});
   }
+
 
   Future<void> sendOffer(String roomId, int amountCents) async {
     final currentUserId = client.auth.currentUser?.id;

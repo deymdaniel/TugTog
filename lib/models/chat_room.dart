@@ -8,7 +8,8 @@ class ChatRoom {
   final Map<String, dynamic>? listing; 
   final Map<String, dynamic>? otherMember; 
   final String? lastMessageContent;
-  final int unreadCount;
+  final DateTime? lastMessageAt;
+  int unreadCount;
 
   ChatRoom({
     required this.id,
@@ -20,6 +21,7 @@ class ChatRoom {
     this.listing,
     this.otherMember,
     this.lastMessageContent,
+    this.lastMessageAt,
     this.unreadCount = 0,
   });
 
@@ -27,6 +29,18 @@ class ChatRoom {
     final buyer = json['buyer'] as Map<String, dynamic>?;
     final seller = json['seller'] as Map<String, dynamic>?;
     final other = (json['buyer_id'] == currentUserId) ? seller : buyer;
+
+    int unread = 0;
+    if (json['buyer_id'] == currentUserId) {
+      unread = json['unread_buyer_count'] as int? ?? 0;
+    } else if (json['seller_id'] == currentUserId) {
+      unread = json['unread_seller_count'] as int? ?? 0;
+    }
+
+    DateTime? lastMsgAt;
+    if (json['last_message_at'] != null) {
+      lastMsgAt = DateTime.parse(json['last_message_at'] as String);
+    }
 
     return ChatRoom(
       id: json['id'] as String,
@@ -38,7 +52,8 @@ class ChatRoom {
       listing: json['listings'] as Map<String, dynamic>?,
       otherMember: other,
       lastMessageContent: json['last_message'] as String?,
-      unreadCount: json['unread_count'] as int? ?? 0,
+      lastMessageAt: lastMsgAt,
+      unreadCount: unread,
     );
   }
 }

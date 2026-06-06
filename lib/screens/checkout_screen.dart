@@ -1,4 +1,6 @@
 import 'dart:io' show Platform;
+import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -23,6 +25,9 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
+  late Map<String, dynamic> _listingData;
+  StreamSubscription? _listingSubscription;
+
   final _formKey = GlobalKey<FormState>();
   final _streetController = TextEditingController();
   final _cityController = TextEditingController();
@@ -30,21 +35,157 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _postalCodeController = TextEditingController();
 
   String _selectedRegion = 'NCR'; // 'NCR', 'Luzon', 'Visayas', 'Mindanao'
+  String _shippingMethod = 'lalamove_api';
   bool _isCalculatingShipping = false;
   int _shippingFeeCents = 0;
   int _platformFeeCents = 0;
   bool _isSubmitting = false;
+  bool _hasAborted = false;
   String? _shippingError;
 
   @override
   void initState() {
     super.initState();
-    _calculatePlatformFee();
+    _listingData = Map<String, dynamic>.from(widget.listing);
     _calculateShipping();
+    _setupListingStream();
+  }
+
+  void _showGlassDialog({
+    required String title,
+    required String message,
+    required IconData icon,
+    required Color iconColor,
+    VoidCallback? onOkay,
+  }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.black.withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: isDark ? Colors.white24 : Colors.black12, width: 0.5),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 32, color: iconColor),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    message,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                      height: 1.4,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: BouncingButton(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      borderRadius: 16,
+                      backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      onPressed: onOkay ?? () => Navigator.pop(context),
+                      child: const Text('Okay', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _setupListingStream() {
+    _listingSubscription = SupabaseService.instance.client
+        .from('listings')
+        .stream(primaryKey: ['id'])
+        .eq('id', _listingData['id'])
+        .listen((data) {
+      if (data.isNotEmpty && mounted) {
+        final newListing = data.first;
+        final oldPrice = _listingData['price_cents'] as int?;
+        final newPrice = newListing['price_cents'] as int?;
+        
+        setState(() {
+          _listingData.addAll(newListing);
+        });
+
+        // Block if another buyer just locked it
+        final lockedStr = newListing['locked_until'] as String?;
+        final isSold = newListing['is_sold'] == true;
+        // Ignore the lock if WE are the ones submitting the checkout form or if we already aborted
+        final isLockedByOther = lockedStr != null && 
+            DateTime.parse(lockedStr).isAfter(DateTime.now().toUtc()) && 
+            !_isSubmitting &&
+            !_hasAborted;
+
+        if (isSold || isLockedByOther) {
+          _showGlassDialog(
+            title: 'Item Unavailable',
+            message: 'Another buyer just secured this item!',
+            icon: LucideIcons.lock,
+            iconColor: Colors.orange,
+            onOkay: () {
+              Navigator.pop(context); // Close dialog
+              Navigator.pop(context); // Leave checkout screen
+            },
+          );
+          return; // Stop processing other alerts
+        }
+        
+        // If there is NO active offer, then the real listing price dictates checkout
+        if (widget.offerPriceCents == null && oldPrice != null && newPrice != null && oldPrice != newPrice) {
+          _calculatePlatformFee();
+          _showGlassDialog(
+            title: 'Price Updated',
+            message: 'The seller just updated the price to ₱${(newPrice / 100).toStringAsFixed(2)}. Please review your new total before paying.',
+            icon: LucideIcons.refreshCcw,
+            iconColor: Colors.blue,
+          );
+        }
+      }
+    });
   }
 
   @override
   void dispose() {
+    _listingSubscription?.cancel();
     _streetController.dispose();
     _cityController.dispose();
     _provinceController.dispose();
@@ -53,9 +194,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _calculatePlatformFee() {
-    final priceCents = widget.offerPriceCents ?? (widget.listing['price_cents'] as int? ?? 0);
+    final priceCents = widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
     setState(() {
-      _platformFeeCents = (priceCents * 0.05).round();
+      final shippingForEscrow = _shippingFeeCents;
+      _platformFeeCents = ((priceCents + shippingForEscrow) * 0.07).round();
     });
   }
 
@@ -66,33 +208,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
-      final mediaType = widget.listing['media_type'] as String? ?? 'CD';
-      // CDs = 100g, Vinyls = 300g
-      final weight = mediaType == 'Vinyl' ? 300 : 100;
-
       final client = SupabaseService.instance.client;
-      final response = await client
-          .from('shipping_rates')
-          .select('rate_cents')
-          .eq('region', _selectedRegion)
-          .lte('min_weight_g', weight)
-          .gt('max_weight_g', weight)
-          .maybeSingle();
+      final response = await client.functions.invoke(
+        'lalamove-quote',
+        body: {
+          'buyer_address': {
+            'street': _streetController.text.trim(),
+            'city': _cityController.text.trim()
+          },
+          'seller_id': _listingData['seller_id']
+        },
+      );
 
-      if (response == null) {
-        throw Exception('No shipping rate bracket found for $_selectedRegion at weight ${weight}g');
+      final status = response.status ?? 500;
+      final data = response.data;
+
+      if (status >= 400 || data == null || data['error'] != null) {
+        throw Exception(data?['error'] ?? 'Server error generating Lalamove quote');
       }
 
       if (mounted) {
         setState(() {
-          _shippingFeeCents = response['rate_cents'] as int;
+          _shippingFeeCents = data['shipping_fee_cents'] as int;
           _isCalculatingShipping = false;
         });
+        _calculatePlatformFee();
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _shippingError = 'Failed to load shipping rates: ${e.toString()}';
+          _shippingError = 'Failed to calculate Lalamove quote: ${e.toString()}';
           _isCalculatingShipping = false;
         });
       }
@@ -100,6 +245,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _proceedToPayment() async {
+    if (_isSubmitting) return; // Guard against double-taps
     if (!_formKey.currentState!.validate()) return;
     if (_isCalculatingShipping || _shippingError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -114,12 +260,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       final client = SupabaseService.instance.client;
+      final expectedItemPriceCents = widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
       
       // Call Edge Function
       final response = await client.functions.invoke(
         'checkout-session',
         body: {
-          'listing_id': widget.listing['id'],
+          'listing_id': _listingData['id'],
+          'expected_item_price_cents': expectedItemPriceCents,
           'shipping_address': {
             'street': _streetController.text.trim(),
             'city': _cityController.text.trim(),
@@ -127,14 +275,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'postal_code': _postalCodeController.text.trim(),
             'region': _selectedRegion,
           },
+          'shipping_method': _shippingMethod,
         },
       );
 
       final status = response.status ?? 500;
       final data = response.data;
+      final errorMsg = data?['error'] ?? 'Server error generating checkout session';
 
       if (status >= 400 || data == null || data['error'] != null) {
-        throw Exception(data?['error'] ?? 'Server error generating checkout session');
+        throw Exception(errorMsg);
       }
 
       final checkoutUrl = data['checkout_url'] as String;
@@ -150,8 +300,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (mounted) {
         HapticFeedback.mediumImpact();
-        // Direct to real-time status tracker screen
-        Navigator.pushReplacement(
+        // Direct to real-time status tracker screen and clear the shopping stack
+        Navigator.pushAndRemoveUntil(
           context,
           kIsWeb || !Platform.isIOS
               ? MaterialPageRoute(
@@ -160,7 +310,35 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               : CupertinoPageRoute(
                   builder: (context) => OrderStatusScreen(orderId: orderId),
                 ),
+          (route) => route.isFirst,
         );
+      }
+    } on FunctionException catch (e) {
+      if (mounted) {
+        if (e.status == 409) {
+          _hasAborted = true; // Prevent realtime popup from triggering later
+          _showGlassDialog(
+            title: 'Item Unavailable',
+            message: 'Another buyer is currently checking out. You have been added to the waitlist and will be notified instantly if their payment fails!',
+            icon: LucideIcons.lock,
+            iconColor: Colors.orange,
+            onOkay: () {
+              Navigator.pop(context); // close dialog
+              Navigator.pop(context); // close checkout screen
+            },
+          );
+        } else {
+          // Parse generic function exceptions cleanly
+          final errorMessage = (e.details is Map) 
+              ? (e.details as Map)['error']?.toString()
+              : null;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Checkout failed: ${errorMessage ?? e.reasonPhrase ?? 'Unknown server error'}')),
+          );
+        }
+        setState(() {
+          _isSubmitting = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -179,10 +357,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
-    final priceCents = widget.offerPriceCents ?? (widget.listing['price_cents'] as int? ?? 0);
-    final totalCents = priceCents + _shippingFeeCents + _platformFeeCents;
-    final imageList = widget.listing['image_urls'] as List?;
-    final rawCoverUrl = widget.listing['cover_art_url'] as String? ?? 
+    final priceCents = widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
+    final shippingForEscrow = _shippingFeeCents;
+    final totalCents = priceCents + shippingForEscrow + _platformFeeCents;
+    final imageList = _listingData['image_urls'] as List?;
+    final rawCoverUrl = _listingData['cover_art_url'] as String? ?? 
         (imageList != null && imageList.isNotEmpty ? imageList.first.toString() : null);
     final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
 
@@ -216,7 +395,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 coverUrl,
                                 fit: BoxFit.cover,
                                 errorBuilder: (c, e, s) => SvgPicture.asset(
-                                  widget.listing['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                  _listingData['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
                                   width: 32,
                                   height: 32,
                                   colorFilter: ColorFilter.mode(
@@ -226,7 +405,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                               )
                             : SvgPicture.asset(
-                                widget.listing['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                _listingData['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
                                 width: 32,
                                 height: 32,
                                 colorFilter: ColorFilter.mode(
@@ -241,13 +420,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.listing['title'] ?? '',
+                              _listingData['title'] ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                             Text(
-                              widget.listing['artist'] ?? '',
+                              _listingData['artist'] ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -257,7 +436,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Media Type: ${widget.listing['media_type']}',
+                              'Media Type: ${_listingData['media_type']}',
                               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
                             ),
                           ],
@@ -265,6 +444,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Shipping Method Selector
+              Row(
+                children: [
+                  const Icon(LucideIcons.package, size: 20),
+                  const SizedBox(width: 8),
+                  Text('SHIPPING METHOD', style: theme.textTheme.titleMedium),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: (isDark ? AppColors.darkBorder : AppColors.border).withOpacity(0.3),
+                  ),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(LucideIcons.zap, color: Colors.orange, size: 24),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Lalamove Delivery', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          Text('Same-day delivery (Shipping fee included in checkout)', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 20),
@@ -390,7 +606,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Shipping Fee (J&T Express)'),
+                          const Text('Shipping Fee (Lalamove)'),
                           _isCalculatingShipping
                               ? const SizedBox(
                                   width: 14,
@@ -399,14 +615,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 )
                               : _shippingError != null
                                   ? const Text('Error', style: TextStyle(color: Colors.red))
-                                  : Text('₱${(_shippingFeeCents / 100).toStringAsFixed(2)}'),
+                                  : Text(
+                                      '~ ₱${(_shippingFeeCents / 100).toStringAsFixed(2)}',
+                                      style: TextStyle(
+                                        color: isDark ? Colors.orange.shade300 : Colors.orange.shade800,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                         ],
                       ),
+                      if (!_isCalculatingShipping && _shippingError == null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '(Estimated fee. You will pay the exact live fee directly to the rider upon delivery.)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.orange.shade200 : Colors.orange.shade900,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('TugTog Platform Commission (5%)'),
+                          const Text('TugTog Protection Fee (7%)'),
                           Text('₱${(_platformFeeCents / 100).toStringAsFixed(2)}'),
                         ],
                       ),
@@ -442,6 +676,49 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               const SizedBox(height: 32),
+
+              // High Velocity Pre-Checkout Banner
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.darkPrimary.withOpacity(0.1) : AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? AppColors.darkPrimary.withOpacity(0.3) : AppColors.primary.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      LucideIcons.zap,
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: RichText(
+                        text: TextSpan(
+                          style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                          children: [
+                            TextSpan(
+                              text: '⚡ High Velocity Checkout: ',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                              ),
+                            ),
+                            const TextSpan(
+                              text: 'Once you proceed, you will have exactly 10 minutes to secure your payment before the item is released to the waitlist.',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
 
               // Action button
               _isSubmitting

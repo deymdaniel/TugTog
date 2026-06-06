@@ -15,11 +15,9 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const discogsToken = Deno.env.get("DISCOGS_TOKEN") ?? "";
-
-    if (!discogsToken) {
-      throw new Error("DISCOGS_TOKEN is not configured in Edge functions environment.");
-    }
+    // The Discogs token is required to query their API.
+    // If it is missing, we use a dummy string so the function boots and returns a 401 Discogs error instead of crashing with a 500.
+    const discogsToken = Deno.env.get("DISCOGS_TOKEN") || "dummy_missing_token";
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 

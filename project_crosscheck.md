@@ -58,10 +58,16 @@ This checklist tracks the implementation status of features and systems defined 
 
 ## 3. Secure Escrow & Shipping Systems
 
-- `[x]` **PayMongo Payment Integration**: Checkout session creation and webhook handlers routing transactions via QR Ph (GCash/Maya) or card payment.
+- `[x]` **Xendit Payment Integration**: Checkout invoice creation and webhook handlers routing transactions via GCash/Maya/Card.
   - *Location*: [checkout-session Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-session), [checkout-webhook Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-webhook)
 - `[x]` **J&T Express Shipping Matrix**: Weight-based local courier pricing calculation (computed at checkout based on weight brackets and shipping regions).
   - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
+- `[x]` **Checkout Anti-Bait-and-Switch UI**: Real-time Supabase subscription instantly blocks checkout and alerts the buyer if the seller changes the listing price while they are on the checkout screen.
+  - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
+- `[x]` **Inbox UI & Order List Segregation (Sales vs Purchases)**. Option A ("Buyer-Funded Escrow"). Shipping fees bypass escrow, reducing platform tax burden on the seller, and riders are dispatched securely from the Edge Function (`dispatch-lalamove`).
+  - *Location*: [chat_inbox_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_inbox_screen.dart), [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
+- [x] Buyer Escrow Release UI: "Order Received" button allowing the buyer to formally accept the item and transition the order to `completed`.
+  - *Location*: [dispatch-lalamove Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/dispatch-lalamove), [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart)
 - `[ ]` **Anti-Fraud Unboxing Continuity UI**: UI prompts showing video specifications to enforce single-take unboxing continuity proof before allowing disputes to proceed.
   - *Location*: ⏳ PENDING
 - `[ ]` **Client-Side Media Compression**: Integrating `video_compress` to compress buyer dispute videos locally to max 15 seconds at 480p resolution (~3MB max) before uploading.
@@ -127,10 +133,27 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [chat_offer_bubble.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/chat_offer_bubble.dart)
 - `[x]` **Chat Room Offer Integration (Phase 2)**: Integrated the offer bubble, buyer-specific offer key, and "Make an Offer" modal bottom sheet inside the chat room.
   - *Location*: [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
-- `[x]` **Chat Room Realtime Enablement**: Added `chat_rooms` and `messages` tables to the `supabase_realtime` publication to enable instant message and offer status updates in the UI.
-  - *Location*: [20260604170000_enable_chat_realtime.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604170000_enable_chat_realtime.sql)
+- `[x]` **Realtime Client Enablement**: Added `chat_rooms`, `messages`, and `listings` tables to the `supabase_realtime` publication to enable instant UI updates for offers, messages, and item details (price drops).
+  - *Location*: [20260604170000_enable_chat_realtime.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604170000_enable_chat_realtime.sql), [20260605125613_enable_listings_realtime.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260605125613_enable_listings_realtime.sql)
+- `[x]` **Smart Offer Quota & Edit Listing**: Sellers can edit their listings directly from the details screen; price drops automatically reset the buyer's 3-offer limit securely via Postgres triggers; retracted offers do not consume quota.
 - `[x]` **Checkout Integration with Offers (Phase 3)**: Modified the `checkout-session` Edge Function to securely query for active accepted offers database-side, recalculating platform fee and grand total pricing before submitting checkout to PayMongo.
   - *Location*: [checkout-session Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-session/index.ts)
+- `[x]` **Anti-Leakage Filtering & Security (Phase 4)**: Implemented robust Regex filtering on the client side to block transmission of phone numbers, payment platforms (GCash/Maya), and social media handles, paired with a permanent Chat Safety Disclaimer UI.
+  - *Location*: [supabase_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/supabase_service.dart), [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
+- `[x]` **Chat Engine Upgrade & Inbox Overhaul**: Upgraded `chat_rooms` schema with `last_message` and `unread_count` columns automatically tracked via Postgres triggers. Overhauled Inbox UI with cardless edge-to-edge layout, Sliding Tab Bar (Buying vs Selling), and pull-to-refresh functionality. Added unread notification badge to the bottom navigation bar.
+  - *Location*: [20260605080306_add_chat_room_stats.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260605080306_add_chat_room_stats.sql), [chat_inbox_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_inbox_screen.dart), [main_navigation_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/main_navigation_screen.dart)
 
+---
 
+## 8. High-Velocity Checkout & Waitlist System
 
+- `[x]` **High-Velocity Locking**: Converted the checkout system to use atomic row locks (`locked_until`) to prevent race conditions instead of checking `is_sold`. Added a 10-minute timeout limit for the lock.
+  - *Location*: [checkout-session Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-session/index.ts)
+- `[x]` **Waitlist System**: Automatically intercepts 409 errors on checkout conflicts, displays a glassmorphic unavailable dialog, and injects the losing buyer into a waitlist queue (`listing_waitlists`).
+  - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
+- `[x]` **Automated Graveyard Cleanup**: Added Xendit webhook handling to detect `EXPIRED` invoices, call an RPC to clean up the abandoned order, unlock the listing, and dispatch push notifications (`in_app_notifications`) to the waitlisted users that the item is available again.
+  - *Location*: [checkout-webhook Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-webhook/index.ts)
+- `[x]` **User Management of Payment**: Allow the buyer to cleanly cancel their order early on the app to free up the listing or resume their payment within the 10-minute window via the `cancel-order` Edge Function.
+  - *Location*: [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart), [cancel-order Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/cancel-order/index.ts)
+- `[ ]` **Notification Cleanup TTL**: Create an automated Server-Side Postgres `pg_cron` or Edge Function to prune `in_app_notifications` older than 30 days to prevent infinite database growth.
+  - *Location*: ⏳ PENDING

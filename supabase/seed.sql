@@ -14,8 +14,8 @@ INSERT INTO auth.users (
   ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'vinyl_junkie88@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"vinyl_junkie88","full_name":"David Chen","avatar_url":"https://i.pravatar.cc/150?u=3333"}', now(), now(), false, '', '', '', '', '', '', '', ''),
   ('44444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'cd_collector@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"cd_collector","full_name":"Emma Watson","avatar_url":"https://i.pravatar.cc/150?u=4444"}', now(), now(), false, '', '', '', '', '', '', '', ''),
   ('55555555-5555-5555-5555-555555555555', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tokyo_groove@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"tokyo_groove","full_name":"Kenji Sato","avatar_url":"https://i.pravatar.cc/150?u=5555"}', now(), now(), false, '', '', '', '', '', '', '', ''),
-  ('66666666-6666-6666-6666-666666666666', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test1@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"test1","full_name":"Test One","avatar_url":"https://i.pravatar.cc/150?u=6666"}', now(), now(), false, '', '', '', '', '', '', '', ''),
-  ('77777777-7777-7777-7777-777777777777', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test2@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"test2","full_name":"Test Two","avatar_url":"https://i.pravatar.cc/150?u=7777"}', now(), now(), false, '', '', '', '', '', '', '', '');
+  ('66666666-6666-6666-6666-666666666666', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'testbuyer@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"test_buyer","full_name":"Test Buyer","avatar_url":"https://i.pravatar.cc/150?u=6666"}', now(), now(), false, '', '', '', '', '', '', '', ''),
+  ('77777777-7777-7777-7777-777777777777', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'testseller@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"test_seller","full_name":"Test Seller","avatar_url":"https://i.pravatar.cc/150?u=7777"}', now(), now(), false, '', '', '', '', '', '', '', '');
 
 -- Set Pro Roles
 UPDATE public.profiles SET role = 'seller_pro' WHERE id IN ('11111111-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555');
@@ -66,16 +66,16 @@ INSERT INTO public.orders (
 -- but in this schema, is_sold = true is handled at the listing level, and escrow tracks the money.
 
 -- Simulate Escrow Ledger entries for the completed orders
-INSERT INTO public.escrow_ledger (order_id, transaction_type, amount_cents, paymongo_payment_id, status) VALUES
-  ('bbbb1111-1111-1111-1111-111111111111', 'payment', 565000, 'pay_mock_111', 'succeeded'),
-  ('bbbb2222-2222-2222-2222-222222222222', 'payment', 107000, 'pay_mock_222', 'succeeded'),
-  ('bbbb3333-3333-3333-3333-333333333333', 'payment', 438000, 'pay_mock_333', 'succeeded'),
-  ('bbbb4444-4444-4444-4444-444444444444', 'payment', 615000, 'pay_mock_444', 'succeeded');
+INSERT INTO public.escrow_ledger (order_id, transaction_type, amount_cents, xendit_invoice_id, status) VALUES
+  ('bbbb1111-1111-1111-1111-111111111111', 'payment', 565000, 'mock_xendit_1', 'succeeded'),
+  ('bbbb2222-2222-2222-2222-222222222222', 'payment', 107000, 'mock_xendit_2', 'succeeded'),
+  ('bbbb3333-3333-3333-3333-333333333333', 'payment', 438000, 'mock_xendit_3', 'succeeded'),
+  ('bbbb4444-4444-4444-4444-444444444444', 'payment', 615000, 'mock_xendit_4', 'succeeded');
 
-INSERT INTO public.escrow_ledger (order_id, transaction_type, amount_cents, paymongo_payout_id, status) VALUES
-  ('bbbb1111-1111-1111-1111-111111111111', 'payout', 537500, 'po_mock_111', 'succeeded'),
-  ('bbbb2222-2222-2222-2222-222222222222', 'payout', 102250, 'po_mock_222', 'succeeded'),
-  ('bbbb3333-3333-3333-3333-333333333333', 'payout', 417000, 'po_mock_333', 'succeeded');
+INSERT INTO public.escrow_ledger (order_id, transaction_type, amount_cents, xendit_transfer_id, status) VALUES
+  ('bbbb1111-1111-1111-1111-111111111111', 'payout', 537500, 'mock_xendit_transfer_1', 'succeeded'),
+  ('bbbb2222-2222-2222-2222-222222222222', 'payout', 102250, 'mock_xendit_transfer_2', 'succeeded'),
+  ('bbbb3333-3333-3333-3333-333333333333', 'payout', 417000, 'mock_xendit_transfer_3', 'succeeded');
 
 -- ==========================================
 -- 4. Seed Reviews (With grading_accuracy)

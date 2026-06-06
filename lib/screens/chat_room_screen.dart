@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,11 +37,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final _scrollController = ScrollController();
   late Stream<List<ChatMessage>> _messageStream;
   int _offerCount = 0;
+  Map<String, dynamic>? _listingData;
+  StreamSubscription? _listingSubscription;
 
   @override
   void initState() {
     super.initState();
+    _listingData = widget.room.listing != null ? Map<String, dynamic>.from(widget.room.listing!) : null;
+    if (_listingData != null) {
+      _setupListingStream();
+    }
     _messageStream = widget.messagesStreamOverride ?? 
+
         SupabaseService.instance.streamMessages(widget.room.id);
     if (widget.messagesStreamOverride == null) {
       SupabaseService.instance.markMessagesAsRead(widget.room.id);
@@ -49,10 +57,26 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   @override
   void dispose() {
+    _listingSubscription?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
+
+  void _setupListingStream() {
+    _listingSubscription = SupabaseService.instance.client
+        .from('listings')
+        .stream(primaryKey: ['id'])
+        .eq('id', _listingData!['id'])
+        .listen((data) {
+      if (data.isNotEmpty && mounted) {
+        setState(() {
+          _listingData!.addAll(data.first);
+        });
+      }
+    });
+  }
+
 
   void _sendMessage() async {
     final text = _messageController.text.trim();
@@ -69,8 +93,40 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       }
     } catch (e) {
       if (mounted) {
+        String errorMessage = 'Failed to send message: $e';
+        bool isViolation = e.toString().contains('anti_leakage_violation');
+        
+        if (isViolation) {
+          errorMessage = 'Message blocked: Sharing external contact info or payment methods is not allowed.';
+        }
+        
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send message: $e')),
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(
+                  isViolation ? LucideIcons.shieldAlert : LucideIcons.alertCircle,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    errorMessage,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: isViolation ? Colors.red.shade600 : const Color(0xFF18181B), // dark modern zinc
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            margin: const EdgeInsets.only(bottom: 24, left: 16, right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            elevation: 8,
+          ),
         );
       }
     }
@@ -85,12 +141,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         '';
     final otherName = widget.room.otherMember?['username'] ?? 'User';
 
-    final imageList = widget.room.listing?['image_urls'] as List?;
+    final imageList = _listingData?['image_urls'] as List?;
     String? rawCoverUrl;
     if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
       rawCoverUrl = imageList.first.toString();
     } else {
-      rawCoverUrl = widget.room.listing?['cover_art_url'] as String?;
+      rawCoverUrl = _listingData?['cover_art_url'] as String?;
     }
     final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty)
         ? SupabaseService.instance.getImageUrl(rawCoverUrl)
@@ -103,7 +159,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       body: Column(
         children: [
           // Glassmorphic Listing Header Banner
-          if (widget.room.listing != null) ...[
+          if (_listingData != null) ...[
             ClipRect(
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
@@ -156,14 +212,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.room.listing!['title'] ?? '',
+                              _listingData!['title'] ?? '',
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '₱${((widget.room.listing!['price_cents'] ?? 0) / 100).toStringAsFixed(2)}',
+                              '₱${((_listingData!['price_cents'] ?? 0) / 100).toStringAsFixed(2)}',
                               style: TextStyle(
                                 color: theme.primaryColor,
                                 fontWeight: FontWeight.bold,
@@ -173,25 +229,54 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           ],
                         ),
                       ),
-                      BouncingButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CheckoutScreen(listing: widget.room.listing!),
-                            ),
-                          );
-                        },
-                        child: const Text('Buy Now', style: TextStyle(fontSize: 12)),
-                      ),
+                      if (currentUserId != _listingData!['seller_id'])
+                        BouncingButton(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => CheckoutScreen(listing: _listingData!),
+                              ),
+                            );
+                          },
+                          child: const Text('Buy Now', style: TextStyle(fontSize: 12)),
+                        ),
                     ],
                   ),
                 ),
               ),
             ),
           ],
+
+          // Safety Disclaimer Banner
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            color: isDark ? Colors.amber.withValues(alpha: 0.1) : Colors.amber.withValues(alpha: 0.15),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  LucideIcons.shieldAlert,
+                  size: 20,
+                  color: isDark ? Colors.amber[300] : Colors.amber[800],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    "For your safety and to be eligible for TugTog's Dispute Protection, all payments must go through the app. Transactions made outside the platform are strictly not honored.",
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.amber[200] : Colors.amber[900],
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
 
           // Realtime Message Stream
           Expanded(
@@ -308,7 +393,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     BouncingButton(
                       key: const Key('make_offer_button'),
                       onPressed: () {
-                        final listing = widget.room.listing;
+                        final listing = _listingData;
                         if (listing != null) {
                           _showOfferDialog(context, listing['price_cents'] ?? 0);
                         }

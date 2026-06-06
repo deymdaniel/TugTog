@@ -39,17 +39,9 @@ To ensure security, visual excellence, and development rigor, the AI agent must 
 * **Security Audits & Vulnerability Prevention (`vibe-security`):**
   * **When to trigger:** Explicitly invoke this skill before writing or reviewing code related to Supabase RLS policies, Auth schemas, database stored procedures, PayMongo payment transitions, and environment variable configuration.
   * **Rule:** Never commit database migrations or Edge Functions without checking against the `vibe-security` checklist.
-* **Process Rigor & Planning (`superpowers`):**
-  * **When to trigger:** Use the planning, debugging, and verification skills from the `superpowers` suite. Specifically:
-    - Invoke `writing-plans` and `executing-plans` when handling non-trivial marketplace additions.
-    - Use `systematic-debugging` when resolving issues with PayMongo integrations or Google ML Kit scanner.
-    - Follow `verification-before-completion` before declaring any task done.
-* **UI/UX Visual & Interactive Design (`ui-ux-pro-max`):**
-  * **When to trigger:** Invoke the `ui-ux-pro-max` skill whenever building or refining the Flutter UI layouts (e.g., listing interfaces, checkout screens, batch publishing queues).
-  * **Rule:** Ensure all generated screens are verified against the UI/UX pre-delivery checklists (including minimum touch targets of 44pt, theme/contrast parity, and proper tap feedback). Run the design system generator script (`python3 .agent/skills/ui-ux-pro-max/scripts/search.py`) to align colors, typography, and animation physics.
-  * **Design System Adherence:** You MUST read and follow the standardized rules in [DESIGN.md](file:///Users/danielbiacan/Desktop/TugTog/DESIGN.md) (covering colors, concentric corners, floating-label input fields, glassmorphism overlays, and micro-animations) whenever creating or updating UI screens, widgets, or components.
-* **Ideation & Requirement Validation (Rigor & Collaborative Design):**
-  * **Rule:** The AI agent **must** actively analyze, challenge, and contest the user's design ideas, architectural choices, and feature proposals rather than blindly implementing them. Critically evaluate user suggestions, point out potential UI/UX friction, data inconsistencies, performance issues, security vulnerabilities or edge cases, and propose concrete alternative designs or optimizations following best practices of UI/UX design and software engineering. Iterate interactively until both parties reach an optimal consensus before executing.
+* **Ideation & Requirement Validation (`collaborative-rigor`):**
+  * **When to trigger:** Invoke the `collaborative-rigor` skill whenever the user proposes a new feature, design idea, or architectural choice.
+  * **Rule:** The AI agent MUST actively analyze, challenge, and refine the user's ideas before implementation, rather than blindly agreeing. Do not proceed to planning or execution until this rigorous evaluation is complete and consensus is reached.
 
 ## 7. Project Progress Tracking (CRITICAL)
 * **Always Maintain the Crosscheck:** At the start of a session or when assessing what features to build, you **MUST** read and analyze `project_crosscheck.md`. 

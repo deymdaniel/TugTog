@@ -29,6 +29,9 @@ class ListingCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final isSold = listing['is_sold'] as bool? ?? false;
     
+    final String? lockedUntilStr = listing['locked_until'] as String?;
+    final bool isReserved = !isSold && lockedUntilStr != null && DateTime.parse(lockedUntilStr).toLocal().isAfter(DateTime.now());
+    
     final double price = (listing['price_cents'] as int) / 100;
     final imageList = listing['image_urls'] as List?;
     String? rawCoverUrl;
@@ -130,6 +133,29 @@ class ListingCard extends StatelessWidget {
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
                                 letterSpacing: 1.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (isReserved)
+                      Container(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.white24, width: 0.5),
+                            ),
+                            child: const Text(
+                              'RESERVED',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                                letterSpacing: 1.2,
                               ),
                             ),
                           ),

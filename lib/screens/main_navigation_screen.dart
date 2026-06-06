@@ -2,11 +2,13 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'marketplace_feed_screen.dart';
 import 'explore_screen.dart';
+import 'chat_inbox_screen.dart';
 import 'scan_listing_screen.dart';
 import 'profile_screen.dart';
 
@@ -24,6 +26,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late PageController _pageController;
   final GlobalKey<ExploreScreenState> _exploreKey = GlobalKey<ExploreScreenState>();
   late final List<Widget> _screens;
+  
+  RealtimeChannel? _chatChannel;
+  bool _hasUnreadMessages = false;
 
   @override
   void initState() {
@@ -32,19 +37,73 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _screens = [
       const MarketplaceFeedScreen(),
       ExploreScreen(key: _exploreKey),
+      const ChatInboxScreen(),
       const ProfileScreen(),
     ];
+    
+    _checkUnreadMessages();
+    _subscribeToChatUpdates();
   }
 
   @override
   void dispose() {
     _pageController.dispose();
+    _chatChannel?.unsubscribe();
     super.dispose();
   }
 
+  Future<void> _checkUnreadMessages() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) return;
+    
+    try {
+      final response = await SupabaseService.instance.client
+          .from('chat_rooms')
+          .select('unread_buyer_count, unread_seller_count, buyer_id, seller_id')
+          .or('buyer_id.eq.${user.id},seller_id.eq.${user.id}');
+      
+      bool hasUnread = false;
+      for (var room in response) {
+        if (room['buyer_id'] == user.id && (room['unread_buyer_count'] ?? 0) > 0) {
+          hasUnread = true;
+          break;
+        }
+        if (room['seller_id'] == user.id && (room['unread_seller_count'] ?? 0) > 0) {
+          hasUnread = true;
+          break;
+        }
+      }
+      
+      if (mounted) {
+        setState(() {
+          _hasUnreadMessages = hasUnread;
+        });
+      }
+    } catch (e) {
+      // Ignore
+    }
+  }
+
+  void _subscribeToChatUpdates() {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) return;
+
+    _chatChannel = SupabaseService.instance.client
+        .channel('public:chat_rooms_nav')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'chat_rooms',
+          callback: (payload) {
+            _checkUnreadMessages(); 
+          },
+        )
+        .subscribe();
+  }
+
   void _handleSlide(Offset localPosition, double width) {
-    final segmentWidth = width / 3;
-    int newIndex = (localPosition.dx / segmentWidth).floor().clamp(0, 2);
+    final segmentWidth = width / 4;
+    int newIndex = (localPosition.dx / segmentWidth).floor().clamp(0, 3);
 
     if (_currentIndex == newIndex && newIndex == 1) {
       _exploreKey.currentState?.resetFilters();
@@ -81,6 +140,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 setState(() {
                   _currentIndex = index;
                 });
+                
+                // If we enter the inbox, immediately optimistically clear the badge
+                if (index == 2) {
+                  setState(() {
+                    _hasUnreadMessages = false;
+                  });
+                } else {
+                  _checkUnreadMessages();
+                }
               }
             },
             children: _screens,
@@ -118,7 +186,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         ),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
-                            final itemWidth = constraints.maxWidth / 3;
+                            final itemWidth = constraints.maxWidth / 4;
                             final activeBgColor = isDark
                                 ? AppColors.darkPrimary.withOpacity(0.2)
                                 : AppColors.primary.withOpacity(0.12);
@@ -160,7 +228,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     children: [
                                       _buildNavItem(0, LucideIcons.home, 'Home', isDark),
                                       _buildNavItem(1, LucideIcons.compass, 'Explore', isDark),
-                                      _buildNavItem(2, LucideIcons.user, 'Profile', isDark),
+                                      _buildNavItem(2, LucideIcons.messageCircle, 'Inbox', isDark, hasBadge: _hasUnreadMessages),
+                                      _buildNavItem(3, LucideIcons.user, 'Profile', isDark),
                                     ],
                                   ),
                                 ],
@@ -265,7 +334,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label, bool isDark) {
+  Widget _buildNavItem(int index, IconData icon, String label, bool isDark, {bool hasBadge = false}) {
     final isSelected = _currentIndex == index;
     final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final inactiveColor = isDark
@@ -292,10 +361,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,
                 builder: (context, value, child) {
-                  return Icon(
-                    icon,
-                    color: Color.lerp(inactiveColor, activeColor, value),
-                    size: 22.0 + (value * 2.0),
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        icon,
+                        color: Color.lerp(inactiveColor, activeColor, value),
+                        size: 22.0 + (value * 2.0),
+                      ),
+                      if (hasBadge)
+                        Positioned(
+                          top: -2,
+                          right: -4,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: Colors.redAccent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   );
                 },
               ),
@@ -317,3 +404,4 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 }
+

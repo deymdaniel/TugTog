@@ -14,6 +14,9 @@ import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/media_type_selector.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
+import 'package:tugtog/widgets/notification_bell.dart';
+import 'notifications_screen.dart';
+import 'favorites_screen.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
   const MarketplaceFeedScreen({super.key});
@@ -95,8 +98,20 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     setState(() {
       if (isAlreadyFavorited) {
         _favoritedIds.remove(listingId);
+        for (var l in _listings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+        }
+        for (var l in _staffPicks) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+        }
       } else {
         _favoritedIds.add(listingId);
+        for (var l in _listings) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+        }
+        for (var l in _staffPicks) {
+          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+        }
       }
     });
 
@@ -125,8 +140,20 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
       setState(() {
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
+          for (var l in _listings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
+          for (var l in _staffPicks) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         } else {
           _favoritedIds.remove(listingId);
+          for (var l in _listings) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
+          for (var l in _staffPicks) {
+            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
       });
       if (mounted) {
@@ -142,10 +169,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
       final client = SupabaseService.instance.client;
       final staffResponse = await client
           .from('listings')
-          .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
+          .select('*, profiles:seller_id(username, avatar_url)')
           .eq('is_sold', false)
           .eq('is_staff_pick', true)
-          .or('locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}')
           .order('created_at', ascending: false)
           .limit(10);
       
@@ -173,12 +199,11 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     try {
       final client = SupabaseService.instance.client;
       
-      // Fetch only unsold and unlocked listings (using UTC timestamp checking)
+      // Fetch only unsold listings (reserved items stay visible for waitlist feature)
       var query = client
           .from('listings')
-          .select('*, profiles:seller_id(username, avatar_url), favorites(count)')
-          .eq('is_sold', false)
-          .or('locked_until.is.null,locked_until.lt.${DateTime.now().toUtc().toIso8601String()}');
+          .select('*, profiles:seller_id(username, avatar_url)')
+          .eq('is_sold', false);
 
       if (_selectedMediaType != 'All') {
         query = query.eq('media_type', _selectedMediaType);
@@ -218,33 +243,25 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.zap, color: Colors.white, size: 16),
-            ),
-            const SizedBox(width: 8),
-            const Text('Browse', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
-          ],
-        ),
+        title: const Text('Browse', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.heart, size: 24),
             onPressed: () {
-              Navigator.pushNamed(context, '/likes');
+              final user = SupabaseService.instance.client.auth.currentUser;
+              if (user == null) {
+                AuthBottomSheet.show(context);
+              } else {
+                Navigator.push(
+                  context,
+                  isIOS
+                      ? CupertinoPageRoute(builder: (context) => const FavoritesScreen())
+                      : MaterialPageRoute(builder: (context) => const FavoritesScreen()),
+                );
+              }
             },
           ),
-          IconButton(
-            icon: const Icon(LucideIcons.bell, size: 24),
-            onPressed: () {
-              Navigator.pushNamed(context, '/notifications');
-            },
-          ),
+          const NotificationBell(),
           const SizedBox(width: 8),
         ],
       ),
@@ -367,12 +384,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                                     final listingId = l['id'] as String;
                                     final isFavorited = _favoritedIds.contains(listingId);
                                     
-                                    int favoriteCount = 0;
-                                    final favoritesData = l['favorites'];
-                                    if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
-                                      favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-                                    }
-                                    if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+                                    int favoriteCount = l['favorite_count'] as int? ?? 0;
 
                                     return Container(
                                       width: 170,
@@ -439,12 +451,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                                       final listingId = l['id'] as String;
                                       final isFavorited = _favoritedIds.contains(listingId);
                                       
-                                      int favoriteCount = 0;
-                                      final favoritesData = l['favorites'];
-                                      if (favoritesData != null && favoritesData is List && favoritesData.isNotEmpty) {
-                                        favoriteCount = favoritesData[0]['count'] as int? ?? 0;
-                                      }
-                                      if (isFavorited && favoriteCount == 0) favoriteCount = 1;
+                                      int favoriteCount = l['favorite_count'] as int? ?? 0;
 
                                       return ListingCard(
                                         listing: l,

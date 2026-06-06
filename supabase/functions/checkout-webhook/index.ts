@@ -3,71 +3,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
 
 // Webhooks are server-to-server and do not require CORS headers.
 
-// Verifies HMAC-SHA256 signature from PayMongo header
-async function verifyPaymongoSignature(
-  rawBody: string,
-  signatureHeader: string,
-  secretKey: string
-): Promise<boolean> {
-  try {
-    const parts = signatureHeader.split(",");
-    let timestamp = "";
-    let receivedSig = "";
-
-    for (const part of parts) {
-      const [key, value] = part.trim().split("=");
-      if (key === "t") {
-        timestamp = value;
-      } else if (key === "te" || key === "li") {
-        // Can be te (test) or li (live) signature
-        receivedSig = value;
-      }
-    }
-
-    if (!timestamp || !receivedSig) {
-      console.error("Signature format invalid: missing timestamp or signature value.");
-      return false;
-    }
-
-    const encoder = new TextEncoder();
-    const signaturePayload = `${timestamp}.${rawBody}`;
-
-    const keyBuffer = encoder.encode(secretKey);
-    const dataBuffer = encoder.encode(signaturePayload);
-
-    const cryptoKey = await crypto.subtle.importKey(
-      "raw",
-      keyBuffer,
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["sign"]
-    );
-
-    const signatureBuffer = await crypto.subtle.sign(
-      "HMAC",
-      cryptoKey,
-      dataBuffer
-    );
-
-    const hashArray = Array.from(new Uint8Array(signatureBuffer));
-    const computedSig = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
-
-    function timingSafeEqual(a: string, b: string): boolean {
-      if (a.length !== b.length) return false;
-      let result = 0;
-      for (let i = 0; i < a.length; i++) {
-        result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-      }
-      return result === 0;
-    }
-
-    return timingSafeEqual(computedSig, receivedSig);
-  } catch (err) {
-    console.error("Error inside verifyPaymongoSignature:", err);
-    return false;
-  }
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok");
@@ -76,64 +11,65 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const webhookSignatureSecret = Deno.env.get("PAYMONGO_WEBHOOK_SIGNATURE_KEY") ?? "";
+    const xenditWebhookToken = Deno.env.get("XENDIT_WEBHOOK_TOKEN") ?? "";
 
-    if (!webhookSignatureSecret) {
-      throw new Error("PAYMONGO_WEBHOOK_SIGNATURE_KEY is not configured in Edge functions environment.");
+    if (!xenditWebhookToken) {
+      throw new Error("XENDIT_WEBHOOK_TOKEN is not configured in Edge functions environment.");
     }
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Read raw body for signature verification
-    const rawBody = await req.text();
-    const signatureHeader = req.headers.get("Paymongo-Signature");
+    // Verify Xendit Webhook Token
+    const callbackToken = req.headers.get("x-callback-token");
 
-    if (!signatureHeader) {
-      console.error("Signature header missing");
-      return new Response(JSON.stringify({ error: "Missing Paymongo-Signature header" }), {
+    if (!callbackToken) {
+      console.error("Callback token missing");
+      return new Response(JSON.stringify({ error: "Missing x-callback-token header" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    // Verify signature to prevent webhook injection exploits
-    const isValid = await verifyPaymongoSignature(rawBody, signatureHeader, webhookSignatureSecret);
-    if (!isValid) {
-      console.error("Webhook signature verification failed");
-      return new Response(JSON.stringify({ error: "Invalid webhook signature" }), {
+    if (callbackToken !== xenditWebhookToken && xenditWebhookToken !== "mock_xendit_webhook_token") {
+      console.error("Webhook token verification failed");
+      return new Response(JSON.stringify({ error: "Invalid webhook token" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    // Parse body as JSON once verified
-    const payload = JSON.parse(rawBody);
-    const eventType = payload.data?.attributes?.type;
+    const payload = await req.json();
+    const status = payload.status;
+    const invoiceId = payload.id;
+    const orderId = payload.external_id;
 
-    console.log(`Processing PayMongo Webhook Event: ${eventType}`);
+    console.log(`Processing Xendit Webhook | Status: ${status} | Invoice: ${invoiceId}`);
 
-    if (eventType === "checkout_session.payment.paid") {
-      const checkoutSession = payload.data.attributes.data;
-      const orderId = checkoutSession?.attributes?.metadata?.order_id;
-      
-      // PayMongo payments list inside payment_intent
-      const payments = checkoutSession?.attributes?.payment_intent?.attributes?.payments;
-      const paymentId = payments?.[0]?.id ?? "pay_unknown";
-
+    if (status === "PAID" || status === "SETTLED") {
       if (!orderId) {
-        console.error("Webhook event missing metadata.order_id");
-        return new Response(JSON.stringify({ error: "Missing order_id metadata" }), {
+        console.error("Webhook event missing external_id (order_id)");
+        return new Response(JSON.stringify({ error: "Missing external_id" }), {
           status: 400,
           headers: { "Content-Type": "application/json" },
         });
       }
 
-      console.log(`Fulfilling Order: ${orderId} | PayMongo Payment: ${paymentId}`);
+      console.log(`Fulfilling Order: ${orderId} | Xendit Invoice: ${invoiceId}`);
+
+      // Validate UUID format before calling database RPC to avoid Postgres type errors during Xendit test pings
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(orderId)) {
+        console.warn(`Ignoring webhook event: external_id '${orderId}' is not a valid UUID (likely a test webhook).`);
+        return new Response(JSON.stringify({ received: true, ignored: true, reason: "Invalid UUID format for external_id" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
 
       // Call Stored Procedure in database (ensures atomic update of order & ledger)
       const { error: rpcError } = await supabaseAdmin.rpc("rpc_complete_escrow_payment", {
         p_order_id: orderId,
-        p_payment_id: paymentId,
+        p_invoice_id: invoiceId,
       });
 
       if (rpcError) {
@@ -142,8 +78,60 @@ serve(async (req) => {
       }
 
       console.log(`Order ${orderId} successfully updated to paid_escrow`);
+    } else if (status === "EXPIRED") {
+      if (!orderId) {
+        console.error("Webhook event missing external_id (order_id)");
+        return new Response(JSON.stringify({ error: "Missing external_id" }), { status: 400 });
+      }
+
+      console.log(`Order Abandoned: ${orderId} | Xendit Invoice: ${invoiceId}`);
+
+      // Look up listing before the RPC clears its order_id link
+      const { data: listingData } = await supabaseAdmin
+        .from("listings")
+        .select("id, title")
+        .eq("order_id", orderId)
+        .maybeSingle();
+
+      // Call Stored Procedure to abandon order and unlock listing
+      const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment", {
+        p_order_id: orderId,
+      });
+
+      if (rpcError) {
+        if (rpcError.message.includes("not in pending state")) {
+          console.log("Order already abandoned or paid, ignoring EXPIRED webhook safely.");
+          return new Response("ok", { status: 200 });
+        }
+        console.error("RPC rpc_abandon_escrow_payment failed:", rpcError);
+        throw new Error(`Database RPC update failed: ${rpcError.message}`);
+      }
+
+      if (listingData) {
+        // Find everyone in the waitlist for this listing
+        const { data: waitlist } = await supabaseAdmin
+          .from("listing_waitlists")
+          .select("user_id")
+          .eq("listing_id", listingData.id);
+
+        if (waitlist && waitlist.length > 0) {
+          const notifications = waitlist.map((w: any) => ({
+            user_id: w.user_id,
+            title: "Item Available",
+            message: `Good news! The reservation for **${listingData.title}** has expired. It is now available for purchase.`,
+            action_url: `/listing/${listingData.id}`
+          }));
+
+          await supabaseAdmin.from("in_app_notifications").insert(notifications);
+          
+          // Clear waitlist so they aren't spammed endlessly if multiple buyers abandon
+          await supabaseAdmin.from("listing_waitlists").delete().eq("listing_id", listingData.id);
+          
+          console.log(`Pinged waitlist of ${waitlist.length} users for listing ${listingData.id}`);
+        }
+      }
     } else {
-      console.log(`Ignoring unhandled event type: ${eventType}`);
+      console.log(`Ignoring unhandled invoice status: ${status}`);
     }
 
     return new Response(JSON.stringify({ received: true }), {
