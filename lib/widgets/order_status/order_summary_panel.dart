@@ -52,10 +52,11 @@ class OrderSummaryPanel extends StatelessWidget {
               return const Text('No items found.', style: TextStyle(color: Colors.grey));
             }
 
-            return Column(
-              children: listings.map((listing) {
-                final coverUrl = (listing['images'] as List).isNotEmpty ? listing['images'][0] : null;
-                return Padding(
+              return Column(
+                children: listings.map((listing) {
+                  final images = listing['images'] as List<dynamic>? ?? [];
+                  final coverUrl = images.isNotEmpty ? images[0] : null;
+                  return Padding(
                   padding: const EdgeInsets.only(bottom: 12.0),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
