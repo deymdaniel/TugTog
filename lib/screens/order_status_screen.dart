@@ -11,6 +11,7 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tugtog/widgets/dispute_bottom_sheet.dart';
 import 'package:tugtog/widgets/order_status/order_summary_panel.dart';
+import 'package:tugtog/widgets/order_status/status_stepper.dart';
 import 'main_navigation_screen.dart';
 
 class OrderStatusScreen extends StatefulWidget {
@@ -49,107 +50,7 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
     super.dispose();
   }
 
-  Widget _buildStepIndicator(String currentStatus, bool isDark) {
-    // Escrow steps list: pending_payment -> paid_escrow -> shipped -> delivered -> completed
-    final steps = [
-      {'status': 'pending_payment', 'label': 'Checkout', 'icon': LucideIcons.shoppingBag},
-      {'status': 'paid_escrow', 'label': 'Escrow Lock', 'icon': LucideIcons.shieldCheck},
-      {'status': 'shipped', 'label': 'Shipped', 'icon': LucideIcons.truck},
-      {'status': 'delivered', 'label': 'Delivered', 'icon': LucideIcons.packageCheck},
-      {'status': 'completed', 'label': 'Completed', 'icon': LucideIcons.checkCircle2},
-    ];
 
-    int currentIndex = steps.indexWhere((s) => s['status'] == currentStatus);
-    if (currentIndex == -1) {
-      if (currentStatus == 'disputed') currentIndex = 3; // Position at dispute
-      if (currentStatus == 'refunded') currentIndex = 4; // Position at refunded
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: List.generate(steps.length, (index) {
-          final step = steps[index];
-          final isCompleted = currentIndex >= index;
-          final isActive = step['status'] == currentStatus;
-
-          Color indicatorColor;
-          if (isActive) {
-            indicatorColor = isDark ? AppColors.darkPrimary : AppColors.primary;
-          } else if (isCompleted) {
-            indicatorColor = const Color(0xFF10B981);
-          } else {
-            indicatorColor = isDark ? Colors.white24 : Colors.black12;
-          }
-
-          return Expanded(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 2,
-                        color: index == 0
-                            ? Colors.transparent
-                            : (currentIndex >= index
-                                ? const Color(0xFF10B981)
-                                : (isDark ? Colors.white12 : Colors.black12)),
-                      ),
-                    ),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? indicatorColor.withOpacity(0.12)
-                            : (isCompleted ? const Color(0xFF10B981).withOpacity(0.1) : Colors.transparent),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: indicatorColor,
-                          width: isActive ? 2 : 1.5,
-                        ),
-                      ),
-                      child: Icon(
-                        step['icon'] as IconData,
-                        size: 14,
-                        color: indicatorColor,
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
-                        height: 2,
-                        color: index == steps.length - 1
-                            ? Colors.transparent
-                            : (currentIndex > index
-                                ? const Color(0xFF10B981)
-                                : (isDark ? Colors.white12 : Colors.black12)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  step['label'] as String,
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: isActive || isCompleted ? FontWeight.bold : FontWeight.normal,
-                    color: isActive
-                        ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                        : (isCompleted
-                            ? const Color(0xFF10B981)
-                            : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary)),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
-      ),
-    );
-  }
 
   Future<void> _confirmOrderReceived(BuildContext context, String orderId) async {
     final confirmed = await showDialog<bool>(
@@ -726,7 +627,7 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
           return Column(
             children: [
               // Stepper indicator header
-              _buildStepIndicator(status, isDark),
+              StatusStepper(currentStatus: status, isDark: isDark),
               const Divider(),
 
               Expanded(
