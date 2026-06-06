@@ -9,6 +9,8 @@ import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:tugtog/widgets/dispute_bottom_sheet.dart';
+import 'package:tugtog/widgets/order_status/order_summary_panel.dart';
 import 'main_navigation_screen.dart';
 
 class OrderStatusScreen extends StatefulWidget {
@@ -265,14 +267,16 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              isExpired
-                  ? 'Your lock on this item has expired. The order will be cancelled shortly.'
-                  : 'Please complete the payment. If you accidentally closed the browser, you can resume below.',
+              isSeller
+                  ? 'The buyer is currently completing the payment. Please wait.'
+                  : (isExpired
+                      ? 'Your lock on this item has expired. The order will be cancelled shortly.'
+                      : 'Please complete the payment. If you accidentally closed the browser, you can resume below.'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.grey, fontSize: 13),
             ),
             const SizedBox(height: 24),
-            if (!isExpired && checkoutUrl != null)
+            if (isBuyer && !isExpired && checkoutUrl != null)
               SizedBox(
                 width: double.infinity,
                 child: BouncingButton(
@@ -296,7 +300,8 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                 ),
               ),
             const SizedBox(height: 12),
-            SizedBox(
+            if (isBuyer)
+              SizedBox(
               width: double.infinity,
               child: BouncingButton(
                 onPressed: _isCancelling
@@ -486,28 +491,18 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                   ],
                 ),
               ),
-            if (isBuyer) ...[
-              const SizedBox(height: 16),
-              BouncingButton(
-                onPressed: _isCompleting ? null : () => _confirmOrderReceived(context, order['id']),
-                backgroundColor: const Color(0xFF10B981),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                borderRadius: 100,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _isCompleting 
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(LucideIcons.checkCircle, color: Colors.white, size: 20),
-                    const SizedBox(width: 8),
-                    Text(_isCompleting ? 'Finalizing...' : 'Order Received', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-            ],
           ],
         );
       case 'delivered':
+        final deliveryTime = order['delivered_at'] != null ? DateTime.parse(order['delivered_at']) : DateTime.parse(order['updated_at']);
+        final localDelivery = deliveryTime.toLocal();
+        final releaseTime = localDelivery.add(const Duration(hours: 48));
+        final remaining = releaseTime.difference(DateTime.now());
+        
+        final isExpired = remaining.isNegative;
+        final hours = remaining.inHours.clamp(0, 48).toString().padLeft(2, '0');
+        final mins = (remaining.inMinutes % 60).clamp(0, 59).toString().padLeft(2, '0');
+
         return Column(
           children: [
             const Icon(LucideIcons.packageCheck, size: 48, color: Colors.indigo),
@@ -517,13 +512,52 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'The 48-hour review period has begun. Please inspect your item and confirm completion or raise a dispute if it skips.',
+            Text(
+              isExpired
+                  ? (isBuyer 
+                      ? 'The inspection period has ended. The escrow funds will auto-release to the seller shortly.'
+                      : 'The inspection period has ended. Your escrow payout will be released shortly.')
+                  : (isBuyer
+                      ? 'You have 48 hours to inspect your item before funds are released to the seller.'
+                      : 'Awaiting buyer inspection. Your funds will auto-release in 48 hours, or sooner if the buyer marks the order as received.'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
             ),
+            if (!isExpired && isBuyer) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.clock, size: 16, color: Colors.grey),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Auto-release in $hours\h $mins\m',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Row(
+                children: [
+                  Icon(LucideIcons.lightbulb, size: 16, color: Color(0xFFF59E0B)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tip: Record a quick unboxing video just in case you need to file a return.',
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 24),
-            if (isBuyer)
+            if (isBuyer) ...[
               BouncingButton(
                 onPressed: _isCompleting ? null : () => _confirmOrderReceived(context, order['id']),
                 backgroundColor: const Color(0xFF10B981),
@@ -540,6 +574,29 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+              BouncingButton(
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (context) => DisputeBottomSheet(orderId: order['id']),
+                  );
+                },
+                backgroundColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: const Text(
+                  'File a Dispute',
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                    decoration: TextDecoration.underline,
+                    decorationColor: Colors.red,
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       case 'completed':
@@ -684,57 +741,8 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                         _buildStatusContent(status, order, isDark, context),
                         const SizedBox(height: 40),
 
-                        // Order Detail Summary cardless block
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Divider(color: isDark ? Colors.white12 : Colors.black12, height: 32),
-                            const Text(
-                              'ORDER DETAILS',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 1.0, color: Colors.grey),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('Order ID', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                                Expanded(
-                                  child: Text(
-                                    order['id'],
-                                    textAlign: TextAlign.end,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 13, fontFamily: 'monospace', color: isDark ? Colors.white : Colors.black),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('Date Created', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                                Text(
-                                  DateTime.parse(order['created_at'])
-                                      .toLocal()
-                                      .toString()
-                                      .substring(0, 16),
-                                  style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('Total Locked', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                                Text(
-                                  '₱${((order['total_price_cents'] as int) / 100).toStringAsFixed(2)}',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : Colors.black),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        // Order Summary Panel (Items + Breakdown)
+                        OrderSummaryPanel(order: order, isDark: isDark),
                       ],
                     ),
                   ),
