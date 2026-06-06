@@ -86,8 +86,11 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TRANSACTION STATUS'),
-        automaticallyImplyLeading: false, // Prevent going back while paying
+        title: const Text(
+          'ORDER TRACKER',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0),
+        ),
+        centerTitle: true,
       ),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: _orderStream,

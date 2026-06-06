@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
 
 class OrderSummaryPanel extends StatelessWidget {
@@ -69,7 +70,10 @@ class OrderSummaryPanel extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                           image: coverUrl != null
                               ? DecorationImage(
-                                  image: NetworkImage(coverUrl),
+                                  image: CachedNetworkImageProvider(
+                                    coverUrl,
+                                    headers: SupabaseService.instance.authHeaders,
+                                  ),
                                   fit: BoxFit.cover,
                                 )
                               : null,
