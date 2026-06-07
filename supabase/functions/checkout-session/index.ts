@@ -503,7 +503,11 @@ serve(async (req) => {
       console.log("Using mock Xendit key: returning mock invoice.");
       checkoutUrl = `https://mock.xendit.co/checkout/mock_invoice_${order.id}`;
     } else {
-      const redirectBase = `${url.origin}${url.pathname}`;
+      const forwardedHost = req.headers.get("x-forwarded-host");
+      const forwardedProto = req.headers.get("x-forwarded-proto");
+      const host = forwardedHost || url.host;
+      const protocol = forwardedProto || url.protocol.replace(':', '');
+      const redirectBase = `${protocol}://${host}${url.pathname}`;
       
       const payload = {
         external_id: order.id,
@@ -558,6 +562,15 @@ serve(async (req) => {
 
     // Save the checkout URL to the order so it can be resumed
     await supabaseAdmin.from("orders").update({ checkout_url: checkoutUrl }).eq("id", order.id);
+
+    if (chatRoom) {
+      await supabaseAdmin.from("messages").insert({
+        room_id: chatRoom.id,
+        sender_id: user.id,
+        content: "⏳ Buyer is completing payment via Xendit. Listing locked for 10 minutes.",
+        is_system: true
+      });
+    }
 
     return new Response(JSON.stringify({ checkout_url: checkoutUrl, order_id: order.id }), {
       status: 200,
