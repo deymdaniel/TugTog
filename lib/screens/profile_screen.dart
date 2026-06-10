@@ -11,7 +11,7 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
-import 'package:tugtog/widgets/guest_profile_view.dart';
+import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/screens/settings_screen.dart';
 import 'package:tugtog/screens/reviews_screen.dart';
@@ -766,7 +766,31 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     }
 
     // Unauthenticated fallback
-    return const GuestProfileView();
+    return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      appBar: AppBar(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text(
+          'PROFILE',
+          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+        ),
+      ),
+      body: Center(
+        child: EmptyStateView(
+          icon: LucideIcons.user,
+          title: 'Sign In Required',
+          message: 'Create an account to track orders, save your favorite listings, and start selling your media.',
+          buttonText: 'Log In',
+          onButtonPressed: () {
+            AuthBottomSheet.show(context, onSuccess: () {
+              _fetchProfileData();
+            });
+          },
+        ),
+      ),
+    );
   }
 
   Widget _buildStarRating(double rating) {

@@ -124,7 +124,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     final sellerId = _listingData['seller_id'];
     if (user == null || sellerId == null || _isSelfSeller) {
       if (user == null && mounted) {
-        AuthBottomSheet.show(context);
+        AuthBottomSheet.show(context, isSignUp: true);
       }
       return;
     }
@@ -240,7 +240,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context);
+      AuthBottomSheet.show(context, isSignUp: true);
       return;
     }
 
@@ -279,7 +279,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   Future<void> _joinWaitlist() async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context, onSuccess: _joinWaitlist);
+      AuthBottomSheet.show(context, isSignUp: true, onSuccess: _joinWaitlist);
       return;
     }
 
@@ -845,7 +845,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                           }
 
                           if (user == null) {
-                            AuthBottomSheet.show(context, onSuccess: navigateToCheckout);
+                            AuthBottomSheet.show(context, isSignUp: true, onSuccess: navigateToCheckout);
                             return;
                           }
                           
@@ -887,7 +887,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     onPressed: () async {
                       final user = SupabaseService.instance.client.auth.currentUser;
                       if (user == null) {
-                        AuthBottomSheet.show(context);
+                        AuthBottomSheet.show(context, isSignUp: true);
                         return;
                       }
 

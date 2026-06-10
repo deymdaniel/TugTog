@@ -26,8 +26,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [20260531000000_security_remediation.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260531000000_security_remediation.sql), [20260603000000_security_audit_fixes.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260603000000_security_audit_fixes.sql), [20260604000001_security_audit_self_interaction.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604000001_security_audit_self_interaction.sql)
 - [x] **Chat & Messaging Schema Setup**: Created `chat_rooms` and `messages` tables, triggers for updating room updated_at timestamps, security check triggers, and robust Row-Level Security (RLS) policies.
   - *Location*: [20260604154100_add_chat_and_messaging.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604154100_add_chat_and_messaging.sql)
-- [ ] **Dispute Video Expiry Script**: Edge Function scheduled to permanently delete dispute video files from `disputes` storage bucket exactly 7 days after dispute reaches terminal resolution.
-  - *Location*: ⏳ PENDING
+- `[x]` **Dispute Video Expiry Script**: Edge Function scheduled to permanently delete dispute video files from `disputes` storage bucket exactly 7 days after dispute reaches terminal resolution.
+  - *Location*: [dispute-cleanup Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/dispute-cleanup/index.ts), [20260607000000_dispute_cleanup_cron.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260607000000_dispute_cleanup_cron.sql)
 
 ---
 
@@ -68,14 +68,18 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [chat_inbox_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_inbox_screen.dart), [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
 - [x] Buyer Escrow Release UI: "Order Received" button allowing the buyer to formally accept the item and transition the order to `completed`.
   - *Location*: [dispatch-lalamove Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/dispatch-lalamove), [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart)
-- `[ ]` **Anti-Fraud Unboxing Continuity UI**: UI prompts showing video specifications to enforce single-take unboxing continuity proof before allowing disputes to proceed.
-  - *Location*: ⏳ PENDING
-- `[ ]` **Client-Side Media Compression**: Integrating `video_compress` to compress buyer dispute videos locally to max 15 seconds at 480p resolution (~3MB max) before uploading.
-  - *Location*: ⏳ PENDING
-- `[ ]` **Buyer Dispute View UI**: Complete dispute submittal form and progress tracker.
+- `[x]` **Anti-Fraud Unboxing Continuity UI**: UI prompts showing video specifications to enforce single-take unboxing continuity proof before allowing disputes to proceed.
+  - *Location*: [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart), [dispute_bottom_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/dispute_bottom_sheet.dart)
+- `[x]` **Client-Side Media Compression**: Integrating `video_compress` to compress buyer dispute videos locally to max 15 seconds at 480p resolution (~3MB max) before uploading.
+  - *Location*: [dispute_bottom_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/dispute_bottom_sheet.dart)
+- `[x]` **Buyer Dispute View UI**: Complete dispute submittal form and progress tracker.
+  - *Location*: [dispute_bottom_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/dispute_bottom_sheet.dart)
+- `[ ]` **Future J&T Integration Schema Evolution**: Add `shipping_method` column to `orders` (with a default of `'lalamove_api'` for backwards compatibility) and conditionally render order status UI for generating waybills vs dispatching riders. *Strategy:* Safe to integrate post-launch because adding a column with a default value does not break existing production rows. The `order_status_screen` has been modularized and uses `courier_name`, so it is ready to handle different couriers dynamically.
   - *Location*: ⏳ PENDING
 - `[ ]` **Seller Partial Refund Interface**: Form for bulk sellers to propose and send partial refunds through the PayMongo escrow split.
   - *Location*: ⏳ PENDING
+- `[x]` **Modular Transaction Status Screen**: Rebuilt `order_status_screen.dart` to use a dynamic scrolling pill stepper, a detailed Order Summary panel (items + fee breakdown), and state-specific widgets (`phase_pending_payment`, `phase_paid_escrow`, `phase_shipped`, `phase_delivered`, `phase_terminal`) for maintainability and future courier extensions.
+  - *Location*: `lib/widgets/order_status/`
 
 ---
 
@@ -140,7 +144,7 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [checkout-session Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-session/index.ts)
 - `[x]` **Anti-Leakage Filtering & Security (Phase 4)**: Implemented robust Regex filtering on the client side to block transmission of phone numbers, payment platforms (GCash/Maya), and social media handles, paired with a permanent Chat Safety Disclaimer UI.
   - *Location*: [supabase_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/supabase_service.dart), [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
-- `[x]` **Chat Engine Upgrade & Inbox Overhaul**: Upgraded `chat_rooms` schema with `last_message` and `unread_count` columns automatically tracked via Postgres triggers. Overhauled Inbox UI with cardless edge-to-edge layout, Sliding Tab Bar (Buying vs Selling), and pull-to-refresh functionality. Added unread notification badge to the bottom navigation bar.
+- `[x]` **Chat Engine Upgrade & Inbox Overhaul**: Upgraded `chat_rooms` schema with `last_message` and `unread_count` columns automatically tracked via Postgres triggers. Overhauled Inbox UI with cardless edge-to-edge layout, Sliding Tab Bar (Buying vs Selling), graceful unauthenticated fallback, and pull-to-refresh functionality. Added unread notification badge to the bottom navigation bar.
   - *Location*: [20260605080306_add_chat_room_stats.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260605080306_add_chat_room_stats.sql), [chat_inbox_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_inbox_screen.dart), [main_navigation_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/main_navigation_screen.dart)
 
 ---
@@ -156,4 +160,19 @@ This checklist tracks the implementation status of features and systems defined 
 - `[x]` **User Management of Payment**: Allow the buyer to cleanly cancel their order early on the app to free up the listing or resume their payment within the 10-minute window via the `cancel-order` Edge Function.
   - *Location*: [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart), [cancel-order Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/cancel-order/index.ts)
 - `[ ]` **Notification Cleanup TTL**: Create an automated Server-Side Postgres `pg_cron` or Edge Function to prune `in_app_notifications` older than 30 days to prevent infinite database growth.
+  - *Location*: ⏳ PENDING
+
+---
+
+## 9. Identity & Authentication
+
+- `[x]` **Forgot Password Flow**: In-App Reset using a 6-digit OTP code sent to the user's email.
+  - *Location*: [forgot_password_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/forgot_password_sheet.dart), `supabase_service.dart`
+- `[x]` **Terms of Service & Privacy Policy Consent**: Legal disclaimers presented and agreed to during signup.
+  - *Location*: [auth_bottom_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/auth_bottom_sheet.dart)
+- `[ ]` **Social Login (SSO)**: Apple and Google Sign-In integration for reduced friction.
+  - *Location*: ⏳ PENDING
+- `[ ]` **Email Verification**: Double opt-in before allowing users to buy or sell.
+  - *Location*: ⏳ PENDING
+- `[ ]` **Global Sign-Out**: Option to invalidate sessions across all devices.
   - *Location*: ⏳ PENDING

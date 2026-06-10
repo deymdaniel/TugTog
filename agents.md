@@ -46,3 +46,16 @@ To ensure security, visual excellence, and development rigor, the AI agent must 
 ## 7. Project Progress Tracking (CRITICAL)
 * **Always Maintain the Crosscheck:** At the start of a session or when assessing what features to build, you **MUST** read and analyze `project_crosscheck.md`. 
 * **Always Update the Crosscheck:** When you successfully complete a feature (e.g., database updates, UI creation, edge function deployment), you **MUST** update `project_crosscheck.md` to change its status from `⏳ PENDING` to `✅ COMPLETED` so the user and future agents never lose track of project velocity.
+
+## 8. Production Deployment Safety (CRITICAL)
+This app handles **real money** via Xendit escrow and dispatches **real deliveries** via Lalamove. The consequences of a bad deployment include failed transactions, stuck orders, and lost user trust. Every agent MUST follow these rules:
+
+* **Mandatory Reference Document:** Before writing or proposing ANY database migration, Edge Function change, or RPC modification, you **MUST** read and follow [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md). This is non-negotiable.
+* **Additive-Only Migrations:** Never `DROP`, `RENAME`, or `ALTER TYPE` on existing columns in production tables (`orders`, `listings`, `escrow_ledger`, `messages`, `chat_rooms`, `profiles`, `favorites`, `reviews`). Only add new columns with `DEFAULT` values or `NULL`.
+* **Versioned RPCs:** Never use `CREATE OR REPLACE FUNCTION` on existing financial RPCs (`rpc_complete_escrow_payment`, `rpc_release_escrow_to_seller`, `rpc_abandon_escrow_payment`). Create versioned copies (`_v2`) and migrate callers gradually.
+* **Mandatory Rollback SQL:** Every migration file MUST include a rollback comment at the top documenting how to undo the change. If you cannot write the rollback, do not write the migration.
+* **Financial RPC Checklist:** Every new or modified stored procedure that touches `orders` or `escrow_ledger` MUST include: `SECURITY DEFINER`, `SET search_path = ''`, `SET statement_timeout = '10s'`, `FOR UPDATE` row lock, `auth.uid()` authorization check (where applicable), and state validation via `RAISE EXCEPTION`.
+* **Deployment Order:** Database migrations FIRST → Edge Functions SECOND → Flutter app LAST. Never reverse this order.
+* **Edge Function Response Contracts:** Never remove or rename fields in Edge Function JSON responses. Old Flutter app versions may still depend on them. Only add new fields.
+* **Low-Traffic Deployment Window:** When the user is deploying to production, recommend deploying between 2:00 AM - 5:00 AM Philippine Time.
+* **Emergency Playbook:** If a deployment causes issues, refer to the Emergency Playbook section in `PRODUCTION_DEPLOYMENT.md` for step-by-step recovery procedures.

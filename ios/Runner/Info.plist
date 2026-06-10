@@ -72,5 +72,14 @@
 	<string>TugTog needs photo library access to upload photos of CD and Vinyl spines.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>TugTog needs microphone access to initialize the camera package.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>TugTog needs local network access to connect to the local Supabase database server for development.</string>
 </dict>
 </plist>

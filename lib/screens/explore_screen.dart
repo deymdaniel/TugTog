@@ -1002,6 +1002,7 @@ class ExploreScreenState extends State<ExploreScreen>
             onPressed: () {
               AuthBottomSheet.show(
                 context,
+                isSignUp: true,
                 onSuccess: () {
                   _initData();
                 },

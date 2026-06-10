@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
+import 'package:tugtog/widgets/forgot_password_sheet.dart';
 
 class AuthBottomSheet extends StatefulWidget {
   final VoidCallback? onSuccess;
@@ -128,12 +129,12 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
         child: Container(
           decoration: BoxDecoration(
-            color: (isDark ? AppColors.darkSurface : Colors.white).withOpacity(0.85),
+            color: (isDark ? AppColors.darkSurface : Colors.white).withValues(alpha: 0.85),
             border: Border(
-              top: BorderSide(color: isDark ? Colors.white10 : Colors.black12, width: 1),
+              top: BorderSide(color: isDark ? Colors.white24 : Colors.black12, width: 0.5),
             ),
           ),
           child: SingleChildScrollView(
@@ -289,6 +290,28 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                     ),
                     validator: (val) => val == null || val.length < 8 ? 'Password must be at least 8 characters' : null,
                   ),
+                  if (!_isSignUp) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          ForgotPasswordSheet.show(context, initialEmail: _emailController.text);
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        ),
+                        child: const Text(
+                          'Forgot Password?',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (_isSignUp) ...[
                     const SizedBox(height: 16),
                     TextFormField(
@@ -359,6 +382,17 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
+                  if (_isSignUp) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'By signing up, you agree to our Terms of Service and Privacy Policy.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? Colors.white54 : Colors.black54,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

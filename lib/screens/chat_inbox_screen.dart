@@ -9,6 +9,8 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
+import 'package:tugtog/widgets/auth_bottom_sheet.dart';
+import 'dart:async';
 import 'chat_room_screen.dart';
 
 class ChatInboxScreen extends StatefulWidget {
@@ -25,16 +27,30 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   String? _error;
   int _currentTab = 0; // 0 for Buying, 1 for Selling
   RealtimeChannel? _chatChannel;
+  StreamSubscription<AuthState>? _authStateSubscription;
 
   @override
   void initState() {
     super.initState();
+    _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
+      if (mounted) {
+        setState(() {});
+        if (data.session != null) {
+          _loadRooms();
+        } else {
+          setState(() {
+            _rooms = [];
+          });
+        }
+      }
+    });
     _loadRooms();
     _subscribeToChatUpdates();
   }
 
   @override
   void dispose() {
+    _authStateSubscription?.cancel();
     _chatChannel?.unsubscribe();
     super.dispose();
   }
@@ -62,11 +78,23 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   }
 
   Future<void> _loadRooms() async {
+    final user = SupabaseService.instance.client.auth.currentUser;
+    if (user == null) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
+
     try {
       final getRooms = widget.getRoomsOverride ?? SupabaseService.instance.getChatRooms;
       final rooms = await getRooms();
       if (mounted) {
         setState(() {
+          _error = null;
           _rooms = rooms;
           _isLoading = false;
         });
@@ -185,6 +213,34 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final currentUserId = SupabaseService.instance.client.auth.currentUser?.id;
+
+    if (currentUserId == null) {
+      return Scaffold(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        appBar: AppBar(
+          backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: const Text(
+            'INBOX',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+          ),
+        ),
+        body: Center(
+          child: EmptyStateView(
+            icon: LucideIcons.messageSquare,
+            title: 'Sign In Required',
+            message: 'Create an account to securely chat with buyers and sellers, and track your active orders.',
+            buttonText: 'Log In',
+            onButtonPressed: () {
+              AuthBottomSheet.show(context, onSuccess: () {
+                _loadRooms();
+              });
+            },
+          ),
+        ),
+      );
+    }
 
     final filteredRooms = _rooms.where((room) {
       if (_currentTab == 0) return room.buyerId == currentUserId;

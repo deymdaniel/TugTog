@@ -78,6 +78,28 @@ serve(async (req) => {
       }
 
       console.log(`Order ${orderId} successfully updated to paid_escrow`);
+
+      // Inject system message to the chat room if it exists
+      const { data: listingData } = await supabaseAdmin.from("listings").select("id").eq("order_id", orderId).maybeSingle();
+      const { data: orderData } = await supabaseAdmin.from("orders").select("buyer_id").eq("id", orderId).maybeSingle();
+
+      if (listingData && orderData) {
+        const { data: chatRoom } = await supabaseAdmin
+          .from("chat_rooms")
+          .select("id")
+          .eq("listing_id", listingData.id)
+          .eq("buyer_id", orderData.buyer_id)
+          .maybeSingle();
+
+        if (chatRoom) {
+          await supabaseAdmin.from("messages").insert({
+            room_id: chatRoom.id,
+            sender_id: orderData.buyer_id,
+            content: "✅ Payment secured in Escrow! You may now ship the item.",
+            is_system: true
+          });
+        }
+      }
     } else if (status === "EXPIRED") {
       if (!orderId) {
         console.error("Webhook event missing external_id (order_id)");

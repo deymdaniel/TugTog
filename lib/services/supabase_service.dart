@@ -21,8 +21,8 @@ class SupabaseService {
     } else if (Platform.isAndroid) {
       return 'http://10.0.2.2:54321'; // Android emulator gateway
     } else {
-      // Fallback to host Mac IP for physical iOS devices
-      return 'http://192.168.0.203:54321';
+      // Fallback to host Mac IP/hostname for physical iOS devices
+      return 'http://Daniels-MacBook-Air.local:54321';
     }
   }
 
@@ -299,5 +299,43 @@ class SupabaseService {
         .not('offer_amount_cents', 'is', null);
     
     return (response as List).length;
+  }
+
+  Future<void> requestPasswordReset(String email) async {
+    await client.auth.resetPasswordForEmail(email);
+  }
+
+  Future<void> verifyOtpAndResetPassword(String email, String token, String newPassword) async {
+    // If the user already verified the OTP in a previous attempt (but the password update failed
+    // due to being too weak or matching the old password), they will already have an active session.
+    // We can just update their password directly.
+    final session = client.auth.currentSession;
+    if (session != null && client.auth.currentUser?.email == email) {
+      try {
+        await client.auth.updateUser(UserAttributes(password: newPassword));
+        return; // Success
+      } catch (e) {
+        // If it fails with a password validation error, we want to throw it to the UI.
+        // If it fails for another reason, we fall through and try verifying the OTP again.
+        if (e.toString().contains('different from the old password') || 
+            e.toString().contains('same password') ||
+            e.toString().contains('weak_password') ||
+            e.toString().contains('Password should contain')) {
+          rethrow;
+        }
+      }
+    }
+
+    // Normal flow: verify the 6-digit code. This consumes the code and creates a session.
+    await client.auth.verifyOTP(
+      email: email,
+      token: token,
+      type: OtpType.recovery,
+    );
+
+    // Now that the session is established, update the password.
+    await client.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
   }
 }

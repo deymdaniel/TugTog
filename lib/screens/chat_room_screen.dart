@@ -319,6 +319,30 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     final message = messages[index];
                     final isMe = message.senderId == currentUserId;
 
+                    if (message.isSystem) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              message.content,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white60 : Colors.black54,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
                     if (message.offerAmountCents != null) {
                       return Align(
                         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,

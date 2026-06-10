@@ -277,7 +277,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     }
 
                     if (user == null) {
-                      AuthBottomSheet.show(context, onSuccess: navigateToScan);
+                      AuthBottomSheet.show(context, isSignUp: true, onSuccess: navigateToScan);
                     } else {
                       navigateToScan();
                     }

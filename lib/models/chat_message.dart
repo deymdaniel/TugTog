@@ -4,6 +4,7 @@ class ChatMessage {
   final String senderId;
   final String content;
   final bool isRead;
+  final bool isSystem;
   final DateTime createdAt;
   final int? offerAmountCents;
   final String? offerStatus;
@@ -15,6 +16,7 @@ class ChatMessage {
     required this.senderId,
     required this.content,
     required this.isRead,
+    this.isSystem = false,
     required this.createdAt,
     this.offerAmountCents,
     this.offerStatus,
@@ -28,6 +30,7 @@ class ChatMessage {
       senderId: json['sender_id'] as String,
       content: json['content'] as String,
       isRead: json['is_read'] as bool,
+      isSystem: json['is_system'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
       offerAmountCents: json['offer_amount_cents'] as int?,
       offerStatus: json['offer_status'] as String?,

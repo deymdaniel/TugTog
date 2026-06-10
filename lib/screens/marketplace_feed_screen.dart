@@ -79,7 +79,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context);
+      AuthBottomSheet.show(context, isSignUp: true);
       return;
     }
 
@@ -250,7 +250,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
             onPressed: () {
               final user = SupabaseService.instance.client.auth.currentUser;
               if (user == null) {
-                AuthBottomSheet.show(context);
+                AuthBottomSheet.show(context, isSignUp: true);
               } else {
                 Navigator.push(
                   context,
