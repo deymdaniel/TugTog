@@ -74,21 +74,28 @@ class SupabaseService {
           normalized.add('Funk');
         }
       } else {
-        // Split by spaces and slashes (e.g. "Nu Metal" -> ["Nu", "Metal"], "Hard Rock" -> ["Hard", "Rock"])
-        final parts = str.split(RegExp(r'[\s/]+'));
+        // Do not split by space to preserve multi-word genres like "Melodic Hardcore".
+        // Split by slashes if any (e.g. "Rock/Pop")
+        final parts = str.split('/');
         for (var part in parts) {
-          final cleaned = part.replaceAll(RegExp(r'[^\w&+-]'), '').trim();
+          final cleaned = part.trim();
           if (cleaned.isNotEmpty) {
             String capitalized;
             final cleanedLower = cleaned.toLowerCase();
-            if (cleanedLower == 'r&b') {
+            if (cleanedLower == 'r&b' || cleanedLower == 'r&b / soul') {
               capitalized = 'R&B / Soul';
             } else if (cleanedLower == 'k-pop') {
               capitalized = 'K-Pop';
             } else if (cleanedLower == 'j-pop') {
               capitalized = 'J-Pop';
             } else {
-              capitalized = cleaned[0].toUpperCase() + cleaned.substring(1).toLowerCase();
+              // Title case logic that preserves spaces and hyphens
+              capitalized = cleaned.split(RegExp(r'\s+')).map((w) {
+                return w.split('-').map((sub) {
+                  if (sub.isEmpty) return '';
+                  return sub[0].toUpperCase() + sub.substring(1).toLowerCase();
+                }).join('-');
+              }).join(' ');
             }
             normalized.add(capitalized);
           }
