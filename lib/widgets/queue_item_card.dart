@@ -200,6 +200,42 @@ class QueueItemCard extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
+                        // Media Type Badge
+                        if (item['media_type'] != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: isDark ? Colors.white24 : Colors.black12,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  item['media_type'],
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark ? Colors.white70 : Colors.black87,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        
+                        if (item['media_type'] != null)
+                          Container(
+                            width: 3,
+                            height: 3,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+
                         // Price Chip (Inline Editable)
                         GestureDetector(
                           onTap: onPriceTapped,

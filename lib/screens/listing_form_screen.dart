@@ -21,6 +21,7 @@ class ListingFormScreen extends StatefulWidget {
   final bool? initialDoesSkip;
   final String? initialNotes;
   final List<String>? initialGenres;
+  final String? initialMediaType;
   final List<String>? initialCustomImages;
   final String? initialTitle;
   final String? initialArtist;
@@ -35,6 +36,7 @@ class ListingFormScreen extends StatefulWidget {
     this.initialDoesSkip,
     this.initialNotes,
     this.initialGenres,
+    this.initialMediaType,
     this.initialCustomImages,
     this.initialTitle,
     this.initialArtist,
@@ -63,6 +65,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   ];
   String _conditionGrade = 'Very Good Plus (VG+)';
   String _gradingMethod = 'Visual Grade Only';
+  String _mediaType = 'Vinyl';
   bool? _doesSkip;
 
   List<String> _genres = [];
@@ -120,6 +123,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       if (widget.initialGenres != null) {
         _genres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
       }
+      if (widget.initialMediaType != null) {
+        _mediaType = widget.initialMediaType!;
+      }
       return;
     }
 
@@ -145,6 +151,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       _gradingMethod = widget.initialGradingMethod!;
     }
     _doesSkip = widget.initialDoesSkip;
+    if (widget.initialMediaType != null) {
+      _mediaType = widget.initialMediaType!;
+    }
 
     if (widget.initialGenres != null && widget.initialGenres!.isNotEmpty) {
       _genres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
@@ -363,6 +372,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       'title': _titleController.text.trim(),
       'artist': _artistController.text.trim(),
       'genres': _genres,
+      'media_type': _mediaType,
       'custom_images': customImages.isNotEmpty ? customImages : null,
     });
   }
@@ -614,6 +624,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
           'does_skip': _doesSkip,
           'notes': _notesController.text,
           'genres': _genres,
+          'media_type': _mediaType,
         });
       },
       child: Scaffold(
@@ -850,6 +861,57 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                // Media Type Title
+                _buildSectionHeader('MEDIA TYPE'),
+                const SizedBox(height: 12),
+                
+                // Media Type Selection (Row)
+                Row(
+                  children: ['Vinyl', 'CD'].map((type) {
+                    final isSelected = _mediaType == type;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _mediaType = type);
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : (isDark
+                                      ? Colors.white.withOpacity(0.05)
+                                      : Colors.black.withOpacity(0.03)),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : (isDark ? Colors.white10 : Colors.black12),
+                              ),
+                            ),
+                            child: Text(
+                              type,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark ? Colors.white70 : Colors.black87),
+                                fontWeight:
+                                    isSelected ? FontWeight.bold : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 24),
 
                 // Price Input
                 _buildSleekTextField(

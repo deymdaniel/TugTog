@@ -35,6 +35,8 @@ This checklist tracks the implementation status of features and systems defined 
 
 - `[x]` **On-Device Barcode Scanner**: Integrates `mobile_scanner` (Google ML Kit) to extract barcodes on-device without cloud costs.
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart)
+- `[x]` **Media Format Auto-Detect**: Parses Discogs `format` array during barcode scans to identify CD vs Vinyl automatically, providing visual UI badges and an override dropdown.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [listing_form_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/listing_form_screen.dart)
 - `[x]` **Throttling Queue Isolate**: Sequenced background queues limiting Discogs cold lookups to 1 query per 1.5 seconds to avoid exceeding the 60 requests/minute API limit.
   - *Location*: `discogs_queue_service.dart`
 - `[x]` **Local Queue Persistence**: Sync queue stored in local database/Hive, persisting across application restarts.

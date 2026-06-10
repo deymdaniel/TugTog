@@ -168,6 +168,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       
       final finalTags = SupabaseService.instance.normalizeGenres(combinedTags);
 
+      String mediaType = 'Vinyl';
+      if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
+        final result = response.data!['results'][0];
+        if (result['format'] != null) {
+          final formats = (result['format'] as List).map((e) => e.toString()).toList();
+          if (formats.contains('CD')) {
+            mediaType = 'CD';
+          }
+        }
+      }
+
       setState(() {
         _queuedItems.insert(0, {
           'barcode': response.barcode,
@@ -178,6 +189,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           'grading_method': _scanDefaults?.gradingMethod ?? 'Visual Grade Only',
           'notes': _scanDefaults?.notes,
           'genres': finalTags.isNotEmpty ? finalTags : null,
+          'media_type': mediaType,
         });
       });
 
@@ -1034,6 +1046,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             'title': result['title'],
                                             'artist': result['artist'],
                                             'genres': result['genres'],
+                                            'media_type': result['media_type'],
                                             'custom_images': result['custom_images'],
                                           });
                                         });
@@ -1182,6 +1195,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           initialGenres: item['genres'] != null
                                               ? List<String>.from(item['genres'])
                                               : null,
+                                          initialMediaType: item['media_type'],
                                           initialCustomImages: item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
                                           initialTitle: item['title'],
                                           initialArtist: item['artist'],
@@ -1204,6 +1218,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             item['title'] = result['title'];
                                             item['artist'] = result['artist'];
                                             item['genres'] = result['genres'];
+                                            item['media_type'] = result['media_type'];
                                             item['custom_images'] = result['custom_images'];
                                           });
                                         }
@@ -1292,6 +1307,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                                 initialDoesSkip: item['does_skip'],
                                                 initialNotes: item['notes'],
                                                 initialGenres: item['genres'] != null ? List<String>.from(item['genres']) : null,
+                                                initialMediaType: item['media_type'],
                                                 initialTitle: item['title'],
                                                 initialArtist: item['artist'],
                                                 initialCustomImages: item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
