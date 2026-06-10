@@ -88,6 +88,10 @@ class ExploreScreenState extends State<ExploreScreen>
   ];
   bool _isLoading = true;
   String? _errorMessage;
+  int _currentPage = 0;
+  bool _hasMore = true;
+  bool _isFetchingMore = false;
+  final ScrollController _scrollController = ScrollController();
 
   bool _includeSold = false;
   List<ExploreCrate> _crates = [];
@@ -106,6 +110,7 @@ class ExploreScreenState extends State<ExploreScreen>
     super.initState();
     _initData();
     _fetchListings(showSkeleton: false);
+    _scrollController.addListener(_onScroll);
     _authSubscription = SupabaseService.instance.client.auth.onAuthStateChange
         .listen((data) {
           if (mounted) {
@@ -114,8 +119,27 @@ class ExploreScreenState extends State<ExploreScreen>
         });
   }
 
+  void _onScroll() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
+      if (!_isLoading && !_isFetchingMore && _hasMore && _searchController.text.isNotEmpty) {
+        _loadMoreListings();
+      } else if (!_isLoading && !_isFetchingMore && _hasMore && _isBrowsingGenre) {
+        _loadMoreListings();
+      }
+    }
+  }
+
+  Future<void> _loadMoreListings() async {
+    if (!mounted || !_hasMore) return;
+    setState(() {
+      _isFetchingMore = true;
+    });
+    await _fetchListings(showSkeleton: false, page: _currentPage + 1);
+  }
+
   @override
   void dispose() {
+    _scrollController.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     _authSubscription?.cancel();
@@ -474,12 +498,16 @@ class ExploreScreenState extends State<ExploreScreen>
     }
   }
 
-  Future<void> _fetchListings({bool showSkeleton = true}) async {
+  Future<void> _fetchListings({bool showSkeleton = true, int page = 0}) async {
     if (!mounted) return;
 
     final fetchStart = DateTime.now();
     setState(() {
-      if (showSkeleton) _isLoading = true;
+      if (showSkeleton && page == 0) _isLoading = true;
+      if (page == 0) {
+        _currentPage = 0;
+        _hasMore = true;
+      }
       _errorMessage = null;
     });
 
@@ -498,6 +526,8 @@ class ExploreScreenState extends State<ExploreScreen>
                   : _selectedMediaType,
               'filter_genre': _selectedGenre,
               'include_sold': _includeSold,
+              'p_limit': 20,
+              'p_offset': page * 20,
             },
           )
           .select(
@@ -507,7 +537,7 @@ class ExploreScreenState extends State<ExploreScreen>
       await _fetchFavorites();
 
       final elapsed = DateTime.now().difference(fetchStart);
-      if (showSkeleton && elapsed.inMilliseconds < 300) {
+      if (showSkeleton && page == 0 && elapsed.inMilliseconds < 300) {
         await Future.delayed(
           Duration(milliseconds: 300 - elapsed.inMilliseconds),
         );
@@ -515,15 +545,26 @@ class ExploreScreenState extends State<ExploreScreen>
 
       if (mounted) {
         setState(() {
-          _listings = List<Map<String, dynamic>>.from(response);
-          _isLoading = false;
+          final newItems = List<Map<String, dynamic>>.from(response);
+          if (page == 0) {
+            _listings = newItems;
+          } else {
+            _listings.addAll(newItems);
+          }
+          _currentPage = page;
+          if (newItems.length < 20) {
+            _hasMore = false;
+          }
+          if (page == 0) _isLoading = false;
+          _isFetchingMore = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _errorMessage = 'Failed to load listings: ${e.toString()}';
-          _isLoading = false;
+          if (page == 0) _isLoading = false;
+          _isFetchingMore = false;
         });
       }
     }
@@ -706,8 +747,9 @@ class ExploreScreenState extends State<ExploreScreen>
             child: showHomepage
                 ? _buildInitialFeed(isDark)
                 : RefreshIndicator(
-                    onRefresh: _fetchListings,
+                    onRefresh: () => _fetchListings(page: 0),
                     child: SingleChildScrollView(
+                      controller: _scrollController,
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -830,6 +872,13 @@ class ExploreScreenState extends State<ExploreScreen>
                                     );
                                   },
                                 ),
+                          if (_isFetchingMore)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 24, bottom: 24),
+                              child: Center(
+                                child: CircularProgressIndicator(),
+                              ),
+                            ),
                         ],
                       ),
                     ),
