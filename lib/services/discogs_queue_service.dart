@@ -212,10 +212,10 @@ class DiscogsQueueService {
           while (queue.isNotEmpty) {
             final request = queue.removeAt(0);
 
-            // Enforce strict rate-limiting interval of 1.5s
+            // Enforce strict rate-limiting interval of 3s (edge function now makes up to 3 Discogs calls per scan)
             final now = DateTime.now();
             final elapsed = now.difference(lastRequestTime);
-            const minInterval = Duration(milliseconds: 1500);
+            const minInterval = Duration(milliseconds: 3000);
             if (elapsed < minInterval) {
               await Future.delayed(minInterval - elapsed);
             }

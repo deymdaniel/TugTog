@@ -89,12 +89,12 @@ serve(async (req) => {
     }
 
     // 3. Call Discogs API
-    const response = await fetch(searchUrl, {
-        headers: {
-            "Authorization": `Discogs token=${discogsToken}`,
-            "User-Agent": "TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)"
-        }
-    });
+    const discogsHeaders = {
+        "Authorization": `Discogs token=${discogsToken}`,
+        "User-Agent": "TugTogMobile/1.0.0 (+http://github.com/deymdaniel/TugTog)"
+    };
+
+    const response = await fetch(searchUrl, { headers: discogsHeaders });
 
     if (!response.ok) {
         throw new Error(`Discogs API returned ${response.status}`);
@@ -103,6 +103,50 @@ serve(async (req) => {
     const data = await response.json();
     const results = data.results || [];
     
+    // 4. Enrich first result with full release and master details
+    if (results.length > 0 && results[0].id) {
+      try {
+        const releaseId = results[0].id;
+        const releaseUrl = `https://api.discogs.com/releases/${releaseId}`;
+        const releaseRes = await fetch(releaseUrl, { headers: discogsHeaders });
+        
+        let mergedGenres = results[0].genre || [];
+        let mergedStyles = results[0].style || [];
+        
+        if (releaseRes.ok) {
+          const releaseData = await releaseRes.json();
+          
+          if (releaseData.genres) mergedGenres = releaseData.genres;
+          if (releaseData.styles) mergedStyles = releaseData.styles;
+          
+          // Enrich format data for media type detection (only available on specific releases)
+          if (releaseData.formats) {
+            results[0].format = releaseData.formats.flatMap(
+              (f: any) => [f.name, ...(f.descriptions || [])]
+            );
+          }
+          
+          // 5. Fetch Master release for exhaustive styles/genres (individual releases often truncate them)
+          const masterId = releaseData.master_id || results[0].master_id;
+          if (masterId) {
+            const masterUrl = `https://api.discogs.com/masters/${masterId}`;
+            const masterRes = await fetch(masterUrl, { headers: discogsHeaders });
+            if (masterRes.ok) {
+               const masterData = await masterRes.json();
+               if (masterData.genres && masterData.genres.length > 0) mergedGenres = masterData.genres;
+               if (masterData.styles && masterData.styles.length > 0) mergedStyles = masterData.styles;
+            }
+          }
+        }
+        
+        results[0].genre = mergedGenres;
+        results[0].style = mergedStyles;
+      } catch (_enrichErr) {
+        // Non-fatal: proceed with search-only data if release/master fetch fails
+        console.warn("Release enrichment failed, using search data only:", _enrichErr);
+      }
+    }
+
     // Note: We no longer cache results to comply with Discogs TOS.
     // The data is returned directly to the client.
 
