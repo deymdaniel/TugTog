@@ -1,0 +1,32 @@
+-- ROLLBACK: 
+-- DROP INDEX IF EXISTS idx_orders_buyer_id;
+-- DROP INDEX IF EXISTS idx_orders_seller_id;
+-- DROP INDEX IF EXISTS idx_orders_status;
+-- DROP INDEX IF EXISTS idx_messages_room_id_created_at;
+-- DROP INDEX IF EXISTS idx_favorites_user_id;
+-- DROP INDEX IF EXISTS idx_favorites_listing_id;
+-- DROP INDEX IF EXISTS idx_chat_rooms_buyer_id;
+-- DROP INDEX IF EXISTS idx_chat_rooms_seller_id;
+-- DROP INDEX IF EXISTS idx_chat_rooms_listing_id;
+-- DROP INDEX IF EXISTS idx_listings_seller_id;
+-- DROP INDEX IF EXISTS idx_listings_order_id;
+-- DROP INDEX IF EXISTS idx_listings_is_sold_created_at;
+-- DROP INDEX IF EXISTS idx_escrow_ledger_order_id;
+-- DROP INDEX IF EXISTS idx_in_app_notifications_user_id_created_at;
+-- DROP INDEX IF EXISTS idx_listing_waitlists_listing_id;
+
+CREATE INDEX IF NOT EXISTS idx_orders_buyer_id ON public.orders(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_seller_id ON public.orders(seller_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON public.orders(status);
+CREATE INDEX IF NOT EXISTS idx_messages_room_id_created_at ON public.messages(room_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_favorites_user_id ON public.favorites(user_id);
+CREATE INDEX IF NOT EXISTS idx_favorites_listing_id ON public.favorites(listing_id);
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_buyer_id ON public.chat_rooms(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_seller_id ON public.chat_rooms(seller_id);
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_listing_id ON public.chat_rooms(listing_id);
+CREATE INDEX IF NOT EXISTS idx_listings_seller_id ON public.listings(seller_id);
+CREATE INDEX IF NOT EXISTS idx_listings_order_id ON public.listings(order_id);
+CREATE INDEX IF NOT EXISTS idx_listings_is_sold_created_at ON public.listings(is_sold, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_escrow_ledger_order_id ON public.escrow_ledger(order_id);
+CREATE INDEX IF NOT EXISTS idx_in_app_notifications_user_id_created_at ON public.in_app_notifications(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_listing_waitlists_listing_id ON public.listing_waitlists(listing_id);
