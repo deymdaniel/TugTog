@@ -18,8 +18,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [20260530144000_listing_images_storage.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260530144000_listing_images_storage.sql)
 - `[x]` **ACID Stored Procedures (RPC)**: Stored procedures handling financial updates and transitions so order status updates and ledger logging succeed or fail as a single transaction.
   - *Location*: [20260526224500_checkout_and_shipping.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260526224500_checkout_and_shipping.sql)
-- `[x]` **Stateless Discogs Proxy**: Eschewed persistent local release details database/cache. Lookups map directly to transient client state.
-  - *Location*: [discogs-proxy Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/discogs-proxy), [20260602000000_drop_cached_releases.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260602000000_drop_cached_releases.sql)
+- `[x]` **Decentralized MusicBrainz Cache Engine**: Built a client-side metadata fetcher caching directly to a locked Supabase `musicbrainz_cache` table to bypass Edge Function timeouts and eliminate centralized rate-limiting.
+  - *Location*: [metadata_engine_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/metadata_engine_service.dart), [20260614052924_add_musicbrainz_cache.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260614052924_add_musicbrainz_cache.sql)
 - `[x]` **Reviews Accuracy Schema**: Numeric `grading_accuracy` separate from standard star ratings to monitor seller condition grading consistency.
   - *Location*: [20260528182000_update_schema.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260528182000_update_schema.sql)
 - [x] **Security Hardening**: Fixed RPC search_path vulnerabilities, SQL injection checks, environment isolation, closed order/dispute UPDATE escalation vectors, and self-interaction restrictions (buying own items, self-favoriting, self-reviewing, self-following).

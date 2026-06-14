@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/services/supabase_service.dart';
 
 class QueueItemCard extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -125,108 +127,164 @@ class QueueItemCard extends StatelessWidget {
                   ),
                 ),
 
-              // Image
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: item['custom_image'] != null
-                        ? Image.file(
-                            File(item['custom_image']),
-                            width: 50,
-                            height: 50,
-                            fit: BoxFit.cover,
-                          )
-                        : (coverUrl != null
-                            ? Image.network(
-                                coverUrl,
-                                width: 50,
-                                height: 50,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
+              if (item['status'] == 'loading')
+                Expanded(child: ShimmerPlaceholder(isDark: isDark))
+              else if (item['status'] == 'failed')
+                Expanded(child: FailedPlaceholder(item: item, isDark: isDark))
+              else ...[
+                // Image
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: item['custom_image'] != null
+                          ? Image.file(
+                              File(item['custom_image']),
+                              width: 50,
+                              height: 50,
+                              fit: BoxFit.cover,
+                            )
+                          : (coverUrl != null
+                              ? Image.network(
+                                  coverUrl,
+                                  headers: SupabaseService.instance.authHeaders,
+                                  width: 50,
+                                  height: 50,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 50,
+                                    height: 50,
+                                    color: Colors.grey,
+                                  ),
+                                )
+                              : Container(
                                   width: 50,
                                   height: 50,
                                   color: Colors.grey,
-                                ),
-                              )
-                            : Container(
-                                width: 50,
-                                height: 50,
-                                color: Colors.grey,
-                              )),
-                  ),
-                  Positioned.fill(
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: onPhotoTapped,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            color: Colors.black.withOpacity(0.3),
-                          ),
-                          child: const Icon(
-                            LucideIcons.camera,
-                            color: Colors.white,
-                            size: 20,
+                                )),
+                    ),
+                    Positioned.fill(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: onPhotoTapped,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: Colors.black.withOpacity(0.3),
+                            ),
+                            child: const Icon(
+                              LucideIcons.camera,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 16),
+                  ],
+                ),
+                const SizedBox(width: 16),
 
-              // Details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fullTitle,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                // Details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fullTitle,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        // Media Type Badge
-                        if (item['media_type'] != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: isDark ? Colors.white24 : Colors.black12,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          // Media Type Badge
+                          if (item['media_type'] != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: isDark ? Colors.white24 : Colors.black12,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item['media_type'],
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: isDark ? Colors.white70 : Colors.black87,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  item['media_type'],
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark ? Colors.white70 : Colors.black87,
-                                  ),
+                          
+                          if (item['media_type'] != null)
+                            Container(
+                              width: 3,
+                              height: 3,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+
+                          // Price Chip (Inline Editable)
+                          GestureDetector(
+                            onTap: onPriceTapped,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: item['price'] != null
+                                    ? AppColors.primary.withOpacity(0.15)
+                                    : Colors.redAccent.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: item['price'] != null
+                                      ? (isDark ? Colors.white24 : Colors.black12)
+                                      : Colors.redAccent.withOpacity(0.3),
                                 ),
-                              ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item['price'] != null ? '\$${item['price']}' : 'No Price',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: item['price'] != null
+                                          ? (isDark ? Colors.white70 : Colors.black87)
+                                          : Colors.redAccent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    LucideIcons.chevronDown,
+                                    size: 10,
+                                    color: item['price'] != null
+                                        ? (isDark ? Colors.white70 : Colors.black87)
+                                        : Colors.redAccent,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        
-                        if (item['media_type'] != null)
+
                           Container(
                             width: 3,
                             height: 3,
@@ -236,135 +294,230 @@ class QueueItemCard extends StatelessWidget {
                             ),
                           ),
 
-                        // Price Chip (Inline Editable)
-                        GestureDetector(
-                          onTap: onPriceTapped,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: item['price'] != null
-                                  ? AppColors.primary.withOpacity(0.15)
-                                  : Colors.redAccent.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: item['price'] != null
-                                    ? AppColors.primary.withOpacity(0.3)
-                                    : Colors.redAccent.withOpacity(0.3),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  item['price'] != null ? '₱${item['price']}' : 'No Price',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12,
-                                    color: item['price'] != null
-                                        ? AppColors.primary
-                                        : Colors.redAccent,
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                Icon(
-                                  LucideIcons.pencil,
-                                  size: 10,
-                                  color: item['price'] != null
-                                      ? AppColors.primary
-                                      : Colors.redAccent,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        Container(
-                          width: 3,
-                          height: 3,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-
-                        // Condition Chip (Inline Editable)
-                        GestureDetector(
-                          onTap: onConditionTapped,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: item['condition'] != null
-                                  ? (isDark ? Colors.white10 : Colors.black.withOpacity(0.05))
-                                  : Colors.redAccent.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
+                          // Condition Chip (Inline Editable)
+                          GestureDetector(
+                            onTap: onConditionTapped,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
                                 color: item['condition'] != null
-                                    ? (isDark ? Colors.white24 : Colors.black12)
-                                    : Colors.redAccent.withOpacity(0.3),
+                                    ? AppColors.primary.withOpacity(0.15)
+                                    : Colors.redAccent.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: item['condition'] != null
+                                      ? (isDark ? Colors.white24 : Colors.black12)
+                                      : Colors.redAccent.withOpacity(0.3),
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  item['condition'] != null ? compactCondition : 'No Cond',
-                                  style: TextStyle(
-                                    fontSize: 12,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item['condition'] != null ? compactCondition : 'No Cond',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: item['condition'] != null
+                                          ? (isDark ? Colors.white70 : Colors.black87)
+                                          : Colors.redAccent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    LucideIcons.chevronDown,
+                                    size: 10,
                                     color: item['condition'] != null
                                         ? (isDark ? Colors.white70 : Colors.black87)
                                         : Colors.redAccent,
                                   ),
-                                ),
-                                const SizedBox(width: 2),
-                                Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 10,
-                                  color: item['condition'] != null
-                                      ? (isDark ? Colors.white70 : Colors.black87)
-                                      : Colors.redAccent,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
 
-                        if (item['grading_method'] != null) ...[
-                          Container(
-                            width: 3,
-                            height: 3,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.textSecondary,
+                          if (item['grading_method'] != null) ...[
+                            Container(
+                              width: 3,
+                              height: 3,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            compactMethod,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
+                            Text(
+                              compactMethod,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ]
-                      ],
-                    ),
-                  ],
+                          ]
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
 
-              SizedBox(
-                width: 20,
-                child: !isSelectionMode
-                    ? const Icon(
-                        LucideIcons.chevronRight,
-                        size: 20,
-                        color: AppColors.textSecondary,
-                      )
-                    : null,
-              ),
+                SizedBox(
+                  width: 20,
+                  child: !isSelectionMode
+                      ? const Icon(
+                          LucideIcons.chevronRight,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        )
+                      : null,
+                ),
+              ],
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class ShimmerPlaceholder extends StatelessWidget {
+  final bool isDark;
+
+  const ShimmerPlaceholder({super.key, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer.fromColors(
+      baseColor: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
+      highlightColor: isDark ? Colors.white.withOpacity(0.15) : Colors.black.withOpacity(0.15),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: Colors.grey,
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: double.infinity,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: Colors.grey,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: Colors.grey,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 40,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: Colors.grey,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FailedPlaceholder extends StatelessWidget {
+  final Map<String, dynamic> item;
+  final bool isDark;
+
+  const FailedPlaceholder({
+    super.key,
+    required this.item,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final title = item['title'] as String? ?? 'Metadata not found';
+    final artist = item['artist'] as String? ?? 'Tap to edit manually';
+    final errorMessage = item['errorMessage'] as String? ?? 'No album found.';
+
+    return Row(
+      children: [
+        Container(
+          width: 50,
+          height: 50,
+          decoration: BoxDecoration(
+            color: Colors.redAccent.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: Colors.redAccent.withOpacity(0.2),
+            ),
+          ),
+          child: const Center(
+            child: Icon(
+              LucideIcons.alertTriangle,
+              color: Colors.redAccent,
+              size: 24,
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: Colors.redAccent,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                artist,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? Colors.white60 : Colors.black54,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                errorMessage,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: Colors.redAccent.withOpacity(0.8),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

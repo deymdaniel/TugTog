@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
-import 'package:tugtog/services/discogs_queue_service.dart';
+import 'package:tugtog/services/metadata_engine_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/screens/main_navigation_screen.dart';
 
@@ -13,7 +13,7 @@ void main() async {
 
   // Initialize Core Services
   await SupabaseService.instance.initialize();
-  await DiscogsQueueService.instance.initialize();
+  await MetadataEngineService.instance.initialize();
 
   runApp(const MyApp());
 }

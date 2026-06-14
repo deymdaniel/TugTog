@@ -15,7 +15,8 @@ import 'chat_room_screen.dart';
 
 class ChatInboxScreen extends StatefulWidget {
   final Future<List<ChatRoom>> Function()? getRoomsOverride;
-  const ChatInboxScreen({super.key, this.getRoomsOverride});
+  final String? currentUserIdOverride;
+  const ChatInboxScreen({super.key, this.getRoomsOverride, this.currentUserIdOverride});
 
   @override
   State<ChatInboxScreen> createState() => _ChatInboxScreenState();
@@ -78,8 +79,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   }
 
   Future<void> _loadRooms() async {
-    final user = SupabaseService.instance.client.auth.currentUser;
-    if (user == null) {
+    final userId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    if (userId == null) {
       if (mounted) {
         setState(() {
           _isLoading = false;
@@ -212,7 +213,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final currentUserId = SupabaseService.instance.client.auth.currentUser?.id;
+    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
 
     if (currentUserId == null) {
       return Scaffold(

@@ -43,7 +43,7 @@ class SupabaseService {
   String getImageUrl(String originalUrl) {
     if (originalUrl.isEmpty) return originalUrl;
     if (originalUrl.contains('discogs.com')) {
-      return '$resolvedUrl/functions/v1/discogs-proxy?action=image&url=${Uri.encodeComponent(originalUrl)}';
+      return '$resolvedUrl/functions/v1/discogs-fallback?action=image&url=${Uri.encodeComponent(originalUrl)}';
     }
     return originalUrl;
   }

@@ -58,7 +58,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
       if (!_tagsFocusNode.hasFocus) {
         final text = _tagsController.text.replaceAll('\u200B', '').trim();
         if (text.isNotEmpty) {
-          _onTagChanged('${_tagsController.text} ');
+          _onTagChanged('${_tagsController.text},');
         }
       }
     });
@@ -89,12 +89,14 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
       return;
     }
 
-    if (val.endsWith(' ')) {
-      final tag = val.replaceAll('\u200B', '').trim();
+    if (val.endsWith(',')) {
+      final tag = val.replaceAll('\u200B', '').replaceAll(',', '').trim();
       if (tag.isNotEmpty && !_tags.contains(tag)) {
-        setState(() {
-          _tags.add(tag);
-        });
+        if (_tags.length < 8) {
+          setState(() {
+            _tags.add(tag);
+          });
+        }
       }
       _tagsController.text = '\u200B';
       _tagsController.selection = TextSelection.fromPosition(const TextPosition(offset: 1));
@@ -500,27 +502,58 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                               ),
                             );
                           }),
-                          SizedBox(
-                            width: 150,
-                            child: TextField(
-                              controller: _tagsController,
-                              focusNode: _tagsFocusNode,
-                              onChanged: _onTagChanged,
-                              onSubmitted: (val) => _onTagChanged('$val '),
-                              decoration: const InputDecoration(
-                                hintText: 'Type tag...',
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                errorBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                                filled: false,
-                                fillColor: Colors.transparent,
+                          if (_tags.length < 8)
+                            SizedBox(
+                              width: 220,
+                              child: ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _tagsController,
+                                builder: (context, value, child) {
+                                  return Stack(
+                                    alignment: Alignment.centerLeft,
+                                    children: [
+                                      if (value.text.replaceAll('\u200B', '').isEmpty && (_tagsFocusNode.hasFocus || _tags.isNotEmpty))
+                                        const Text(
+                                          'Type tag (comma to add)...',
+                                          style: TextStyle(
+                                            color: Colors.grey,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      TextField(
+                                        controller: _tagsController,
+                                        focusNode: _tagsFocusNode,
+                                        onChanged: _onTagChanged,
+                                        onSubmitted: (val) => _onTagChanged('$val,'),
+                                        decoration: const InputDecoration(
+                                          border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          errorBorder: InputBorder.none,
+                                          disabledBorder: InputBorder.none,
+                                          isDense: true,
+                                          contentPadding: EdgeInsets.zero,
+                                          filled: false,
+                                          fillColor: Colors.transparent,
+                                        ),
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
                             ),
-                          ),
+                          if (_tags.length >= 8)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 8.0),
+                              child: Text(
+                                'Tag limit reached (8/8)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),

@@ -87,7 +87,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       if (!_tagFocusNode.hasFocus) {
         final text = _tagController.text.replaceAll('\u200B', '').trim();
         if (text.isNotEmpty) {
-          _onTagChanged('${_tagController.text} ');
+          _onTagChanged('${_tagController.text},');
         }
       }
     });
@@ -121,7 +121,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       }
       _doesSkip = widget.initialDoesSkip;
       if (widget.initialGenres != null) {
-        _genres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
+        var rawGenres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
+        if (rawGenres.length > 8) {
+          rawGenres = rawGenres.sublist(0, 8);
+        }
+        _genres = rawGenres;
       }
       if (widget.initialMediaType != null) {
         _mediaType = widget.initialMediaType!;
@@ -132,10 +136,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     final results = widget.discogsData['results'] as List?;
     final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
 
-    final String fullTitle = result['title'] as String? ?? 'Unknown Release';
-    final parts = fullTitle.split(' - ');
-    final artist = widget.initialArtist ?? (parts.isNotEmpty ? parts[0].trim() : 'Unknown Artist');
-    final title = widget.initialTitle ?? (parts.length > 1 ? parts[1].trim() : fullTitle.trim());
+    final String apiTitle = result['title'] as String? ?? 'Unknown Release';
+    final String apiArtist = result['artist'] as String? ?? 'Unknown Artist';
+
+    final artist = widget.initialArtist ?? apiArtist;
+    final title = widget.initialTitle ?? apiTitle;
     final yearStr = result['year'] as String? ?? '';
 
     _titleController = TextEditingController(text: title == 'Unknown Release' ? '' : title);
@@ -156,7 +161,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     }
 
     if (widget.initialGenres != null && widget.initialGenres!.isNotEmpty) {
-      _genres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
+      var rawGenres = SupabaseService.instance.normalizeGenres(widget.initialGenres!);
+      if (rawGenres.length > 8) {
+        rawGenres = rawGenres.sublist(0, 8);
+      }
+      _genres = rawGenres;
     } else {
       final List<dynamic> rawTags = [];
       if (result['genre'] != null) {
@@ -165,7 +174,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       if (result['style'] != null) {
         rawTags.addAll(result['style'] as List);
       }
-      _genres = SupabaseService.instance.normalizeGenres(rawTags);
+      var rawGenres = SupabaseService.instance.normalizeGenres(rawTags);
+      if (rawGenres.length > 8) {
+        rawGenres = rawGenres.sublist(0, 8);
+      }
+      _genres = rawGenres;
     }
     _discogsId = result['id'] as int?;
 
@@ -324,12 +337,14 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       return;
     }
 
-    if (val.endsWith(' ')) {
-      final tag = val.replaceAll('\u200B', '').trim();
+    if (val.endsWith(',')) {
+      final tag = val.replaceAll('\u200B', '').replaceAll(',', '').trim();
       if (tag.isNotEmpty && !_genres.contains(tag)) {
-        setState(() {
-          _genres.add(tag);
-        });
+        if (_genres.length < 8) {
+          setState(() {
+            _genres.add(tag);
+          });
+        }
       }
       _tagController.text = '\u200B';
       _tagController.selection = TextSelection.fromPosition(const TextPosition(offset: 1));
@@ -831,31 +846,62 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                             ),
                           );
                         }),
-                        SizedBox(
-                          width: 150,
-                          child: TextField(
-                            controller: _tagController,
-                            focusNode: _tagFocusNode,
-                            onChanged: _onTagChanged,
-                            onSubmitted: (val) => _onTagChanged('$val '),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: 'Type tag...',
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              errorBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                              filled: false,
-                              fillColor: Colors.transparent,
+                        if (_genres.length < 8)
+                          SizedBox(
+                            width: 220,
+                            child: ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _tagController,
+                              builder: (context, value, child) {
+                                return Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    if (value.text.replaceAll('\u200B', '').isEmpty && (_tagFocusNode.hasFocus || _genres.isNotEmpty))
+                                      const Text(
+                                        'Type tag (comma to add)...',
+                                        style: TextStyle(
+                                          color: Colors.grey,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    TextField(
+                                      controller: _tagController,
+                                      focusNode: _tagFocusNode,
+                                      onChanged: _onTagChanged,
+                                      onSubmitted: (val) => _onTagChanged('$val,'),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        filled: false,
+                                        fillColor: Colors.transparent,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
-                        ),
+                        if (_genres.length >= 8)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                            child: Text(
+                              'Tag limit reached (8/8)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

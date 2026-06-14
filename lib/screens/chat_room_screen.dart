@@ -44,7 +44,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   void initState() {
     super.initState();
     _listingData = widget.room.listing != null ? Map<String, dynamic>.from(widget.room.listing!) : null;
-    if (_listingData != null) {
+    if (_listingData != null && widget.messagesStreamOverride == null) {
       _setupListingStream();
     }
     _messageStream = widget.messagesStreamOverride ?? 

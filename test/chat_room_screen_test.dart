@@ -1,12 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/models/chat_message.dart';
 import 'package:tugtog/screens/chat_room_screen.dart';
 import 'package:tugtog/theme/app_theme.dart';
 
+class MockGotrueAsyncStorage extends GotrueAsyncStorage {
+  const MockGotrueAsyncStorage();
+  @override
+  Future<String?> getItem({required String key}) async => null;
+  @override
+  Future<void> removeItem({required String key}) async {}
+  @override
+  Future<void> setItem({required String key, required String value}) async {}
+}
+
 void main() {
+  setUpAll(() async {
+    await Supabase.initialize(
+      url: 'https://placeholder.supabase.co',
+      anonKey: 'placeholder-anon-key',
+      authOptions: const FlutterAuthClientOptions(
+        localStorage: EmptyLocalStorage(),
+        pkceAsyncStorage: MockGotrueAsyncStorage(),
+      ),
+    );
+  });
+
   final room = ChatRoom(
     id: 'room-123',
     listingId: 'listing-456',
@@ -15,7 +36,7 @@ void main() {
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
     otherMember: {'username': 'seller_alice'},
-    listing: {'title': 'Thriller', 'price_cents': 150000, 'media_type': 'CD'},
+    listing: {'id': 'listing-456', 'title': 'Thriller', 'price_cents': 150000, 'media_type': 'CD'},
   );
 
   testWidgets('ChatRoomScreen renders correct header elements', (WidgetTester tester) async {
@@ -109,7 +130,7 @@ void main() {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       otherMember: {'username': 'buyer_bob'},
-      listing: {'title': 'Thriller', 'price_cents': 150000, 'media_type': 'CD'},
+      listing: {'id': 'listing-456', 'title': 'Thriller', 'price_cents': 150000, 'media_type': 'CD'},
     );
 
     await tester.pumpWidget(

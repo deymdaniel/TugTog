@@ -15,7 +15,7 @@ void main() {
       'buyer': {'id': 'buyer-789', 'username': 'buyer_bob'},
       'seller': {'id': 'seller-abc', 'username': 'seller_alice'},
       'last_message': 'Is it available?',
-      'unread_count': 2,
+      'unread_buyer_count': 2,
     };
 
     final room = ChatRoom.fromJson(json, 'buyer-789');

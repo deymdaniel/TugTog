@@ -9,7 +9,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:tugtog/screens/premium_paywall_screen.dart';
-import 'package:tugtog/services/discogs_queue_service.dart';
+import 'package:tugtog/services/metadata_engine_service.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
@@ -28,12 +28,15 @@ class ScanListingScreen extends StatefulWidget {
 }
 
 class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin {
-  final MobileScannerController _scannerController = MobileScannerController();
+  final MobileScannerController _scannerController = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    detectionTimeoutMs: 1500,
+  );
   final TextEditingController _manualController = TextEditingController();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   ScrollController? _listScrollController;
-  StreamSubscription<DiscogsSearchResponse>? _resultsSubscription;
+  StreamSubscription<MetadataSearchResponse>? _resultsSubscription;
   late AnimationController _laserController;
 
   bool _isLoading = false;
@@ -58,7 +61,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   void initState() {
     super.initState();
     _checkProStatus();
-    _resultsSubscription = DiscogsQueueService.instance.results.listen(
+    _resultsSubscription = MetadataEngineService.instance.results.listen(
       _handleSearchResult,
     );
     _sheetController.addListener(_onSheetScroll);
@@ -135,18 +138,11 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     }
   }
 
-  void _handleSearchResult(DiscogsSearchResponse response) {
-    if (response.barcode == null || response.barcode != _lastScannedBarcode)
-      return;
-
-    setState(() {
-      _isLoading = false;
-      _loadingStatus = null;
-    });
+  void _handleSearchResult(MetadataSearchResponse response) {
+    final index = _queuedItems.indexWhere((item) => item['id'] == response.id);
+    if (index == -1) return;
 
     if (response.success && response.data != null) {
-      // Re-enable camera scanning
-      _scannerController.start();
       HapticFeedback.mediumImpact();
 
       // Combine tags from Discogs and ScanDefaults
@@ -166,7 +162,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         combinedTags.addAll(_scanDefaults!.tags!);
       }
       
-      final finalTags = SupabaseService.instance.normalizeGenres(combinedTags);
+      var finalTags = SupabaseService.instance.normalizeGenres(combinedTags);
+      if (finalTags.length > 8) {
+        finalTags = finalTags.sublist(0, 8);
+      }
 
       String mediaType = 'Vinyl';
       if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
@@ -179,34 +178,37 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         }
       }
 
+      final results = response.data!['results'] as List?;
+      final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
+      final title = result['title'] as String? ?? 'Unknown Title';
+      final artist = result['artist'] as String? ?? 'Unknown Artist';
+
       setState(() {
-        _queuedItems.insert(0, {
-          'barcode': response.barcode,
-          'data': response.data,
-          'scannedAt': DateTime.now(),
-          'price': _scanDefaults?.price,
-          'condition': _scanDefaults?.condition,
-          'grading_method': _scanDefaults?.gradingMethod ?? 'Visual Grade Only',
-          'notes': _scanDefaults?.notes,
-          'genres': finalTags.isNotEmpty ? finalTags : null,
-          'media_type': mediaType,
-        });
+        _queuedItems[index]['status'] = 'success';
+        _queuedItems[index]['data'] = response.data;
+        _queuedItems[index]['title'] = title;
+        _queuedItems[index]['artist'] = artist;
+        _queuedItems[index]['genres'] = finalTags.isNotEmpty ? finalTags : null;
+        _queuedItems[index]['media_type'] = mediaType;
       });
 
       if (_scanDefaults?.takePhotoAfterScan == true) {
-        _editPhoto(0);
+        _editPhoto(index);
       }
 
       AppSnackBar.show(
         context,
-        message: 'Added to queue!',
+        message: 'Successfully loaded metadata for $title!',
         icon: LucideIcons.plusCircle,
       );
     } else {
+      HapticFeedback.heavyImpact();
       setState(() {
-        _errorMessage = response.errorMessage ?? 'No album found on Discogs.';
+        _queuedItems[index]['status'] = 'failed';
+        _queuedItems[index]['title'] = 'Metadata not found';
+        _queuedItems[index]['artist'] = 'Tap to edit manually';
+        _queuedItems[index]['errorMessage'] = response.errorMessage ?? 'No album found.';
       });
-      _scannerController.start();
     }
   }
 
@@ -577,28 +579,63 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     });
   }
 
-  void _submitBarcode(String barcode) {
-    if (barcode.trim().isEmpty) return;
+  bool _submitBarcode(String rawBarcode, {bool showDuplicateSnackBar = false, bool isManual = false}) {
+    final cleanBarcode = rawBarcode.replaceAll(RegExp(r'[^0-9]'), '');
+    if (cleanBarcode.isEmpty) return false;
+
+    // Run Modulo 10 checksum validation and missing check-digit healing
+    final healed = MetadataEngineService.tryToHealOrValidateBarcode(cleanBarcode);
+    if (healed == null) {
+      if (isManual) {
+        AppSnackBar.show(
+          context,
+          message: 'Invalid barcode format or checksum. Please verify (e.g. 12-digit UPC or 13-digit EAN).',
+          isError: true,
+        );
+      }
+      return false; // Silently reject camera scans or block invalid manual scans
+    }
+
+    final barcode = healed;
 
     // Check if already in queue
     if (_queuedItems.any((item) => item['barcode'] == barcode)) {
-      AppSnackBar.show(
-        context,
-        message: 'Item already in queue!',
-        isError: true,
-      );
-      return;
+      if (showDuplicateSnackBar) {
+        AppSnackBar.show(
+          context,
+          message: 'Item already in queue!',
+          isError: true,
+        );
+      }
+      return true; // Return true to stop checking other barcodes in this frame
     }
 
-    setState(() {
-      _isLoading = true;
-      _loadingStatus = 'Looking up $barcode...';
-      _errorMessage = null;
-      _lastScannedBarcode = barcode;
-    });
+    // Call isolate and retrieve request ID
+    final requestId = MetadataEngineService.instance.searchBarcode(barcode);
 
-    _scannerController.stop();
-    DiscogsQueueService.instance.searchBarcode(barcode);
+    // Instant haptic feedback
+    HapticFeedback.lightImpact();
+
+    // Insert placeholder loading card
+    setState(() {
+      _queuedItems.insert(0, {
+        'id': requestId,
+        'barcode': barcode,
+        'status': 'loading', // status: 'loading', 'success', 'failed'
+        'title': 'Searching barcode...',
+        'artist': 'Barcode: $barcode',
+        'scannedAt': DateTime.now(),
+        'price': _scanDefaults?.price,
+        'condition': _scanDefaults?.condition,
+        'grading_method': _scanDefaults?.gradingMethod ?? 'Visual Grade Only',
+        'notes': _scanDefaults?.notes,
+        'genres': _scanDefaults?.tags,
+        'media_type': 'CD',
+        'data': null,
+      });
+    });
+    
+    return true;
   }
 
   @override
@@ -638,8 +675,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           final List<Barcode> barcodes = capture.barcodes;
                           for (final barcode in barcodes) {
                             if (barcode.rawValue != null) {
-                              _submitBarcode(barcode.rawValue!);
-                              break;
+                              if (_submitBarcode(barcode.rawValue!)) break;
                             }
                           }
                         },
@@ -963,7 +999,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                               Expanded(
                                 child: TextField(
                                   controller: _manualController,
-                                  keyboardType: TextInputType.number,
+                                  keyboardType: TextInputType.text,
                                   decoration: InputDecoration(
                                     labelText: 'BARCODE',
                                     labelStyle: TextStyle(
@@ -1003,7 +1039,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 height: 52,
                                 child: BouncingButton(
                                   onPressed: () {
-                                    _submitBarcode(_manualController.text);
+                                    final rawInput = _manualController.text;
+                                    final sanitizedInput = rawInput.replaceAll(RegExp(r'[^0-9]'), '');
+                                    _submitBarcode(sanitizedInput, showDuplicateSnackBar: true, isManual: true);
                                     _manualController.clear();
                                   },
                                   padding: EdgeInsets.zero,
@@ -1220,6 +1258,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             item['genres'] = result['genres'];
                                             item['media_type'] = result['media_type'];
                                             item['custom_images'] = result['custom_images'];
+                                            item['status'] = 'success'; // Manually resolved, mark success
                                           });
                                         }
                                       }
@@ -1455,7 +1494,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           item['grading_method'] = 'Visual Grade Only';
                                         }
                                         if (item['price'] == null ||
-                                            item['condition'] == null) {
+                                            item['condition'] == null ||
+                                            item['status'] == 'loading' ||
+                                            item['status'] == 'failed') {
                                           hasErrors = true;
                                         }
                                       }
@@ -1568,6 +1609,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         }
         final genres = SupabaseService.instance.normalizeGenres(rawGenres);
         final discogsId = result['id'] as int?;
+        final musicbrainzId = result['musicbrainz_id'] as String?;
         final coverArtUrl = result['cover_image'] as String?;
         final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();
 
@@ -1606,7 +1648,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           'quantity': 1,
           'cover_art_url': coverArtUrl,
           'image_urls': imageUrls,
-          'discogs_id': discogsId,
+          'discogs_id': discogsId == 0 ? null : discogsId,
+          'musicbrainz_id': musicbrainzId,
           'is_sold': false,
           'does_skip': item['does_skip'],
           'notes': item['notes'] ?? '',
