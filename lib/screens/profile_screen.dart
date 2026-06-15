@@ -55,6 +55,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   StreamSubscription<AuthState>? _authStateSubscription;
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
+  StreamSubscription<int>? _navigationSubscription;
 
   Map<String, dynamic> _stats = {
     'avg_rating': 0.0,
@@ -145,6 +146,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     _fetchProfileData();
     _setupListingUpdatesSubscription();
+    _setupNavigationSubscription();
   }
 
   @override
@@ -153,8 +155,21 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     _scrollController.dispose();
     _authStateSubscription?.cancel();
     _listingUpdatesSubscription?.cancel();
+    _navigationSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _setupNavigationSubscription() {
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen((index) {
+      if (index == 3 && mounted && _scrollController.hasClients) {
+        _scrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
   }
 
   void _setupListingUpdatesSubscription() {

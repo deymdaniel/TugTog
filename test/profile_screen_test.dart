@@ -307,4 +307,83 @@ void main() {
     expect(find.text('Reactively Updated Record'), findsOneWidget);
     expect(find.text('₱75.00'), findsOneWidget);
   });
+
+  testWidgets('ProfileScreen scrolls to top when navigationTabTaps receives index 3', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 1920);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final List<List<int>> activeRanges = [];
+    List<Map<String, dynamic>> generateListings(int start) {
+      return List.generate(20, (index) => {
+        'id': 'listing-$start-$index',
+        'title': 'Record $start $index',
+        'artist': 'Artist $start $index',
+        'price_cents': 5000,
+        'media_type': 'Vinyl',
+        'condition_grade': 'NM',
+        'grading_method': 'Goldmine',
+        'does_skip': false,
+        'is_sold': false,
+        'cover_art_url': null,
+        'image_urls': <String>[],
+        'seller_id': 'my-user-id',
+        'favorite_count': 0,
+        'created_at': '2026-01-01T12:00:00Z',
+        'profiles': {
+          'username': 'TestCollector',
+          'avatar_url': '',
+        }
+      });
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 600,
+            child: ProfileScreen(
+              userId: 'my-user-id',
+              currentUserIdOverride: 'my-user-id',
+              fetchProfileOverride: (userId) async => dummyProfile,
+              fetchStatsOverride: (userId) async => dummyStats,
+              reviewsCountOverride: (userId) async => 0,
+              fetchFavoritesOverride: (userId) async => <String>{},
+              fetchActiveListingsOverride: (userId, start, end) async {
+                activeRanges.add([start, end]);
+                return generateListings(start);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final scrollableState = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    expect(scrollableState.position.pixels, 0.0);
+
+    // Scroll down
+    scrollableState.position.jumpTo(200.0);
+    await tester.pump();
+    expect(scrollableState.position.pixels, 200.0);
+
+    // Notify tab tapped for index 3 (Profile tab)
+    SupabaseService.instance.notifyNavigationTabTapped(3);
+    
+    // Animate to top takes 300ms, let's pump enough time
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Verify it scrolls back to 0.0
+    expect(scrollableState.position.pixels, 0.0);
+  });
 }
