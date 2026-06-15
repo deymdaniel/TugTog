@@ -21,6 +21,7 @@ import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
+import 'package:tugtog/utils/device_performance.dart';
 import 'notifications_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -101,6 +102,7 @@ class ExploreScreenState extends State<ExploreScreen>
   bool _isLoadingShelves = false;
   bool _isLoadingTrending = false;
   StreamSubscription? _authSubscription;
+  StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
 
   @override
   bool get wantKeepAlive => true;
@@ -117,6 +119,7 @@ class ExploreScreenState extends State<ExploreScreen>
             _initData();
           }
         });
+    _setupListingUpdatesSubscription();
   }
 
   void _onScroll() {
@@ -143,7 +146,66 @@ class ExploreScreenState extends State<ExploreScreen>
     _debounce?.cancel();
     _searchController.dispose();
     _authSubscription?.cancel();
+    _listingUpdatesSubscription?.cancel();
     super.dispose();
+  }
+
+  void _setupListingUpdatesSubscription() {
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
+      if (!mounted) return;
+      final listingId = update['id'] as String?;
+      if (listingId == null) return;
+
+      bool didChange = false;
+
+      void updateInList(List<Map<String, dynamic>> list) {
+        for (var i = 0; i < list.length; i++) {
+          if (list[i]['id'] == listingId) {
+            final copy = Map<String, dynamic>.from(list[i]);
+            update.forEach((key, value) {
+              if (key != 'id' && key != 'is_favorited') {
+                copy[key] = value;
+              }
+            });
+            if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
+              final isFavorited = update['is_favorited'] as bool;
+              final wasFavorited = _favoritedIds.contains(listingId);
+              if (isFavorited != wasFavorited) {
+                final currentCount = copy['favorite_count'] as int? ?? 0;
+                copy['favorite_count'] = isFavorited ? currentCount + 1 : (currentCount - 1).clamp(0, double.infinity).toInt();
+              }
+            }
+            list[i] = copy;
+            didChange = true;
+          }
+        }
+      }
+
+      updateInList(_listings);
+      updateInList(_trendingListings);
+      updateInList(_recentlySoldListings);
+
+      _crateListings.forEach((crateId, list) {
+        updateInList(list);
+      });
+
+      if (update.containsKey('is_favorited')) {
+        final isFavorited = update['is_favorited'] as bool;
+        final wasFavorited = _favoritedIds.contains(listingId);
+        if (isFavorited != wasFavorited) {
+          if (isFavorited) {
+            _favoritedIds.add(listingId);
+          } else {
+            _favoritedIds.remove(listingId);
+          }
+          didChange = true;
+        }
+      }
+
+      if (didChange) {
+        setState(() {});
+      }
+    });
   }
 
   Future<void> _initData() async {
@@ -449,6 +511,11 @@ class ExploreScreenState extends State<ExploreScreen>
       }
     });
 
+    SupabaseService.instance.notifyListingUpdated({
+      'id': listingId,
+      'is_favorited': !isAlreadyFavorited,
+    });
+
     try {
       if (isAlreadyFavorited) {
         await client
@@ -471,6 +538,10 @@ class ExploreScreenState extends State<ExploreScreen>
             _favoritedIds.add(listingId);
           });
         }
+        SupabaseService.instance.notifyListingUpdated({
+          'id': listingId,
+          'is_favorited': true,
+        });
         return;
       }
       setState(() {
@@ -491,6 +562,10 @@ class ExploreScreenState extends State<ExploreScreen>
             if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
           }
         }
+      });
+      SupabaseService.instance.notifyListingUpdated({
+        'id': listingId,
+        'is_favorited': isAlreadyFavorited,
       });
       if (mounted) {
         AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
@@ -748,76 +823,37 @@ class ExploreScreenState extends State<ExploreScreen>
                 ? _buildInitialFeed(isDark)
                 : RefreshIndicator(
                     onRefresh: () => _fetchListings(page: 0),
-                    child: SingleChildScrollView(
+                    child: CustomScrollView(
                       controller: _scrollController,
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          MediaTypeSelector(
-                            selectedType: _selectedMediaType,
-                            onChanged: (val) {
-                              setState(() => _selectedMediaType = val);
-                              _fetchListings();
-                            },
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                            child: MediaTypeSelector(
+                              selectedType: _selectedMediaType,
+                              onChanged: (val) {
+                                setState(() => _selectedMediaType = val);
+                                _fetchListings();
+                              },
+                            ),
                           ),
-                          const SizedBox(height: 16),
-                          _isLoading
-                              ? Shimmer.fromColors(
-                                  baseColor: isDark
-                                      ? Colors.white10
-                                      : Colors.grey[300]!,
-                                  highlightColor: isDark
-                                      ? Colors.white24
-                                      : Colors.grey[100]!,
-                                  child: GridView.builder(
-                                    shrinkWrap: true,
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    gridDelegate:
-                                        const SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: 2,
-                                          crossAxisSpacing: 12,
-                                          mainAxisSpacing: 12,
-                                          childAspectRatio: 0.68,
-                                        ),
-                                    itemCount: 6,
-                                    itemBuilder: (context, index) =>
-                                        const ListingSkeletonCard(),
-                                  ),
-                                )
-                              : _errorMessage != null
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 48.0),
-                                  child: Center(
-                                    child: Text(
-                                      _errorMessage!,
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                )
-                              : _listings.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 48.0),
-                                  child: EmptyStateView(
-                                    title: 'No matches found',
-                                    message: _searchController.text.isNotEmpty
-                                        ? 'We couldn\'t find any listings for "${_searchController.text}". Try different keywords.'
-                                        : _selectedGenre != null
-                                        ? 'We couldn\'t find any listings in the "$_selectedGenre" genre.'
-                                        : 'We couldn\'t find any listings.',
-                                    icon: LucideIcons.search,
-                                    buttonText: 'Clear Search',
-                                    onButtonPressed: () {
-                                      _searchController.clear();
-                                      _fetchListings();
-                                    },
-                                  ),
-                                )
-                              : GridView.builder(
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                        if (_isLoading)
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverToBoxAdapter(
+                              child: Shimmer.fromColors(
+                                baseColor: isDark
+                                    ? Colors.white10
+                                    : Colors.grey[300]!,
+                                highlightColor: isDark
+                                    ? Colors.white24
+                                    : Colors.grey[100]!,
+                                child: GridView.builder(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   gridDelegate:
@@ -827,60 +863,119 @@ class ExploreScreenState extends State<ExploreScreen>
                                         mainAxisSpacing: 12,
                                         childAspectRatio: 0.68,
                                       ),
-                                  itemCount: _listings.length,
-                                  itemBuilder: (context, index) {
-                                    final listing = _listings[index];
-                                    final listingId = listing['id'] as String;
-                                    final isFavorited = _favoritedIds.contains(
-                                      listingId,
-                                    );
-
-                                    int favoriteCount = listing['favorite_count'] as int? ?? 0;
-
-                                    return ListingCard(
-                                      listing: listing,
-                                      heroTag: 'explore_cover_${listing['id']}',
-                                      isFavorited: isFavorited,
-                                      favoriteCount: favoriteCount,
-                                      onTap: () async {
-                                        await Navigator.push(
-                                          context,
-                                          isIOS
-                                              ? CupertinoPageRoute(
-                                                  builder: (context) =>
-                                                      ItemDetailsScreen(
-                                                        listing: listing,
-                                                        heroTag:
-                                                            'explore_cover_${listing['id']}',
-                                                      ),
-                                                )
-                                              : MaterialPageRoute(
-                                                  builder: (context) =>
-                                                      ItemDetailsScreen(
-                                                        listing: listing,
-                                                        heroTag:
-                                                            'explore_cover_${listing['id']}',
-                                                      ),
-                                                ),
-                                        );
-                                        _fetchFavorites();
-                                      },
-                                      onFavoriteTap: () => _toggleFavorite(
-                                        listingId,
-                                        listing['seller_id'] as String?,
-                                      ),
-                                    );
+                                  itemCount: 6,
+                                  itemBuilder: (context, index) =>
+                                      const ListingSkeletonCard(),
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (_errorMessage != null)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24.0),
+                                child: Text(
+                                  _errorMessage!,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (_listings.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24.0),
+                                child: EmptyStateView(
+                                  title: 'No matches found',
+                                  message: _searchController.text.isNotEmpty
+                                      ? 'We couldn\'t find any listings for "${_searchController.text}". Try different keywords.'
+                                      : _selectedGenre != null
+                                      ? 'We couldn\'t find any listings in the "$_selectedGenre" genre.'
+                                      : 'We couldn\'t find any listings.',
+                                  icon: LucideIcons.search,
+                                  buttonText: 'Clear Search',
+                                  onButtonPressed: () {
+                                    _searchController.clear();
+                                    _fetchListings();
                                   },
                                 ),
-                          if (_isFetchingMore)
-                            const Padding(
+                              ),
+                            ),
+                          )
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverGrid(
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.68,
+                                  ),
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final listing = _listings[index];
+                                  final listingId = listing['id'] as String;
+                                  final isFavorited = _favoritedIds.contains(
+                                    listingId,
+                                  );
+
+                                  int favoriteCount = listing['favorite_count'] as int? ?? 0;
+
+                                  return ListingCard(
+                                    listing: listing,
+                                    heroTag: 'explore_cover_${listing['id']}',
+                                    isFavorited: isFavorited,
+                                    favoriteCount: favoriteCount,
+                                    onTap: () async {
+                                      await Navigator.push(
+                                        context,
+                                        isIOS
+                                            ? CupertinoPageRoute(
+                                                builder: (context) =>
+                                                    ItemDetailsScreen(
+                                                      listing: listing,
+                                                      heroTag:
+                                                          'explore_cover_${listing['id']}',
+                                                    ),
+                                              )
+                                            : MaterialPageRoute(
+                                                builder: (context) =>
+                                                    ItemDetailsScreen(
+                                                      listing: listing,
+                                                      heroTag:
+                                                          'explore_cover_${listing['id']}',
+                                                    ),
+                                              ),
+                                      );
+                                      _fetchFavorites();
+                                    },
+                                    onFavoriteTap: () => _toggleFavorite(
+                                      listingId,
+                                      listing['seller_id'] as String?,
+                                    ),
+                                  );
+                                },
+                                childCount: _listings.length,
+                              ),
+                            ),
+                          ),
+                        if (_isFetchingMore)
+                          const SliverToBoxAdapter(
+                            child: Padding(
                               padding: EdgeInsets.only(top: 24, bottom: 24),
                               child: Center(
                                 child: CircularProgressIndicator(),
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                      ],
                     ),
                   ),
           ),
@@ -1555,7 +1650,10 @@ class ExploreScreenState extends State<ExploreScreen>
                   top: Radius.circular(24),
                 ),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ImageFilter.blur(
+                    sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+                    sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+                  ),
                   child: SingleChildScrollView(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
@@ -2042,7 +2140,10 @@ class ExploreScreenState extends State<ExploreScreen>
                   top: Radius.circular(24),
                 ),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ImageFilter.blur(
+                    sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+                    sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+                  ),
                   child: SingleChildScrollView(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(

@@ -178,3 +178,16 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: ⏳ PENDING
 - `[ ]` **Global Sign-Out**: Option to invalidate sessions across all devices.
   - *Location*: ⏳ PENDING
+
+---
+
+## 10. Comprehensive Performance Hardening
+
+- `[x]` **Concurrent Startup Service Initialization**: Parallelized Hive, Supabase, and metadata service initializations inside `lib/main.dart` using `Future.wait`.
+  - *Location*: [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart)
+- `[x]` **Database Indexes on follows Table**: Added compound unique index on follower/following columns and a single index on following column.
+  - *Location*: [20260615224500_add_follows_index.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260615224500_add_follows_index.sql)
+- `[x]` **Asset & Cover Art Pre-Caching**: Added startup SVG asset caching (`cd.svg`, `vinyl.svg`) and dynamic detail image pre-fetching in listing lists using `precacheImage`.
+  - *Location*: [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart), [listing_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/listing_card.dart)
+- `[x]` **Reactive State Propagation**: Implemented `listingUpdates` broadcast stream in `SupabaseService` and subscribed `MarketplaceFeedScreen`, `ExploreScreen`, `ProfileScreen`, and `ItemDetailsScreen` to handle in-memory updates instantly.
+  - *Location*: [supabase_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/supabase_service.dart), screens

@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -15,6 +16,8 @@ import 'package:tugtog/widgets/media_type_selector.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
+import 'package:tugtog/utils/device_performance.dart';
+import 'package:tugtog/services/feed_cache_service.dart';
 import 'notifications_screen.dart';
 import 'favorites_screen.dart';
 
@@ -30,9 +33,19 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   List<Map<String, dynamic>> _listings = [];
   List<Map<String, dynamic>> _staffPicks = [];
   Set<String> _favoritedIds = {};
+  
+  // Pagination & Loading States
   bool _isLoading = true;
   bool _isFeedsLoading = true;
+  bool _isLoadMoreRunning = false;
   String? _errorMessage;
+  int _page = 0;
+  final int _pageSize = 20;
+  bool _hasMore = true;
+  
+  final ScrollController _scrollController = ScrollController();
+
+  StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
 
   @override
   bool get wantKeepAlive => true;
@@ -40,12 +53,103 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   @override
   void initState() {
     super.initState();
-    _fetchListings();
+    _scrollController.addListener(_scrollListener);
+    _loadCachedFeed();
+    _fetchListings(isRefresh: true);
+    _setupListingUpdatesSubscription();
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_scrollListener);
+    _scrollController.dispose();
+    _listingUpdatesSubscription?.cancel();
     super.dispose();
+  }
+
+  void _setupListingUpdatesSubscription() {
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
+      if (!mounted) return;
+      final listingId = update['id'] as String?;
+      if (listingId == null) return;
+
+      bool didChange = false;
+
+      void updateInList(List<Map<String, dynamic>> list) {
+        for (var i = 0; i < list.length; i++) {
+          if (list[i]['id'] == listingId) {
+            final copy = Map<String, dynamic>.from(list[i]);
+            
+            update.forEach((key, value) {
+              if (key != 'id' && key != 'is_favorited') {
+                copy[key] = value;
+              }
+            });
+
+            if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
+              final isFavorited = update['is_favorited'] as bool;
+              final wasFavorited = _favoritedIds.contains(listingId);
+              if (isFavorited != wasFavorited) {
+                final currentCount = copy['favorite_count'] as int? ?? 0;
+                copy['favorite_count'] = isFavorited ? currentCount + 1 : (currentCount - 1).clamp(0, double.infinity).toInt();
+              }
+            }
+
+            list[i] = copy;
+            didChange = true;
+          }
+        }
+      }
+
+      updateInList(_listings);
+      updateInList(_staffPicks);
+
+      if (update.containsKey('is_favorited')) {
+        final isFavorited = update['is_favorited'] as bool;
+        final wasFavorited = _favoritedIds.contains(listingId);
+        if (isFavorited != wasFavorited) {
+          if (isFavorited) {
+            _favoritedIds.add(listingId);
+          } else {
+            _favoritedIds.remove(listingId);
+          }
+          didChange = true;
+        }
+      }
+
+      if (didChange) {
+        setState(() {});
+      }
+    });
+  }
+
+  void _scrollListener() {
+    if (!_scrollController.hasClients) return;
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final currentScroll = _scrollController.position.pixels;
+    
+    // Load next page when reaching 85% of scroll limits
+    if (currentScroll >= maxScroll * 0.85) {
+      _loadMore();
+    }
+  }
+
+  /// Load initial cached data from Hive for instant (0ms) app startup
+  void _loadCachedFeed() {
+    try {
+      final cachedListings = FeedCacheService.instance.getCachedListings();
+      final cachedStaffPicks = FeedCacheService.instance.getCachedStaffPicks();
+      if (cachedListings.isNotEmpty || cachedStaffPicks.isNotEmpty) {
+        setState(() {
+          _listings = cachedListings;
+          _staffPicks = cachedStaffPicks;
+          _isLoading = false;
+          _isFeedsLoading = false;
+        });
+      }
+    } catch (_) {
+      // Fallback silently if cache is uninitialized or empty
+    }
   }
 
   Future<void> _fetchFavorites() async {
@@ -115,6 +219,11 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
       }
     });
 
+    SupabaseService.instance.notifyListingUpdated({
+      'id': listingId,
+      'is_favorited': !isAlreadyFavorited,
+    });
+
     try {
       if (isAlreadyFavorited) {
         await client
@@ -135,6 +244,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
             _favoritedIds.add(listingId);
           });
         }
+        SupabaseService.instance.notifyListingUpdated({
+          'id': listingId,
+          'is_favorited': true,
+        });
         return;
       }
       setState(() {
@@ -156,6 +269,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
           }
         }
       });
+      SupabaseService.instance.notifyListingUpdated({
+        'id': listingId,
+        'is_favorited': isAlreadyFavorited,
+      });
       if (mounted) {
         AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
       }
@@ -175,9 +292,14 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
           .order('created_at', ascending: false)
           .limit(10);
       
+      final castedResponse = List<Map<String, dynamic>>.from(staffResponse);
+      
+      // Cache staff picks locally
+      await FeedCacheService.instance.cacheStaffPicks(castedResponse);
+
       if (mounted) {
         setState(() {
-          _staffPicks = List<Map<String, dynamic>>.from(staffResponse);
+          _staffPicks = castedResponse;
           _isFeedsLoading = false;
         });
       }
@@ -188,16 +310,27 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     }
   }
 
-  Future<void> _fetchListings() async {
+  Future<void> _fetchListings({bool isRefresh = false}) async {
     if (!mounted) return;
     
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    if (isRefresh) {
+      setState(() {
+        _page = 0;
+        _hasMore = true;
+        _isLoading = _listings.isEmpty; // Only show main shimmer on fresh cold opens
+        _errorMessage = null;
+      });
+    } else {
+      if (_isLoadMoreRunning || !_hasMore) return;
+      setState(() {
+        _isLoadMoreRunning = true;
+      });
+    }
 
     try {
       final client = SupabaseService.instance.client;
+      final int startRange = _page * _pageSize;
+      final int endRange = startRange + _pageSize - 1;
       
       // Fetch only unsold listings (reserved items stay visible for waitlist feature)
       var query = client
@@ -209,25 +342,51 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         query = query.eq('media_type', _selectedMediaType);
       }
 
-      final response = await query.order('created_at', ascending: false);
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(startRange, endRange);
+          
+      final fetchedListings = List<Map<String, dynamic>>.from(response);
       
-      await _fetchFavorites();
-      await _fetchFeeds();
+      if (isRefresh) {
+        await _fetchFavorites();
+        await _fetchFeeds();
+        // Update local cache with first page of listings
+        await FeedCacheService.instance.cacheListings(fetchedListings);
+      }
 
       if (mounted) {
         setState(() {
-          _listings = List<Map<String, dynamic>>.from(response);
-          _isLoading = false;
+          if (isRefresh) {
+            _listings = fetchedListings;
+            _isLoading = false;
+          } else {
+            _listings.addAll(fetchedListings);
+            _isLoadMoreRunning = false;
+          }
+          _page++;
+          if (fetchedListings.length < _pageSize) {
+            _hasMore = false;
+          }
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Failed to load listings: ${e.toString()}';
-          _isLoading = false;
+          if (isRefresh) {
+            _errorMessage = 'Failed to load listings: ${e.toString()}';
+            _isLoading = false;
+          } else {
+            _isLoadMoreRunning = false;
+          }
         });
       }
     }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoading || _isLoadMoreRunning || !_hasMore) return;
+    await _fetchListings(isRefresh: false);
   }
 
   @override
@@ -236,6 +395,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
+    
+    // Only display full-page skeletons on fresh load with empty lists
+    final showInitialShimmer = (_isLoading || _isFeedsLoading) && _listings.isEmpty;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
@@ -266,216 +428,271 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _fetchListings,
-        child: SingleChildScrollView(
+        onRefresh: () => _fetchListings(isRefresh: true),
+        child: CustomScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 110),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
+          slivers: [
+            // 1. MediaTypeSelector Filter
+            SliverToBoxAdapter(
+              child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: MediaTypeSelector(
                   selectedType: _selectedMediaType,
                   onChanged: (val) {
                     setState(() => _selectedMediaType = val);
-                    _fetchListings();
+                    _fetchListings(isRefresh: true);
                   },
                 ),
               ),
-              const SizedBox(height: 16),
-              _isLoading || _isFeedsLoading
-                  ? Shimmer.fromColors(
-                      baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
-                      highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Staff Picks Header Skeleton
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Row(
-                              children: [
-                                Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
-                                const SizedBox(width: 8),
-                                Container(width: 120, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          // Horizontal List Skeleton
-                          SizedBox(
-                            height: 280,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              itemCount: 3,
-                              itemBuilder: (_, index) => Container(
-                                width: 170,
-                                margin: const EdgeInsets.symmetric(horizontal: 4),
-                                child: const ListingSkeletonCard(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          // Fresh Arrivals Header Skeleton
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Row(
-                              children: [
-                                Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
-                                const SizedBox(width: 8),
-                                Container(width: 140, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          // Grid Skeleton
-                          GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              childAspectRatio: 0.62,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                            ),
-                            itemCount: 4,
-                            itemBuilder: (context, index) => const ListingSkeletonCard(),
-                          ),
-                        ],
-                      ),
-                    )
-                  : _errorMessage != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24.0),
-                            child: Text(_errorMessage!, textAlign: TextAlign.center),
-                          ),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+
+            // 2. Loading / Skeleton State
+            if (showInitialShimmer)
+              SliverToBoxAdapter(
+                child: Shimmer.fromColors(
+                  baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
+                  highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
                           children: [
-                            // Staff Picks (horizontal feed)
-                            if (_staffPicks.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                child: Row(
-                                  children: [
-                                    const Icon(LucideIcons.star, size: 20, color: Colors.amber),
-                                    const SizedBox(width: 8),
-                                    const Text(
-                                      'STAFF PICKS',
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                height: 280,
-                                child: ListView.builder(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  itemCount: _staffPicks.length,
-                                  itemBuilder: (context, index) {
-                                    final l = _staffPicks[index];
-                                    final listingId = l['id'] as String;
-                                    final isFavorited = _favoritedIds.contains(listingId);
-                                    
-                                    int favoriteCount = l['favorite_count'] as int? ?? 0;
-
-                                    return Container(
-                                      width: 170,
-                                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                                      child: ListingCard(
-                                        listing: l,
-                                        heroTag: 'staff_pick_${l['id']}',
-                                        isFavorited: isFavorited,
-                                        favoriteCount: favoriteCount,
-                                        onTap: () async {
-                                          await Navigator.push(
-                                            context,
-                                            isIOS
-                                                ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'staff_pick_${l['id']}'))
-                                                : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'staff_pick_${l['id']}')),
-                                          );
-                                          _fetchFavorites();
-                                        },
-                                        onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
-                                      ),
-                                    ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                            ],
-
-                            // Just Dropped (horizontal feed)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: Row(
-                                children: [
-                                  Icon(LucideIcons.disc, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    'FRESH ARRIVALS',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            _listings.isEmpty
-                                ? const Padding(
-                                    padding: EdgeInsets.only(top: 24.0, bottom: 24.0),
-                                    child: EmptyStateView(
-                                      title: 'No new drops yet',
-                                      message: 'Check back later or adjust your filters.',
-                                    ),
-                                  )
-                                : GridView.builder(
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 2,
-                                      childAspectRatio: 0.62,
-                                      crossAxisSpacing: 12,
-                                      mainAxisSpacing: 12,
-                                    ),
-                                    itemCount: _listings.length,
-                                    itemBuilder: (context, index) {
-                                      final l = _listings[index];
-                                      final listingId = l['id'] as String;
-                                      final isFavorited = _favoritedIds.contains(listingId);
-                                      
-                                      int favoriteCount = l['favorite_count'] as int? ?? 0;
-
-                                      return ListingCard(
-                                        listing: l,
-                                        heroTag: 'just_dropped_${l['id']}',
-                                        isFavorited: isFavorited,
-                                        favoriteCount: favoriteCount,
-                                        onTap: () async {
-                                          await Navigator.push(
-                                            context,
-                                            isIOS
-                                                ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'just_dropped_${l['id']}'))
-                                                : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'just_dropped_${l['id']}')),
-                                          );
-                                          _fetchFavorites();
-                                        },
-                                        onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
-                                      ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
-                                    },
-                                  ),
+                            Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
+                            const SizedBox(width: 8),
+                            Container(width: 120, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 280,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          itemCount: 3,
+                          itemBuilder: (_, index) => Container(
+                            width: 170,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            child: const ListingSkeletonCard(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
+                            const SizedBox(width: 8),
+                            Container(width: 140, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.62,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                        itemCount: 4,
+                        itemBuilder: (context, index) => const ListingSkeletonCard(),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            // 3. Error State
+            else if (_errorMessage != null && _listings.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Text(_errorMessage!, textAlign: TextAlign.center),
+                  ),
+                ),
+              )
+            // 4. Feeds Content
+            else ...[
+              // Staff Picks Horizontal List
+              if (_staffPicks.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.star, size: 20, color: Colors.amber),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'STAFF PICKS',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 280,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          itemCount: _staffPicks.length,
+                          itemBuilder: (context, index) {
+                            final l = _staffPicks[index];
+                            final listingId = l['id'] as String;
+                            final isFavorited = _favoritedIds.contains(listingId);
+                            final favoriteCount = l['favorite_count'] as int? ?? 0;
+                            
+                            final card = ListingCard(
+                              listing: l,
+                              heroTag: 'staff_pick_${l['id']}',
+                              isFavorited: isFavorited,
+                              favoriteCount: favoriteCount,
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  isIOS
+                                      ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'staff_pick_${l['id']}'))
+                                      : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'staff_pick_${l['id']}')),
+                                );
+                                _fetchFavorites();
+                              },
+                              onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
+                            );
+
+                            if (DevicePerformance.isLowPerformanceDevice) {
+                              return Container(
+                                width: 170,
+                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                child: card,
+                              );
+                            }
+
+                            return Container(
+                              width: 170,
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              child: card,
+                            ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.05);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+              ],
+
+              // Fresh Arrivals Section Title
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.disc, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'FRESH ARRIVALS',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
+
+              // Fresh Arrivals Grid (SliverGrid for lazy rendering / viewport recycling)
+              if (_listings.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48.0),
+                    child: EmptyStateView(
+                      title: 'No new drops yet',
+                      message: 'Check back later or adjust your filters.',
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      childAspectRatio: 0.62,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final l = _listings[index];
+                        final listingId = l['id'] as String;
+                        final isFavorited = _favoritedIds.contains(listingId);
+                        final favoriteCount = l['favorite_count'] as int? ?? 0;
+
+                        final card = ListingCard(
+                          listing: l,
+                          heroTag: 'just_dropped_${l['id']}',
+                          isFavorited: isFavorited,
+                          favoriteCount: favoriteCount,
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              isIOS
+                                  ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'just_dropped_${l['id']}'))
+                                  : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'just_dropped_${l['id']}')),
+                            );
+                            _fetchFavorites();
+                          },
+                          onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
+                        );
+
+                        // Disable entrance animations for low performance devices or items beyond the first screen to save resources
+                        if (DevicePerformance.isLowPerformanceDevice || index >= 10) {
+                          return card;
+                        }
+
+                        return card.animate().fadeIn(duration: 200.ms).slideY(begin: 0.05);
+                      },
+                      childCount: _listings.length,
+                    ),
+                  ),
+                ),
+
+              // 5. Scroll Pagination Loading Spinner
+              if (_isLoadMoreRunning)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32.0),
+                    child: Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(isDark ? AppColors.darkPrimary : AppColors.primary),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Bottom padding spacing to account for floating frosted glass navigation bar
+              const SliverToBoxAdapter(child: SizedBox(height: 120)),
             ],
-          ),
+          ],
         ),
       ),
     );
-  }}
+  }
+}

@@ -30,6 +30,7 @@ class ItemDetailsScreen extends StatefulWidget {
 class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   late Map<String, dynamic> _listingData;
   StreamSubscription? _listingSubscription;
+  StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
   
   bool _isFavorited = false;
   bool _isLoadingFav = false;
@@ -48,6 +49,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     super.initState();
     _listingData = Map<String, dynamic>.from(widget.listing);
     _setupRealtimeSubscription();
+    _setupListingUpdatesSubscription();
     
     _checkIfFavorited();
     _checkFollowState();
@@ -86,7 +88,33 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   @override
   void dispose() {
     _listingSubscription?.cancel();
+    _listingUpdatesSubscription?.cancel();
     super.dispose();
+  }
+
+  void _setupListingUpdatesSubscription() {
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
+      if (!mounted) return;
+      final listingId = update['id'] as String?;
+      if (listingId == null || listingId != _listingData['id']) return;
+
+      bool didChange = false;
+      setState(() {
+        update.forEach((key, value) {
+          if (key != 'id' && key != 'is_favorited') {
+            _listingData[key] = value;
+            didChange = true;
+          }
+        });
+        if (update.containsKey('is_favorited')) {
+          final isFavorited = update['is_favorited'] as bool;
+          if (_isFavorited != isFavorited) {
+            _isFavorited = isFavorited;
+            didChange = true;
+          }
+        }
+      });
+    });
   }
 
   Future<void> _checkFollowState() async {
@@ -249,6 +277,11 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
     setState(() => _isFavorited = nextState);
 
+    SupabaseService.instance.notifyListingUpdated({
+      'id': _listingData['id'],
+      'is_favorited': nextState,
+    });
+
     try {
       if (nextState) {
         await client.from('favorites').insert({
@@ -267,12 +300,20 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         if (mounted) {
           setState(() => _isFavorited = true);
         }
+        SupabaseService.instance.notifyListingUpdated({
+          'id': _listingData['id'],
+          'is_favorited': true,
+        });
         return;
       }
       if (mounted) {
         setState(() => _isFavorited = !nextState);
         AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
       }
+      SupabaseService.instance.notifyListingUpdated({
+        'id': _listingData['id'],
+        'is_favorited': !nextState,
+      });
     }
   }
 

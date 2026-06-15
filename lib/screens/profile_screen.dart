@@ -22,7 +22,31 @@ import 'package:flutter/services.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? userId;
-  const ProfileScreen({super.key, this.userId});
+  final String? currentUserIdOverride;
+  final Future<Map<String, dynamic>?> Function(String userId)? fetchProfileOverride;
+  final Future<Map<String, dynamic>?> Function(String userId)? fetchStatsOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchActiveListingsOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchSoldListingsOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchSalesOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchPurchasesOverride;
+  final Future<Set<String>?> Function(String userId)? fetchFavoritesOverride;
+  final Future<bool?> Function(String followerId, String targetUserId)? followCheckOverride;
+  final Future<int?> Function(String userId)? reviewsCountOverride;
+
+  const ProfileScreen({
+    super.key,
+    this.userId,
+    this.currentUserIdOverride,
+    this.fetchProfileOverride,
+    this.fetchStatsOverride,
+    this.fetchActiveListingsOverride,
+    this.fetchSoldListingsOverride,
+    this.fetchSalesOverride,
+    this.fetchPurchasesOverride,
+    this.fetchFavoritesOverride,
+    this.followCheckOverride,
+    this.reviewsCountOverride,
+  });
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -30,6 +54,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   StreamSubscription<AuthState>? _authStateSubscription;
+  StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
 
   Map<String, dynamic> _stats = {
     'avg_rating': 0.0,
@@ -48,6 +73,27 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   bool _isLoadingTabs = true;
   bool _hasFetched = false;
 
+  // Lazy loading flags
+  bool _isActiveListingsLoaded = false;
+  bool _isSoldListingsLoaded = false;
+  bool _isSalesHistoryLoaded = false;
+  bool _isOrderHistoryLoaded = false;
+
+  bool _isLoadingActiveListings = false;
+  bool _isLoadingSoldListings = false;
+  bool _isLoadingSalesHistory = false;
+  bool _isLoadingOrderHistory = false;
+
+  // Pagination states
+  int _activePage = 0;
+  bool _activeHasMore = true;
+  int _soldPage = 0;
+  bool _soldHasMore = true;
+  int _salesPage = 0;
+  bool _salesHasMore = true;
+  int _orderPage = 0;
+  bool _orderHasMore = true;
+
   // View states
   String? _targetUsername;
   String? _targetAvatarUrl;
@@ -56,10 +102,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   bool _isFollowing = false;
   
   late TabController _tabController;
+  late ScrollController _scrollController;
 
   bool get _isSelf {
-    final currentUser = SupabaseService.instance.client.auth.currentUser;
-    return widget.userId == null || widget.userId == currentUser?.id;
+    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    return widget.userId == null || widget.userId == currentUserId;
   }
 
   @override
@@ -68,46 +115,435 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
+    _scrollController.addListener(_scrollListener);
+
     _tabController = TabController(length: _isSelf ? 3 : 2, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging && mounted) {
         setState(() {});
+        _fetchActiveTabIfNeeded();
       }
     });
 
-    _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
-      if (mounted) {
-        setState(() {});
-        if (data.session != null) {
-          _fetchProfileData();
-        } else {
-          _targetUsername = null;
-          _targetAvatarUrl = null;
-          _targetBio = null;
-          _memberSince = null;
-          _stats = {};
+    if (widget.currentUserIdOverride == null) {
+      _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
+        if (mounted) {
+          setState(() {});
+          if (data.session != null) {
+            _fetchProfileData();
+          } else {
+            _targetUsername = null;
+            _targetAvatarUrl = null;
+            _targetBio = null;
+            _memberSince = null;
+            _stats = {};
+          }
         }
-      }
-    });
+      });
+    }
 
     _fetchProfileData();
+    _setupListingUpdatesSubscription();
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_scrollListener);
+    _scrollController.dispose();
     _authStateSubscription?.cancel();
+    _listingUpdatesSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
   }
 
+  void _setupListingUpdatesSubscription() {
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
+      if (!mounted) return;
+      final listingId = update['id'] as String?;
+      if (listingId == null) return;
+
+      bool didChange = false;
+
+      void updateInList(List<dynamic> list) {
+        for (var i = 0; i < list.length; i++) {
+          if (list[i]['id'] == listingId) {
+            final copy = Map<String, dynamic>.from(list[i]);
+            update.forEach((key, value) {
+              if (key != 'id' && key != 'is_favorited') {
+                copy[key] = value;
+              }
+            });
+            if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
+              final isFavorited = update['is_favorited'] as bool;
+              final wasFavorited = _favoritedIds.contains(listingId);
+              if (isFavorited != wasFavorited) {
+                final currentCount = copy['favorite_count'] as int? ?? 0;
+                copy['favorite_count'] = isFavorited ? currentCount + 1 : (currentCount - 1).clamp(0, double.infinity).toInt();
+              }
+            }
+            list[i] = copy;
+            didChange = true;
+          }
+        }
+      }
+
+      void updateInOrderList(List<dynamic> list) {
+        for (var i = 0; i < list.length; i++) {
+          final order = list[i];
+          final listingsList = order['listings'] as List?;
+          if (listingsList != null && listingsList.isNotEmpty) {
+            final listing = listingsList.first;
+            if (listing != null && listing['id'] == listingId) {
+              final copyListing = Map<String, dynamic>.from(listing);
+              update.forEach((key, value) {
+                if (key != 'id' && key != 'is_favorited') {
+                  copyListing[key] = value;
+                }
+              });
+              final copyOrder = Map<String, dynamic>.from(order);
+              copyOrder['listings'] = [copyListing];
+              list[i] = copyOrder;
+              didChange = true;
+            }
+          }
+        }
+      }
+
+      updateInList(_activeListings);
+      updateInList(_soldListings);
+      updateInOrderList(_salesHistory);
+      updateInOrderList(_orderHistory);
+
+      if (update.containsKey('is_favorited')) {
+        final isFavorited = update['is_favorited'] as bool;
+        final wasFavorited = _favoritedIds.contains(listingId);
+        if (isFavorited != wasFavorited) {
+          if (isFavorited) {
+            _favoritedIds.add(listingId);
+          } else {
+            _favoritedIds.remove(listingId);
+          }
+          didChange = true;
+        }
+      }
+
+      if (didChange) {
+        setState(() {});
+      }
+    });
+  }
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
+      _loadMoreForActiveTab();
+    }
+  }
+
+  void _fetchActiveTabIfNeeded() {
+    final index = _tabController.index;
+    if (_isSelf) {
+      if (index == 0 && !_isActiveListingsLoaded) {
+        _fetchActiveListings();
+      } else if (index == 1 && !_isSalesHistoryLoaded) {
+        _fetchSalesHistory();
+      } else if (index == 2 && !_isOrderHistoryLoaded) {
+        _fetchOrderHistory();
+      }
+    } else {
+      if (index == 0 && !_isActiveListingsLoaded) {
+        _fetchActiveListings();
+      } else if (index == 1 && !_isSoldListingsLoaded) {
+        _fetchSoldListings();
+      }
+    }
+  }
+
+  void _loadMoreForActiveTab() {
+    final index = _tabController.index;
+    if (_isSelf) {
+      if (index == 0) {
+        _fetchActiveListings();
+      } else if (index == 1) {
+        _fetchSalesHistory();
+      } else if (index == 2) {
+        _fetchOrderHistory();
+      }
+    } else {
+      if (index == 0) {
+        _fetchActiveListings();
+      } else if (index == 1) {
+        _fetchSoldListings();
+      }
+    }
+  }
+
+  void _markOtherTabsNeedsLoad() {
+    final index = _tabController.index;
+    if (_isSelf) {
+      if (index != 0) _isActiveListingsLoaded = false;
+      if (index != 1) _isSalesHistoryLoaded = false;
+      if (index != 2) _isOrderHistoryLoaded = false;
+    } else {
+      if (index != 0) _isActiveListingsLoaded = false;
+      if (index != 1) _isSoldListingsLoaded = false;
+    }
+  }
+
+  Future<void> _fetchActiveTab({bool refresh = false}) async {
+    final index = _tabController.index;
+    if (_isSelf) {
+      if (index == 0) {
+        await _fetchActiveListings(refresh: refresh);
+      } else if (index == 1) {
+        await _fetchSalesHistory(refresh: refresh);
+      } else if (index == 2) {
+        await _fetchOrderHistory(refresh: refresh);
+      }
+    } else {
+      if (index == 0) {
+        await _fetchActiveListings(refresh: refresh);
+      } else if (index == 1) {
+        await _fetchSoldListings(refresh: refresh);
+      }
+    }
+  }
+
+  Future<void> _fetchActiveListings({bool refresh = false}) async {
+    if (refresh) {
+      _activePage = 0;
+      _activeHasMore = true;
+      _activeListings = [];
+      _isActiveListingsLoaded = false;
+    }
+    
+    if (_isLoadingActiveListings || !_activeHasMore) return;
+    
+    setState(() {
+      _isLoadingActiveListings = true;
+    });
+
+    final client = SupabaseService.instance.client;
+    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    final targetUserId = widget.userId ?? currentUserId;
+    
+    final start = _activePage * 20;
+    final end = start + 19;
+    
+    try {
+      final List<dynamic> listings;
+      if (widget.fetchActiveListingsOverride != null) {
+        listings = await widget.fetchActiveListingsOverride!(targetUserId, start, end) ?? [];
+      } else {
+        final response = await client.from('listings')
+            .select('*, profiles:seller_id(username, avatar_url)')
+            .eq('seller_id', targetUserId)
+            .eq('is_sold', false)
+            .order('created_at', ascending: false)
+            .range(start, end);
+        listings = response as List<dynamic>;
+      }
+      
+      if (mounted) {
+        setState(() {
+          _activeListings.addAll(listings);
+          _activePage++;
+          _activeHasMore = listings.length == 20;
+          _isActiveListingsLoaded = true;
+          _isLoadingActiveListings = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingActiveListings = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchSoldListings({bool refresh = false}) async {
+    if (refresh) {
+      _soldPage = 0;
+      _soldHasMore = true;
+      _soldListings = [];
+      _isSoldListingsLoaded = false;
+    }
+    
+    if (_isLoadingSoldListings || !_soldHasMore) return;
+    
+    setState(() {
+      _isLoadingSoldListings = true;
+    });
+
+    final client = SupabaseService.instance.client;
+    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    final targetUserId = widget.userId ?? currentUserId;
+    
+    final start = _soldPage * 20;
+    final end = start + 19;
+    
+    try {
+      final List<dynamic> listings;
+      if (widget.fetchSoldListingsOverride != null) {
+        listings = await widget.fetchSoldListingsOverride!(targetUserId, start, end) ?? [];
+      } else {
+        final response = await client.from('listings')
+            .select('*, profiles:seller_id(username, avatar_url)')
+            .eq('seller_id', targetUserId)
+            .eq('is_sold', true)
+            .order('created_at', ascending: false)
+            .range(start, end);
+        listings = response as List<dynamic>;
+      }
+      
+      if (mounted) {
+        setState(() {
+          _soldListings.addAll(listings);
+          _soldPage++;
+          _soldHasMore = listings.length == 20;
+          _isSoldListingsLoaded = true;
+          _isLoadingSoldListings = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingSoldListings = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchSalesHistory({bool refresh = false}) async {
+    if (refresh) {
+      _salesPage = 0;
+      _salesHasMore = true;
+      _salesHistory = [];
+      _isSalesHistoryLoaded = false;
+    }
+    
+    if (_isLoadingSalesHistory || !_salesHasMore) return;
+    
+    setState(() {
+      _isLoadingSalesHistory = true;
+    });
+
+    final client = SupabaseService.instance.client;
+    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    final targetUserId = widget.userId ?? currentUserId;
+    
+    final start = _salesPage * 20;
+    final end = start + 19;
+    
+    try {
+      final List<dynamic> sales;
+      if (widget.fetchSalesOverride != null) {
+        sales = await widget.fetchSalesOverride!(targetUserId, start, end) ?? [];
+      } else {
+        final response = await client.from('orders')
+            .select('*, listings(*)')
+            .eq('seller_id', targetUserId)
+            .neq('status', 'cancelled_abandoned')
+            .order('created_at', ascending: false)
+            .range(start, end);
+        sales = response as List<dynamic>;
+      }
+      
+      if (mounted) {
+        setState(() {
+          _salesHistory.addAll(sales);
+          _salesPage++;
+          _salesHasMore = sales.length == 20;
+          _isSalesHistoryLoaded = true;
+          _isLoadingSalesHistory = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingSalesHistory = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchOrderHistory({bool refresh = false}) async {
+    if (refresh) {
+      _orderPage = 0;
+      _orderHasMore = true;
+      _orderHistory = [];
+      _isOrderHistoryLoaded = false;
+    }
+    
+    if (_isLoadingOrderHistory || !_orderHasMore) return;
+    
+    setState(() {
+      _isLoadingOrderHistory = true;
+    });
+
+    final client = SupabaseService.instance.client;
+    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    final targetUserId = widget.userId ?? currentUserId;
+    
+    final start = _orderPage * 20;
+    final end = start + 19;
+    
+    try {
+      final List<dynamic> orders;
+      if (widget.fetchPurchasesOverride != null) {
+        orders = await widget.fetchPurchasesOverride!(targetUserId, start, end) ?? [];
+      } else {
+        final response = await client.from('orders')
+            .select('*, listings(*)')
+            .eq('buyer_id', targetUserId)
+            .neq('status', 'cancelled_abandoned')
+            .order('created_at', ascending: false)
+            .range(start, end);
+        orders = response as List<dynamic>;
+      }
+      
+      if (mounted) {
+        setState(() {
+          _orderHistory.addAll(orders);
+          _orderPage++;
+          _orderHasMore = orders.length == 20;
+          _isOrderHistoryLoaded = true;
+          _isLoadingOrderHistory = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingOrderHistory = false;
+        });
+      }
+    }
+  }
+
   Future<void> _fetchFavorites() async {
-    final user = SupabaseService.instance.client.auth.currentUser;
-    if (user == null) return;
+    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+
+    if (widget.fetchFavoritesOverride != null) {
+      final favs = await widget.fetchFavoritesOverride!(currentUserId);
+      if (favs != null && mounted) {
+        setState(() {
+          _favoritedIds = favs;
+        });
+      }
+      return;
+    }
+
     try {
       final response = await SupabaseService.instance.client
           .from('favorites')
           .select('listing_id')
-          .eq('user_id', user.id);
+          .eq('user_id', currentUserId);
       if (mounted) {
         setState(() {
           _favoritedIds = List<Map<String, dynamic>>.from(response)
@@ -119,10 +555,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   }
 
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
-    final user = SupabaseService.instance.client.auth.currentUser;
-    if (user == null) return;
+    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    if (currentUserId == null) return;
 
-    if (sellerId != null && sellerId == user.id) {
+    if (sellerId != null && sellerId == currentUserId) {
       AppSnackBar.show(
         context,
         message: 'You cannot favorite your own listing.',
@@ -152,16 +588,22 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         }
       }
     });
+
+    SupabaseService.instance.notifyListingUpdated({
+      'id': listingId,
+      'is_favorited': !isAlreadyFavorited,
+    });
+
     try {
       if (isAlreadyFavorited) {
         await client
             .from('favorites')
             .delete()
-            .eq('user_id', user.id)
+            .eq('user_id', currentUserId)
             .eq('listing_id', listingId);
       } else {
         await client.from('favorites').insert({
-          'user_id': user.id,
+          'user_id': currentUserId,
           'listing_id': listingId,
         });
       }
@@ -173,6 +615,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             _favoritedIds.add(listingId);
           });
         }
+        SupabaseService.instance.notifyListingUpdated({
+          'id': listingId,
+          'is_favorited': true,
+        });
         _fetchProfileData();
         return;
       }
@@ -195,15 +641,19 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           }
         }
       });
+      SupabaseService.instance.notifyListingUpdated({
+        'id': listingId,
+        'is_favorited': isAlreadyFavorited,
+      });
     }
   }
 
   Future<void> _fetchProfileData() async {
     final client = SupabaseService.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) return;
+    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    if (currentUserId == null) return;
 
-    final targetUserId = widget.userId ?? user.id;
+    final targetUserId = widget.userId ?? currentUserId;
 
     if (mounted && !_hasFetched) {
       setState(() {
@@ -213,39 +663,53 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     // Fetch target user profile details
     try {
-      final profileRes = await client
-          .from('profiles')
-          .select('username, avatar_url, bio, created_at')
-          .eq('id', targetUserId)
-          .single();
-      if (mounted) {
-        setState(() {
-          _targetUsername = profileRes['username'] as String?;
-          _targetAvatarUrl = profileRes['avatar_url'] as String?;
-          _targetBio = profileRes['bio'] as String?;
-          if (profileRes['created_at'] != null) {
-            final date = DateTime.tryParse(profileRes['created_at'] as String);
-            if (date != null) {
-              final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-              _memberSince = '${months[date.month - 1]} ${date.year}';
+      final Map<String, dynamic>? profileRes;
+      if (widget.fetchProfileOverride != null) {
+        profileRes = await widget.fetchProfileOverride!(targetUserId);
+      } else {
+        profileRes = await client
+            .from('profiles')
+            .select('username, avatar_url, bio, created_at')
+            .eq('id', targetUserId)
+            .single();
+      }
+      if (profileRes != null) {
+        final data = profileRes;
+        if (mounted) {
+          setState(() {
+            _targetUsername = data['username'] as String?;
+            _targetAvatarUrl = data['avatar_url'] as String?;
+            _targetBio = data['bio'] as String?;
+            if (data['created_at'] != null) {
+              final date = DateTime.tryParse(data['created_at'] as String);
+              if (date != null) {
+                final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                _memberSince = '${months[date.month - 1]} ${date.year}';
+              }
             }
-          }
-        });
+          });
+        }
       }
     } catch (_) {}
 
     // Check if following target user
     if (!_isSelf) {
       try {
-        final followCheck = await client
-            .from('follows')
-            .select()
-            .eq('follower_id', user.id)
-            .eq('following_id', targetUserId)
-            .maybeSingle();
+        final bool isFollowing;
+        if (widget.followCheckOverride != null) {
+          isFollowing = await widget.followCheckOverride!(currentUserId, targetUserId) ?? false;
+        } else {
+          final followCheck = await client
+              .from('follows')
+              .select()
+              .eq('follower_id', currentUserId)
+              .eq('following_id', targetUserId)
+              .maybeSingle();
+          isFollowing = followCheck != null;
+        }
         if (mounted) {
           setState(() {
-            _isFollowing = followCheck != null;
+            _isFollowing = isFollowing;
           });
         }
       } catch (_) {}
@@ -253,11 +717,15 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     int reviewsCount = 0;
     try {
-      final reviewsRes = await client
-          .from('reviews')
-          .select('id')
-          .eq('reviewee_id', targetUserId);
-      reviewsCount = (reviewsRes as List).length;
+      if (widget.reviewsCountOverride != null) {
+        reviewsCount = await widget.reviewsCountOverride!(targetUserId) ?? 0;
+      } else {
+        final reviewsRes = await client
+            .from('reviews')
+            .select('id')
+            .eq('reviewee_id', targetUserId);
+        reviewsCount = (reviewsRes as List).length;
+      }
     } catch (_) {}
 
     if (mounted) {
@@ -268,7 +736,12 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     try {
       // Fetch stats
-      final statsResponse = await client.rpc('get_profile_stats', params: {'target_user_id': targetUserId});
+      final statsResponse;
+      if (widget.fetchStatsOverride != null) {
+        statsResponse = await widget.fetchStatsOverride!(targetUserId);
+      } else {
+        statsResponse = await client.rpc('get_profile_stats', params: {'target_user_id': targetUserId});
+      }
       if (mounted && statsResponse != null) {
         setState(() {
           _stats = statsResponse as Map<String, dynamic>;
@@ -280,45 +753,16 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     try {
       await _fetchFavorites();
-
-      // Fetch Active Listings
-      final activeRes = await client.from('listings')
-          .select('*, profiles:seller_id(username, avatar_url)')
-          .eq('seller_id', targetUserId)
-          .eq('is_sold', false)
-          .order('created_at', ascending: false);
-          
-      // Fetch Sold Listings
-      final soldRes = await client.from('listings')
-          .select('*, profiles:seller_id(username, avatar_url)')
-          .eq('seller_id', targetUserId)
-          .eq('is_sold', true)
-          .order('created_at', ascending: false);
-
-      // Fetch Sales History (where target user is seller)
-      final salesRes = await client.from('orders')
-          .select('*, listings(*)')
-          .eq('seller_id', targetUserId)
-          .neq('status', 'cancelled_abandoned')
-          .order('created_at', ascending: false);
-
-      // Fetch Order History (where target user is buyer)
-      final orderRes = await client.from('orders')
-          .select('*, listings(*)')
-          .eq('buyer_id', targetUserId)
-          .neq('status', 'cancelled_abandoned')
-          .order('created_at', ascending: false);
-
+      
       if (mounted) {
         setState(() {
-          _activeListings = activeRes as List<dynamic>;
-          _soldListings = soldRes as List<dynamic>;
-          _salesHistory = salesRes as List<dynamic>;
-          _orderHistory = orderRes as List<dynamic>;
           _isLoadingTabs = false;
           _hasFetched = true;
         });
       }
+      
+      await _fetchActiveTab(refresh: true);
+      _markOtherTabsNeedsLoad();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -331,8 +775,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
   Future<void> _toggleFollow() async {
     final client = SupabaseService.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null || _isSelf) return;
+    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    if (currentUserId == null || _isSelf) return;
 
     final targetUserId = widget.userId!;
     final wasFollowing = _isFollowing;
@@ -352,11 +796,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         await client
             .from('follows')
             .delete()
-            .eq('follower_id', user.id)
+            .eq('follower_id', currentUserId)
             .eq('following_id', targetUserId);
       } else {
         await client.from('follows').insert({
-          'follower_id': user.id,
+          'follower_id': currentUserId,
           'following_id': targetUserId,
         });
       }
@@ -560,10 +1004,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final user = SupabaseService.instance.client.auth.currentUser;
+    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
 
-    if (user != null) {
-      final targetUserId = widget.userId ?? user.id;
+    if (currentUserId != null) {
+      final targetUserId = widget.userId ?? currentUserId;
       final String username = _targetUsername ?? 'Collector';
       final String bio = _targetBio ?? 'Avid music collector and TugTog member.';
       final String? avatarUrl = _targetAvatarUrl;
@@ -601,6 +1045,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           color: AppColors.primary,
           onRefresh: _fetchProfileData,
           child: CustomScrollView(
+            controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             slivers: [
               SliverToBoxAdapter(
@@ -759,6 +1204,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                 ),
               ),
               _buildActiveTabSliver(),
+              _buildLoadingMoreSliver(),
             ],
           ),
         ),
@@ -826,8 +1272,42 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     }
   }
 
+  Widget _buildLoadingMoreSliver() {
+    final index = _tabController.index;
+    bool show = false;
+    if (_isSelf) {
+      if (index == 0) show = _isLoadingActiveListings && _activeListings.isNotEmpty;
+      if (index == 1) show = _isLoadingSalesHistory && _salesHistory.isNotEmpty;
+      if (index == 2) show = _isLoadingOrderHistory && _orderHistory.isNotEmpty;
+    } else {
+      if (index == 0) show = _isLoadingActiveListings && _activeListings.isNotEmpty;
+      if (index == 1) show = _isLoadingSoldListings && _soldListings.isNotEmpty;
+    }
+    
+    if (!show) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    
+    return const SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: 120),
+        child: Center(
+          child: CircularProgressIndicator(),
+        ),
+      ),
+    );
+  }
+
   Widget _buildListingsSliver(List<dynamic> listings) {
+    final index = _tabController.index;
+    final isLoading = _isSelf 
+        ? (index == 0 ? _isLoadingActiveListings : false)
+        : (index == 0 ? _isLoadingActiveListings : _isLoadingSoldListings);
+
     if (listings.isEmpty) {
+      if (isLoading) {
+        return const SliverFillRemaining(
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
       return SliverToBoxAdapter(
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.45,
@@ -881,7 +1361,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   }
 
   Widget _buildOrdersSliver(List<dynamic> orders, {bool isSales = false}) {
+    final isLoading = isSales ? _isLoadingSalesHistory : _isLoadingOrderHistory;
+
     if (orders.isEmpty) {
+      if (isLoading) {
+        return const SliverFillRemaining(
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
       return SliverToBoxAdapter(
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.45,
