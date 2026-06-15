@@ -11,6 +11,7 @@ import 'explore_screen.dart';
 import 'chat_inbox_screen.dart';
 import 'scan_listing_screen.dart';
 import 'profile_screen.dart';
+import 'package:tugtog/utils/device_performance.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -24,7 +25,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _isAddButtonPressed = false;
   int? _pressedIndex;
   late PageController _pageController;
-  final GlobalKey<ExploreScreenState> _exploreKey = GlobalKey<ExploreScreenState>();
   late final List<Widget> _screens;
   
   RealtimeChannel? _chatChannel;
@@ -36,7 +36,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _pageController = PageController(initialPage: _currentIndex);
     _screens = [
       const MarketplaceFeedScreen(),
-      ExploreScreen(key: _exploreKey),
+      const ExploreScreen(),
       const ChatInboxScreen(),
       const ProfileScreen(),
     ];
@@ -105,8 +105,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final segmentWidth = width / 4;
     int newIndex = (localPosition.dx / segmentWidth).floor().clamp(0, 3);
 
-    if (_currentIndex == newIndex && newIndex == 1) {
-      _exploreKey.currentState?.resetFilters();
+    if (_currentIndex == newIndex) {
+      SupabaseService.instance.notifyNavigationTabTapped(newIndex);
     }
 
     if (_pressedIndex != newIndex) {
@@ -166,16 +166,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(40),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                      filter: ImageFilter.blur(
+                        sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
+                        sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
+                      ),
                       child: Container(
                         height: 72,
                         padding: const EdgeInsets.all(
                           6,
                         ), // <-- EDIT THIS to change inner pill padding
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withOpacity(0.08)
-                              : Colors.black.withOpacity(0.03),
+                          color: DevicePerformance.isLowPerformanceDevice
+                              ? (isDark ? Colors.black.withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.95))
+                              : (isDark
+                                  ? Colors.white.withOpacity(0.08)
+                                  : Colors.black.withOpacity(0.03)),
                           borderRadius: BorderRadius.circular(40),
                           border: Border.all(
                             color: isDark
@@ -303,15 +308,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(36),
                         child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                          filter: ImageFilter.blur(
+                            sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
+                            sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
+                          ),
                           child: Container(
                             height: 72,
                             width: 72,
                             decoration: BoxDecoration(
-                              color: isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15),
+                              color: DevicePerformance.isLowPerformanceDevice
+                                  ? (isDark ? AppColors.darkSurface : Colors.white)
+                                  : (isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15)),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3),
+                                color: DevicePerformance.isLowPerformanceDevice
+                                    ? (isDark ? Colors.white24 : Colors.black12)
+                                    : (isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3)),
                                 width: 1,
                               ),
                             ),
