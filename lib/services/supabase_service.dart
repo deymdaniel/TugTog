@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:io';
+import 'dart:async';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/models/chat_message.dart';
 
@@ -10,6 +11,24 @@ class SupabaseService {
   SupabaseService._internal();
 
   SupabaseClient get client => Supabase.instance.client;
+
+  final StreamController<Map<String, dynamic>> _listingUpdatesController =
+      StreamController<Map<String, dynamic>>.broadcast();
+
+  Stream<Map<String, dynamic>> get listingUpdates => _listingUpdatesController.stream;
+
+  void notifyListingUpdated(Map<String, dynamic> data) {
+    _listingUpdatesController.add(data);
+  }
+
+  final StreamController<int> _navigationTabTapsController =
+      StreamController<int>.broadcast();
+
+  Stream<int> get navigationTabTaps => _navigationTabTapsController.stream;
+
+  void notifyNavigationTabTapped(int index) {
+    _navigationTabTapsController.add(index);
+  }
 
   String get resolvedUrl {
     const envUrl = String.fromEnvironment('SUPABASE_URL');
@@ -154,7 +173,8 @@ class SupabaseService {
       }
     }
 
-    await client.from('listings').update({
+    final updatedData = {
+      'id': listingId,
       'price_cents': (double.parse(data['price'].toString()) * 100).toInt(),
       'condition_grade': data['condition'],
       'grading_method': data['grading_method'],
@@ -164,7 +184,10 @@ class SupabaseService {
       'artist': data['artist'],
       'genre': normalizeGenres(List<dynamic>.from(data['genres'] ?? [])),
       'image_urls': finalImageUrls.isNotEmpty ? finalImageUrls : null,
-    }).eq('id', listingId);
+    };
+
+    await client.from('listings').update(updatedData).eq('id', listingId);
+    notifyListingUpdated(updatedData);
   }
 
   Future<List<ChatRoom>> getChatRooms() async {
