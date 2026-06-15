@@ -46,6 +46,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   final ScrollController _scrollController = ScrollController();
 
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
+  StreamSubscription<int>? _navigationSubscription;
 
   @override
   bool get wantKeepAlive => true;
@@ -57,6 +58,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     _loadCachedFeed();
     _fetchListings(isRefresh: true);
     _setupListingUpdatesSubscription();
+    _setupNavigationSubscription();
   }
 
   @override
@@ -64,7 +66,20 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
     _listingUpdatesSubscription?.cancel();
+    _navigationSubscription?.cancel();
     super.dispose();
+  }
+
+  void _setupNavigationSubscription() {
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen((index) {
+      if (index == 0 && mounted && _scrollController.hasClients) {
+        _scrollController.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
   }
 
   void _setupListingUpdatesSubscription() {
