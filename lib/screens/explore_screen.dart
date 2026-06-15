@@ -103,6 +103,7 @@ class ExploreScreenState extends State<ExploreScreen>
   bool _isLoadingTrending = false;
   StreamSubscription? _authSubscription;
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
+  StreamSubscription<int>? _navigationSubscription;
 
   @override
   bool get wantKeepAlive => true;
@@ -120,6 +121,7 @@ class ExploreScreenState extends State<ExploreScreen>
           }
         });
     _setupListingUpdatesSubscription();
+    _setupNavigationSubscription();
   }
 
   void _onScroll() {
@@ -147,7 +149,24 @@ class ExploreScreenState extends State<ExploreScreen>
     _searchController.dispose();
     _authSubscription?.cancel();
     _listingUpdatesSubscription?.cancel();
+    _navigationSubscription?.cancel();
     super.dispose();
+  }
+
+  void _setupNavigationSubscription() {
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen((index) {
+      if (index == 1 && mounted) {
+        if (_scrollController.hasClients && _scrollController.offset > 0) {
+          _scrollController.animateTo(
+            0.0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        } else {
+          resetFilters();
+        }
+      }
+    });
   }
 
   void _setupListingUpdatesSubscription() {
