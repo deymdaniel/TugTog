@@ -89,6 +89,8 @@ This checklist tracks the implementation status of features and systems defined 
 
 - `[x]` **Navigation Shell**: Floating frosted-glass navigation bar preserving tab states via `IndexedStack`.
   - *Location*: [main_navigation_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/main_navigation_screen.dart)
+- `[x]` **Repeat-Tap Navigation Gestures**: Tapping active bottom navigation tab scrolls feed to top (Home, Profile, Explore) and resets filter criteria (Explore).
+  - *Location*: [main_navigation_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/main_navigation_screen.dart), [marketplace_feed_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/marketplace_feed_screen.dart), [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [profile_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/profile_screen.dart)
 - `[x]` **Lucide Icon Pack**: Unified stroke iconography for all buttons, menus, and nav bars.
   - *Location*: Core widgets.
 - `[x]` **Homepage Feeds**:
