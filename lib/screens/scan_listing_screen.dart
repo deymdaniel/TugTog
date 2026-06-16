@@ -51,7 +51,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   Soundpool? _soundpool;
   int? _beepSoundId;
   bool _isFlashing = false;
-  double _currentZoom = 0.0;
 
   ScanDefaults? _scanDefaults;
   final Set<int> _selectedIndexes = {};
@@ -786,68 +785,27 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           ),
                         ),
                       ),
-                      // Camera controls (Torch and Zoom)
+                      // Camera controls (Torch)
                       Positioned(
                         top: MediaQuery.of(context).padding.top + 72,
                         right: 16,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Torch button
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(100),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                                child: ValueListenableBuilder<MobileScannerState>(
-                                  valueListenable: _scannerController,
-                                  builder: (context, state, child) {
-                                    final isTorchOn = state.torchState == TorchState.on;
-                                    return GestureDetector(
-                                      onTap: () {
-                                        HapticFeedback.selectionClick();
-                                        _scannerController.toggleTorch();
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(
-                                          color: isTorchOn
-                                              ? AppColors.primary.withValues(alpha: 0.8)
-                                              : Colors.black.withValues(alpha: 0.4),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white.withValues(alpha: 0.15),
-                                            width: 0.5,
-                                          ),
-                                        ),
-                                        child: Icon(
-                                          isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            // Zoom button
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(100),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                                child: GestureDetector(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(100),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                            child: ValueListenableBuilder<MobileScannerState>(
+                              valueListenable: _scannerController,
+                              builder: (context, state, child) {
+                                final isTorchOn = state.torchState == TorchState.on;
+                                return GestureDetector(
                                   onTap: () {
                                     HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _currentZoom = _currentZoom == 0.0 ? 0.35 : 0.0;
-                                      _scannerController.setZoomScale(_currentZoom);
-                                    });
+                                    _scannerController.toggleTorch();
                                   },
                                   child: Container(
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: _currentZoom > 0.0
+                                      color: isTorchOn
                                           ? AppColors.primary.withValues(alpha: 0.8)
                                           : Colors.black.withValues(alpha: 0.4),
                                       shape: BoxShape.circle,
@@ -856,19 +814,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                         width: 0.5,
                                       ),
                                     ),
-                                    child: Text(
-                                      _currentZoom > 0.0 ? '2x' : '1x',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                    child: Icon(
+                                      isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
+                                      color: Colors.white,
+                                      size: 20,
                                     ),
                                   ),
-                                ),
-                              ),
+                                );
+                              },
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       // Status overlay
