@@ -22,6 +22,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
   String? _conditionGrade;
   String? _gradingMethod;
   bool _takePhotoAfterScan = false;
+  bool _groupDuplicates = true;
   late TextEditingController _tagsController;
   late FocusNode _tagsFocusNode;
   List<String> _tags = [];
@@ -46,6 +47,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
     _conditionGrade = widget.initialDefaults?.condition;
     _gradingMethod = widget.initialDefaults?.gradingMethod;
     _takePhotoAfterScan = widget.initialDefaults?.takePhotoAfterScan ?? false;
+    _groupDuplicates = widget.initialDefaults?.groupDuplicates ?? true;
     _tags = widget.initialDefaults?.tags != null 
         ? List.from(widget.initialDefaults!.tags!) 
         : [];
@@ -121,6 +123,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
         gradingMethod: _gradingMethod,
         takePhotoAfterScan: _takePhotoAfterScan,
         tags: _tags.isNotEmpty ? _tags : null,
+        groupDuplicates: _groupDuplicates,
       ),
     );
   }
@@ -135,6 +138,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
       _conditionGrade = null;
       _gradingMethod = null;
       _takePhotoAfterScan = false;
+      _groupDuplicates = true;
     });
   }
 
@@ -259,7 +263,53 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
+                      Column(
+                        children: [
+                          Text(
+                            'GROUP',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.0,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _groupDuplicates = !_groupDuplicates);
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              height: 48,
+                              width: 56,
+                              decoration: BoxDecoration(
+                                color: _groupDuplicates 
+                                  ? AppColors.primary
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.03)),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: _groupDuplicates
+                                    ? AppColors.primary
+                                    : (isDark ? Colors.white10 : Colors.black12),
+                                ),
+                              ),
+                              child: Icon(
+                                LucideIcons.copy,
+                                color: _groupDuplicates 
+                                  ? Colors.white 
+                                  : (isDark ? Colors.white54 : Colors.black54),
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 12),
                       Column(
                         children: [
                           Text(
