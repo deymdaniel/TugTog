@@ -68,6 +68,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
 - `[x]` **Checkout Anti-Bait-and-Switch UI**: Real-time Supabase subscription instantly blocks checkout and alerts the buyer if the seller changes the listing price while they are on the checkout screen.
   - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
+- `[x]` **Checkout UI/UX Standardization**: Standardized input fields (OutlineInputBorder, 16.0 radius, filled color matching dark/light themes) following `DESIGN.md`. Removed manual region zone dropdown in favor of automated background mapping based on province names.
+  - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
 - `[x]` **Inbox UI & Order List Segregation (Sales vs Purchases)**. Option A ("Buyer-Funded Escrow"). Shipping fees bypass escrow, reducing platform tax burden on the seller, and riders are dispatched securely from the Edge Function (`dispatch-lalamove`).
   - *Location*: [chat_inbox_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_inbox_screen.dart), [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart)
 - [x] Buyer Escrow Release UI: "Order Received" button allowing the buyer to formally accept the item and transition the order to `completed`.
@@ -176,6 +178,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [forgot_password_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/forgot_password_sheet.dart), `supabase_service.dart`
 - `[x]` **Terms of Service & Privacy Policy Consent**: Legal disclaimers presented and agreed to during signup.
   - *Location*: [auth_bottom_sheet.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/auth_bottom_sheet.dart)
+- `[x]` **Edit Profile & Address UI/UX**: Standardized form inputs and profile edit fields following `DESIGN.md`. Integrated OSM Nominatim search autocomplete for user addresses, capturing exact coordinates (lat/lng) and mapping region zones (NCR, Luzon, Visayas, Mindanao) automatically.
+  - *Location*: [edit_profile_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/edit_profile_screen.dart), [edit_profile_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/edit_profile_test.dart)
 - `[ ]` **Social Login (SSO)**: Apple and Google Sign-In integration for reduced friction.
   - *Location*: ⏳ PENDING
 - `[ ]` **Email Verification**: Double opt-in before allowing users to buy or sell.
