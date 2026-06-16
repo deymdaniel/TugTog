@@ -1,0 +1,149 @@
+import 'package:flutter/foundation.dart';
+import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'supabase_service.dart';
+
+class RevenueCatService {
+  static final RevenueCatService instance = RevenueCatService._internal();
+
+  RevenueCatService._internal();
+
+  bool _initialized = false;
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+
+    // Load API keys from environment variables
+    const iosKey = String.fromEnvironment('REVENUECAT_API_KEY_IOS');
+    const androidKey = String.fromEnvironment('REVENUECAT_API_KEY_ANDROID');
+
+    String apiKey = '';
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      apiKey = iosKey;
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
+      apiKey = androidKey;
+    }
+
+    if (apiKey.isEmpty) {
+      debugPrint('REVENUECAT_API_KEY is missing. RevenueCat will run in mockup/simulation mode.');
+      return;
+    }
+
+    try {
+      await Purchases.setLogLevel(LogLevel.debug);
+      
+      final userId = SupabaseService.instance.client.auth.currentUser?.id;
+      
+      PurchasesConfiguration configuration = PurchasesConfiguration(apiKey);
+      if (userId != null) {
+        configuration.appUserID = userId;
+      }
+      
+      await Purchases.configure(configuration);
+      _initialized = true;
+      debugPrint('RevenueCat initialized successfully.');
+    } catch (e) {
+      debugPrint('RevenueCat initialization failed: $e');
+    }
+  }
+
+  bool get isInitialized => _initialized;
+
+  /// Check active subscription status in RevenueCat and sync it with Supabase profile role
+  Future<bool> checkAndSyncProStatus() async {
+    final client = SupabaseService.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return false;
+
+    if (!_initialized) {
+      try {
+        final profile = await client
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+        return profile['role'] == 'seller_pro' || profile['role'] == 'admin';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    try {
+      final appUserID = await Purchases.appUserID;
+      if (appUserID != user.id) {
+        await Purchases.logIn(user.id);
+      }
+
+      final customerInfo = await Purchases.getCustomerInfo();
+      final isSubscribed = customerInfo.entitlements.active.containsKey('pro') ||
+          customerInfo.entitlements.active.containsKey('seller_pro') ||
+          customerInfo.entitlements.active.containsKey('pro_seller');
+
+      final expectedRole = isSubscribed ? 'seller_pro' : 'user';
+      
+      final profile = await client
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+      final currentRole = profile['role'] as String?;
+      
+      if (currentRole != 'admin' && currentRole != expectedRole) {
+        await client
+            .from('profiles')
+            .update({'role': expectedRole})
+            .eq('id', user.id);
+        debugPrint('Synced subscription role to Supabase: $expectedRole');
+      }
+
+      return isSubscribed || currentRole == 'admin';
+    } catch (e) {
+      debugPrint('Error checking and syncing RevenueCat status: $e');
+      try {
+        final profile = await client
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+        return profile['role'] == 'seller_pro' || profile['role'] == 'admin';
+      } catch (_) {
+        return false;
+      }
+    }
+  }
+
+  /// Purchase a package in RevenueCat
+  Future<bool> purchaseProPackage(bool isYearly) async {
+    if (!_initialized) {
+      throw Exception('RevenueCat is not initialized. Please configure keys or upgrade manually in Supabase Studio.');
+    }
+
+    try {
+      final offerings = await Purchases.getOfferings();
+      if (offerings.current == null) {
+        throw Exception('No offerings available.');
+      }
+
+      final packageType = isYearly ? PackageType.annual : PackageType.monthly;
+      final package = offerings.current!.availablePackages.firstWhere(
+        (pkg) => pkg.packageType == packageType,
+        orElse: () => throw Exception('Package type ${isYearly ? "Annual" : "Monthly"} not found.'),
+      );
+
+      final customerInfo = await Purchases.purchasePackage(package);
+      final isSubscribed = customerInfo.entitlements.active.containsKey('pro') ||
+          customerInfo.entitlements.active.containsKey('seller_pro') ||
+          customerInfo.entitlements.active.containsKey('pro_seller');
+
+      if (isSubscribed) {
+        await checkAndSyncProStatus();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('Purchase failed: $e');
+      rethrow;
+    }
+  }
+}

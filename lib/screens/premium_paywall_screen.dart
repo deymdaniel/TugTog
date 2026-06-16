@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
+import '../services/revenuecat_service.dart';
 
 class PremiumPaywallScreen extends StatefulWidget {
   const PremiumPaywallScreen({super.key});
@@ -73,9 +74,15 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
 
       if (userId == null) throw Exception('User not authenticated.');
 
-      // DEV BYPASS REMOVED: Since the security audit dropped the vulnerable dev_upgrade_user_to_pro RPC,
-      // you must upgrade your role manually in Supabase Studio (http://127.0.0.1:54323) for local testing.
-      throw Exception('Dev bypass removed for security. Please manually change your role to "seller_pro" in the "profiles" table via Supabase Studio.');
+      if (!RevenueCatService.instance.isInitialized) {
+        throw Exception('Dev bypass removed for security. Please manually change your role to "seller_pro" in the "profiles" table via Supabase Studio (http://127.0.0.1:54323) for local testing.');
+      }
+
+      final success = await RevenueCatService.instance.purchaseProPackage(_isYearly);
+      if (!success) {
+        throw Exception('Purchase cancelled or entitlement not activated.');
+      }
+
       setState(() {
         _successMessage = 'Successfully upgraded to PRO! Restarting flow...';
       });
