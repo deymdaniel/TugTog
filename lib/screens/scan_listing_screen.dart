@@ -234,6 +234,46 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     }
   }
 
+  void _splitItem(int index) {
+    if (!_isPro) {
+      _showPaywall();
+      return;
+    }
+    final item = _queuedItems[index];
+    final int qty = item['quantity'] ?? 1;
+    if (qty <= 1) return; // Cannot split single items
+
+    HapticFeedback.mediumImpact();
+    setState(() {
+      // Decrement original stack
+      _queuedItems[index]['quantity'] = qty - 1;
+
+      // Clone original item with quantity: 1
+      final Map<String, dynamic> clone = {
+        'id': 'split_${item['id']}_${DateTime.now().millisecondsSinceEpoch}',
+        'barcode': item['barcode'],
+        'status': item['status'],
+        'title': item['title'],
+        'artist': item['artist'],
+        'scannedAt': DateTime.now(),
+        'price': item['price'],
+        'condition': item['condition'],
+        'grading_method': item['grading_method'],
+        'notes': item['notes'],
+        'genres': item['genres'] != null ? List<String>.from(item['genres']) : null,
+        'media_type': item['media_type'],
+        'custom_image': item['custom_image'],
+        'custom_images': item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
+        'quantity': 1,
+        'data': item['data'],
+      };
+
+      // Insert clone right next to the original item
+      _queuedItems.insert(index, clone);
+      _selectedIndexes.clear(); // Clear selections to prevent indices matching wrong cards
+    });
+  }
+
   void _editPrice(int index, String? initialPrice) {
     if (!_isPro) {
       _showPaywall();
@@ -1326,6 +1366,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   isSelected: _selectedIndexes.contains(index),
                                   isSelectionMode: _selectedIndexes.isNotEmpty,
                                   isInvalid: isInvalid,
+                                  isPro: _isPro,
+                                  onSplit: () => _splitItem(index),
                                   onSelect: () {
                                     if (!_isPro) {
                                       _showPaywall();
