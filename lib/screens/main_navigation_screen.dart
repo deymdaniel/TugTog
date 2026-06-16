@@ -24,7 +24,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   bool _isAddButtonPressed = false;
   int? _pressedIndex;
-  late PageController _pageController;
   late final List<Widget> _screens;
   
   RealtimeChannel? _chatChannel;
@@ -33,7 +32,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: _currentIndex);
     _screens = [
       const MarketplaceFeedScreen(),
       const ExploreScreen(),
@@ -47,7 +45,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   void dispose() {
-    _pageController.dispose();
     _chatChannel?.unsubscribe();
     super.dispose();
   }
@@ -115,11 +112,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _pressedIndex = newIndex;
         _currentIndex = newIndex;
       });
-      _pageController.animateToPage(
-        newIndex,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
+
+      // If we enter the inbox, immediately optimistically clear the badge
+      if (newIndex == 2) {
+        setState(() {
+          _hasUnreadMessages = false;
+        });
+      } else {
+        _checkUnreadMessages();
+      }
     }
   }
 
@@ -131,26 +132,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // PageView handles the sliding transitions between tabs
-          PageView(
-            controller: _pageController,
-            onPageChanged: (index) {
-              if (_currentIndex != index) {
-                HapticFeedback.selectionClick();
-                setState(() {
-                  _currentIndex = index;
-                });
-                
-                // If we enter the inbox, immediately optimistically clear the badge
-                if (index == 2) {
-                  setState(() {
-                    _hasUnreadMessages = false;
-                  });
-                } else {
-                  _checkUnreadMessages();
-                }
-              }
-            },
+          // IndexedStack maintains state of tabs and displays the active one instantly
+          IndexedStack(
+            index: _currentIndex,
             children: _screens,
           ),
 

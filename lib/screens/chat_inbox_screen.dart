@@ -38,7 +38,10 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
         setState(() {});
         if (data.session != null) {
           _loadRooms();
+          _subscribeToChatUpdates();
         } else {
+          _chatChannel?.unsubscribe();
+          _chatChannel = null;
           setState(() {
             _rooms = [];
           });
@@ -57,6 +60,12 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   }
 
   void _subscribeToChatUpdates() {
+    final userId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+
+    // Unsubscribe from any existing channel before setting up a new one
+    _chatChannel?.unsubscribe();
+
     _chatChannel = SupabaseService.instance.client
         .channel('public:chat_rooms_inbox')
         .onPostgresChanges(

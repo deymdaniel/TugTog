@@ -38,4 +38,20 @@ void main() {
     // Verify that the discover header is present.
     expect(find.text('Browse'), findsOneWidget);
   });
+
+  testWidgets('MainNavigationScreen switches tabs instantly on tap', (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pump();
+
+    // Initially we should see 'Browse' (MarketplaceFeedScreen header)
+    expect(find.text('Browse'), findsOneWidget);
+
+    // Tap on the 'Explore' navigation tab text
+    await tester.tap(find.text('Explore'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Now we should see the Explore screen content
+    expect(find.text('Search artists, albums, genres...'), findsOneWidget);
+  });
 }
