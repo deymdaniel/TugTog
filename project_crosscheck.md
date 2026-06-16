@@ -55,6 +55,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [scan_defaults_configurator.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/scan_defaults_configurator.dart)
 - `[x]` **Pro Seller Paywall**: Restricts bulk scanning and quick list features to subscribed/pro tier users.
   - *Location*: [premium_paywall_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/premium_paywall_screen.dart)
+- `[x]` **Multi-Copy Grouping & Splitting**: Pro-tier sellers can auto-group duplicate barcode scans (based on matching price/condition defaults) and manually split stacked items in the queue.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [queue_item_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/queue_item_card.dart), [scan_defaults.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/scan_defaults.dart)
 
 ---
 
