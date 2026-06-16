@@ -5,6 +5,7 @@ class ScanDefaults {
   final String? notes;
   final bool? takePhotoAfterScan;
   final List<String>? tags;
+  final bool? groupDuplicates;
 
   ScanDefaults({
     this.price,
@@ -13,6 +14,7 @@ class ScanDefaults {
     this.notes,
     this.takePhotoAfterScan,
     this.tags,
+    this.groupDuplicates,
   });
 
   ScanDefaults copyWith({
@@ -22,6 +24,7 @@ class ScanDefaults {
     String? notes,
     bool? takePhotoAfterScan,
     List<String>? tags,
+    bool? groupDuplicates,
   }) {
     return ScanDefaults(
       price: price ?? this.price,
@@ -30,6 +33,7 @@ class ScanDefaults {
       notes: notes ?? this.notes,
       takePhotoAfterScan: takePhotoAfterScan ?? this.takePhotoAfterScan,
       tags: tags ?? this.tags,
+      groupDuplicates: groupDuplicates ?? this.groupDuplicates,
     );
   }
 
@@ -39,5 +43,6 @@ class ScanDefaults {
       gradingMethod == null &&
       notes == null &&
       (tags == null || tags!.isEmpty) &&
-      (takePhotoAfterScan == null || takePhotoAfterScan == false);
+      (takePhotoAfterScan == null || takePhotoAfterScan == false) &&
+      (groupDuplicates == null || groupDuplicates == true);
 }
