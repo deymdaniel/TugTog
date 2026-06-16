@@ -85,7 +85,7 @@ class QueueItemCard extends StatelessWidget {
         ),
         child: Row(
             children: [
-              // Checkbox or Delete icon
+              // Checkbox (Selection Mode Only)
               if (isSelectionMode)
                 GestureDetector(
                   onTap: onSelect,
@@ -105,27 +105,6 @@ class QueueItemCard extends StatelessWidget {
                       child: isSelected
                           ? const Icon(LucideIcons.check, size: 14, color: Colors.white)
                           : null,
-                    ),
-                  ),
-                )
-              else
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onDelete();
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.only(right: 12),
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: Center(
-                        child: Icon(
-                          LucideIcons.trash2,
-                          color: Colors.redAccent,
-                          size: 20,
-                        ),
-                      ),
                     ),
                   ),
                 ),
