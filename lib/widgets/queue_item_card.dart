@@ -6,7 +6,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
 
-class QueueItemCard extends StatelessWidget {
+class QueueItemCard extends StatefulWidget {
   final Map<String, dynamic> item;
   final bool isSelected;
   final bool isSelectionMode;
@@ -39,22 +39,47 @@ class QueueItemCard extends StatelessWidget {
   });
 
   @override
+  State<QueueItemCard> createState() => _QueueItemCardState();
+}
+
+class _QueueItemCardState extends State<QueueItemCard> {
+  double _swipeProgress = 0.0;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
 
-    final data = item['data'] ?? {};
-    final int quantity = item['quantity'] ?? 1;
+    final data = widget.item['data'] ?? {};
+    final int quantity = widget.item['quantity'] ?? 1;
     final results = data['results'] as List?;
     final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
-    final fullTitle = result['title'] as String? ?? 'Unknown Release';
+    
+    // Parse title and artist
+    final String fullTitle = result['title'] as String? ?? 'Unknown Release';
+    String parsedTitle = fullTitle;
+    String parsedArtist = 'Unknown Artist';
+    if (fullTitle.contains(' - ')) {
+      final parts = fullTitle.split(' - ');
+      parsedArtist = parts.first.trim();
+      parsedTitle = parts.sublist(1).join(' - ').trim();
+    }
+    
+    final String titleText = (widget.item['title'] as String?)?.isNotEmpty == true
+        ? widget.item['title']
+        : parsedTitle;
+    final String artistText = (widget.item['artist'] as String?)?.isNotEmpty == true
+        ? widget.item['artist']
+        : parsedArtist;
+
     final coverUrl = result['cover_image'] as String?;
 
-    final String rawCondition = item['condition'] ?? 'No Cond';
+    final String rawCondition = widget.item['condition'] ?? 'No Cond';
     final String compactCondition = rawCondition.contains('(')
         ? rawCondition.split('(').last.replaceAll(')', '').trim()
         : rawCondition;
-    final String rawMethod = item['grading_method'] ?? 'No Grading';
+    final String rawMethod = widget.item['grading_method'] ?? 'No Grading';
     final String compactMethod = rawMethod == 'Visual Grade Only'
         ? 'Visual'
         : (rawMethod == 'Play-Tested' ? 'Tested' : rawMethod);
@@ -62,10 +87,10 @@ class QueueItemCard extends StatelessWidget {
     Color backgroundColor;
     Color borderColor;
 
-    if (isSelected) {
+    if (widget.isSelected) {
       backgroundColor = AppColors.primary.withOpacity(0.15);
       borderColor = AppColors.primary;
-    } else if (isInvalid) {
+    } else if (widget.isInvalid) {
       backgroundColor = Colors.redAccent.withOpacity(0.05);
       borderColor = Colors.redAccent;
     } else {
@@ -74,75 +99,76 @@ class QueueItemCard extends StatelessWidget {
     }
 
     final cardWidget = GestureDetector(
-      onTap: isSelectionMode ? onSelect : onTap,
-      onLongPress: onLongPress,
+      onTap: widget.isSelectionMode ? widget.onSelect : widget.onTap,
+      onLongPress: widget.onLongPress,
       child: Container(
-        padding: EdgeInsets.all(isSelected ? 11 : 12),
+        padding: EdgeInsets.all(widget.isSelected ? 11 : 12),
         decoration: BoxDecoration(
           color: backgroundColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
+          border: Border.all(color: borderColor, width: widget.isSelected ? 2 : 1),
         ),
         child: Row(
             children: [
               // Checkbox (Selection Mode Only)
-              if (isSelectionMode)
+              if (widget.isSelectionMode)
                 GestureDetector(
-                  onTap: onSelect,
+                  onTap: widget.onSelect,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 12),
                     child: Container(
                       width: 24,
                       height: 24,
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : Colors.transparent,
+                        color: widget.isSelected ? AppColors.primary : Colors.transparent,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                          color: widget.isSelected ? AppColors.primary : AppColors.textSecondary,
                           width: 2,
                         ),
                       ),
-                      child: isSelected
+                      child: widget.isSelected
                           ? const Icon(LucideIcons.check, size: 14, color: Colors.white)
                           : null,
                     ),
                   ),
                 ),
 
-              if (item['status'] == 'loading')
+              if (widget.item['status'] == 'loading')
                 Expanded(child: ShimmerPlaceholder(isDark: isDark))
-              else if (item['status'] == 'failed')
-                Expanded(child: FailedPlaceholder(item: item, isDark: isDark))
+              else if (widget.item['status'] == 'failed')
+                Expanded(child: FailedPlaceholder(item: widget.item, isDark: isDark))
               else ...[
-                // Image
+                // Image with Qty Overlay
                 Stack(
                   alignment: Alignment.center,
+                  clipBehavior: Clip.none,
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: item['custom_image'] != null
+                      child: widget.item['custom_image'] != null
                           ? Image.file(
-                              File(item['custom_image']),
-                              width: 50,
-                              height: 50,
+                              File(widget.item['custom_image']),
+                              width: 60,
+                              height: 60,
                               fit: BoxFit.cover,
                             )
                           : (coverUrl != null
                               ? Image.network(
                                   coverUrl,
                                   headers: SupabaseService.instance.authHeaders,
-                                  width: 50,
-                                  height: 50,
+                                  width: 60,
+                                  height: 60,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Container(
-                                    width: 50,
-                                    height: 50,
+                                    width: 60,
+                                    height: 60,
                                     color: Colors.grey,
                                   ),
                                 )
                               : Container(
-                                  width: 50,
-                                  height: 50,
+                                  width: 60,
+                                  height: 60,
                                   color: Colors.grey,
                                 )),
                     ),
@@ -150,7 +176,7 @@ class QueueItemCard extends StatelessWidget {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: onPhotoTapped,
+                          onTap: widget.onPhotoTapped,
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             decoration: BoxDecoration(
@@ -166,6 +192,34 @@ class QueueItemCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (quantity > 1)
+                      Positioned(
+                        top: -6,
+                        right: -6,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: primaryColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: isDark ? const Color(0xFF18181B) : Colors.white, width: 1.5),
+                          ),
+                          constraints: const BoxConstraints(
+                            minWidth: 20,
+                            minHeight: 20,
+                          ),
+                          child: Center(
+                            child: Text(
+                              '$quantity',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                height: 1.0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(width: 16),
@@ -175,48 +229,33 @@ class QueueItemCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              fullTitle,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (quantity > 1) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                              ),
-                              child: Text(
-                                'Qty: $quantity',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                      Text(
+                        titleText,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        artistText,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 6),
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
+                        spacing: 6,
+                        runSpacing: 4,
                         children: [
                           // Media Type Badge
-                          if (item['media_type'] != null)
+                          if (widget.item['media_type'] != null)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
@@ -226,33 +265,28 @@ class QueueItemCard extends StatelessWidget {
                                   color: isDark ? Colors.white24 : Colors.black12,
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    item['media_type'],
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white70 : Colors.black87,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                widget.item['media_type'],
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? Colors.white70 : Colors.black87,
+                                ),
                               ),
                             ),
 
                           // Price Chip (Inline Editable)
                           GestureDetector(
-                            onTap: onPriceTapped,
+                            onTap: widget.onPriceTapped,
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: item['price'] != null
+                                color: widget.item['price'] != null
                                     ? AppColors.primary.withValues(alpha: 0.15)
                                     : Colors.redAccent.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: item['price'] != null
+                                  color: widget.item['price'] != null
                                       ? (isDark ? Colors.white24 : Colors.black12)
                                       : Colors.redAccent.withValues(alpha: 0.3),
                                 ),
@@ -261,10 +295,10 @@ class QueueItemCard extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    item['price'] != null ? '₱${item['price']}' : 'No Price',
+                                    widget.item['price'] != null ? '₱${widget.item['price']}' : 'No Price',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: item['price'] != null
+                                      color: widget.item['price'] != null
                                           ? (isDark ? Colors.white70 : Colors.black87)
                                           : Colors.redAccent,
                                     ),
@@ -273,7 +307,7 @@ class QueueItemCard extends StatelessWidget {
                                   Icon(
                                     LucideIcons.chevronDown,
                                     size: 10,
-                                    color: item['price'] != null
+                                    color: widget.item['price'] != null
                                         ? (isDark ? Colors.white70 : Colors.black87)
                                         : Colors.redAccent,
                                   ),
@@ -284,16 +318,16 @@ class QueueItemCard extends StatelessWidget {
 
                           // Condition Chip (Inline Editable)
                           GestureDetector(
-                            onTap: onConditionTapped,
+                            onTap: widget.onConditionTapped,
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: item['condition'] != null
+                                color: widget.item['condition'] != null
                                     ? AppColors.primary.withValues(alpha: 0.15)
                                     : Colors.redAccent.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: item['condition'] != null
+                                  color: widget.item['condition'] != null
                                       ? (isDark ? Colors.white24 : Colors.black12)
                                       : Colors.redAccent.withValues(alpha: 0.3),
                                 ),
@@ -302,10 +336,10 @@ class QueueItemCard extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    item['condition'] != null ? compactCondition : 'No Cond',
+                                    widget.item['condition'] != null ? compactCondition : 'No Cond',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: item['condition'] != null
+                                      color: widget.item['condition'] != null
                                           ? (isDark ? Colors.white70 : Colors.black87)
                                           : Colors.redAccent,
                                     ),
@@ -314,7 +348,7 @@ class QueueItemCard extends StatelessWidget {
                                   Icon(
                                     LucideIcons.chevronDown,
                                     size: 10,
-                                    color: item['condition'] != null
+                                    color: widget.item['condition'] != null
                                         ? (isDark ? Colors.white70 : Colors.black87)
                                         : Colors.redAccent,
                                   ),
@@ -323,12 +357,50 @@ class QueueItemCard extends StatelessWidget {
                             ),
                           ),
 
-                          if (item['grading_method'] != null)
+                          if (widget.item['grading_method'] != null)
                             Text(
                               compactMethod,
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textSecondary,
+                              ),
+                            ),
+
+                          // Inline Split Chip
+                          if (widget.isPro && quantity > 1 && widget.onSplit != null)
+                            GestureDetector(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                widget.onSplit!();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: primaryColor.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: primaryColor.withValues(alpha: 0.2),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.scissors,
+                                      size: 10,
+                                      color: primaryColor,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Split',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                         ],
@@ -337,52 +409,22 @@ class QueueItemCard extends StatelessWidget {
                   ),
                 ),
 
-                if (!isSelectionMode)
-                   Row(
-                     mainAxisSize: MainAxisSize.min,
-                     children: [
-                       if (isPro && quantity > 1 && onSplit != null) ...[
-                         GestureDetector(
-                           onTap: () {
-                             HapticFeedback.lightImpact();
-                             onSplit!();
-                           },
-                           behavior: HitTestBehavior.opaque,
-                           child: Container(
-                             padding: const EdgeInsets.all(6),
-                             margin: const EdgeInsets.only(right: 8),
-                             decoration: BoxDecoration(
-                               color: isDark
-                                   ? Colors.white.withValues(alpha: 0.05)
-                                   : Colors.black.withValues(alpha: 0.03),
-                               shape: BoxShape.circle,
-                               border: Border.all(
-                                 color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.05),
-                                 width: 1,
-                               ),
-                             ),
-                             child: const Icon(
-                               LucideIcons.scissors,
-                               size: 14,
-                               color: AppColors.textSecondary,
-                             ),
-                           ),
-                         ),
-                       ],
-                       const Icon(
-                         LucideIcons.chevronRight,
-                         size: 20,
-                         color: AppColors.textSecondary,
-                       ),
-                     ],
-                   ),
+                if (!widget.isSelectionMode)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: Icon(
+                      LucideIcons.chevronRight,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
               ],
             ],
           ),
         ),
       );
 
-    if (isSelectionMode) {
+    if (widget.isSelectionMode) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: cardWidget,
@@ -391,27 +433,53 @@ class QueueItemCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Dismissible(
-        key: Key(item['id']?.toString() ?? UniqueKey().toString()),
-        direction: DismissDirection.endToStart,
-        background: Container(
-          padding: const EdgeInsets.only(right: 24),
-          alignment: Alignment.centerRight,
-          decoration: BoxDecoration(
-            color: Colors.redAccent.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(
-            LucideIcons.trash2,
-            color: Colors.white,
-            size: 24,
-          ),
-        ),
-        onDismissed: (_) {
-          HapticFeedback.mediumImpact();
-          onDelete();
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cardWidth = constraints.maxWidth;
+          final cardRight = cardWidth * (1.0 - _swipeProgress);
+
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: ClipPath(
+                  clipper: SwipeBackgroundClipper(cardRight: cardRight),
+                  child: Container(
+                    padding: const EdgeInsets.only(right: 24),
+                    alignment: Alignment.centerRight,
+                    decoration: const BoxDecoration(
+                      color: Colors.redAccent,
+                      borderRadius: BorderRadius.only(
+                        topRight: Radius.circular(16),
+                        bottomRight: Radius.circular(16),
+                      ),
+                    ),
+                    child: const Icon(
+                      LucideIcons.trash2,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+              Dismissible(
+                key: Key(widget.item['id']?.toString() ?? UniqueKey().toString()),
+                direction: DismissDirection.endToStart,
+                background: const SizedBox.shrink(),
+                onUpdate: (details) {
+                  setState(() {
+                    _swipeProgress = details.progress;
+                  });
+                },
+                onDismissed: (_) {
+                  HapticFeedback.mediumImpact();
+                  widget.onDelete();
+                },
+                child: cardWidget,
+              ),
+            ],
+          );
         },
-        child: cardWidget,
       ),
     );
   }
@@ -560,4 +628,40 @@ class FailedPlaceholder extends StatelessWidget {
       ],
     );
   }
+}
+
+class SwipeBackgroundClipper extends CustomClipper<Path> {
+  final double cardRight;
+  final double borderRadius;
+  SwipeBackgroundClipper({required this.cardRight, this.borderRadius = 16.0});
+
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    final r = borderRadius;
+    if (cardRight >= size.width) {
+      return path;
+    }
+
+    path.moveTo(cardRight, r);
+    path.arcToPoint(
+      Offset(cardRight - r, 0),
+      radius: Radius.circular(r),
+      clockwise: false,
+    );
+    path.lineTo(size.width, 0);
+    path.lineTo(size.width, size.height);
+    path.lineTo(cardRight - r, size.height);
+    path.arcToPoint(
+      Offset(cardRight, size.height - r),
+      radius: Radius.circular(r),
+      clockwise: false,
+    );
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant SwipeBackgroundClipper oldClipper) =>
+      oldClipper.cardRight != cardRight || oldClipper.borderRadius != borderRadius;
 }
