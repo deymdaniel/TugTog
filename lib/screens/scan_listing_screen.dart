@@ -1362,6 +1362,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                         item['condition'] == null);
 
                                 return QueueItemCard(
+                                  key: Key(item['id']?.toString() ?? UniqueKey().toString()),
                                   item: item,
                                   isSelected: _selectedIndexes.contains(index),
                                   isSelectionMode: _selectedIndexes.isNotEmpty,
