@@ -2,7 +2,7 @@
 
 - [x] Task 1: Add Profile Address and Phone Fields (Migration)
 - [x] Task 2: Notification Pruning Cron (Migration)
-- [ ] Task 3: Address Autocomplete & Profile Edit Screen (Flutter UI)
+- [x] Task 3: Address Autocomplete & Profile Edit Screen (Flutter UI)
 - [ ] Task 4: Profile & Settings UI Integration (Legal Notice)
 - [ ] Task 5: Checkout Address Auto-fill & Validation
 - [ ] Task 6: Live Geocoded Quoting in Edge Function
