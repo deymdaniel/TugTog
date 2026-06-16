@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +12,103 @@ function buf2hex(buffer: ArrayBuffer) {
   return Array.prototype.map.call(new Uint8Array(buffer), x => ('00' + x.toString(16)).slice(-2)).join('');
 }
 
+async function geocodeAddress(addressStr: string): Promise<{ lat: string; lng: string } | null> {
+  const cleanStr = addressStr.trim();
+  if (!cleanStr) return null;
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanStr)}&format=json&limit=1`;
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "TugTog-App/1.0 (contact@tugtog.com)"
+      }
+    });
+    if (response.ok) {
+      const results = await response.json();
+      if (results && results.length > 0) {
+        return {
+          lat: results[0].lat,
+          lng: results[0].lon
+        };
+      }
+    }
+  } catch (e) {
+    console.error(`Geocoding error for "${addressStr}":`, e);
+  }
+
+  // Fallback try: split by comma and take last 2 parts (usually city, province)
+  const parts = cleanStr.split(",");
+  if (parts.length > 2) {
+    const fallbackStr = parts.slice(-2).join(",").trim();
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(fallbackStr)}&format=json&limit=1`;
+      const response = await fetch(url, {
+        headers: {
+          "User-Agent": "TugTog-App/1.0 (contact@tugtog.com)"
+        }
+      });
+      if (response.ok) {
+        const results = await response.json();
+        if (results && results.length > 0) {
+          return {
+            lat: results[0].lat,
+            lng: results[0].lon
+          };
+        }
+      }
+    } catch (e) {
+      console.error(`Fallback geocoding error for "${fallbackStr}":`, e);
+    }
+  }
+
+  return null;
+}
+
+async function getCoordinatesAndAddress(
+  address: any,
+  label: string
+): Promise<{ lat: string; lng: string; addressStr: string }> {
+  if (!address) {
+    throw new Error(`Missing address details for ${label}.`);
+  }
+
+  let lat = address.latitude;
+  let lng = address.longitude;
+  const street = address.street || "";
+  const city = address.city || "";
+  const province = address.province || "";
+  const postalCode = address.postal_code || "";
+  const region = address.region || "";
+
+  const addressStr = [street, city, province, postalCode, region]
+    .filter(Boolean)
+    .join(", ");
+
+  if (!addressStr) {
+    throw new Error(`Address string is empty for ${label}.`);
+  }
+
+  if (lat && lng && lat !== 0 && lng !== 0) {
+    return {
+      lat: lat.toString(),
+      lng: lng.toString(),
+      addressStr
+    };
+  }
+
+  console.log(`Coordinates missing/zero for ${label}. Geocoding address: "${addressStr}"`);
+  const geocoded = await geocodeAddress(addressStr);
+  if (!geocoded) {
+    throw new Error(`Could not resolve coordinates for ${label} address: "${addressStr}". Please check that the address is specific and valid.`);
+  }
+
+  return {
+    lat: geocoded.lat,
+    lng: geocoded.lng,
+    addressStr
+  };
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -18,27 +116,67 @@ serve(async (req) => {
 
   try {
     const { buyer_address, seller_id } = await req.json();
+    if (!seller_id) {
+      return new Response(JSON.stringify({ error: "Missing seller_id in request payload" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
 
-    const apiKey = Deno.env.get("LALAMOVE_API_KEY") || "pk_test_d455889f746d91a5ddf065cba90dc3b5";
-    const apiSecret = Deno.env.get("LALAMOVE_SECRET") || "sk_test_gOnu/mVUOu5yRva0TU3w7sfo6ADp/WE1Mh+10HPzez2U1/DF11fOn0MjbFJLTAvv";
+    const apiKey = Deno.env.get("LALAMOVE_API_KEY");
+    const apiSecret = Deno.env.get("LALAMOVE_SECRET");
+    if (!apiKey || !apiSecret) {
+      return new Response(JSON.stringify({ error: "LALAMOVE_API_KEY or LALAMOVE_SECRET is not configured in Edge functions environment." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!supabaseUrl || !supabaseServiceKey) {
+      return new Response(JSON.stringify({ error: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured in Edge functions environment." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Fetch the seller's profile
+    const { data: sellerData, error: sellerError } = await supabaseAdmin
+      .from("profiles")
+      .select("shipping_address")
+      .eq("id", seller_id)
+      .single();
+
+    if (sellerError || !sellerData) {
+      throw new Error(`Could not fetch seller profile address information: ${sellerError?.message || "Not found"}`);
+    }
+
+    const seller_address = sellerData.shipping_address;
+
+    // Resolve coordinates and addresses for both seller and buyer
+    const sellerCoord = await getCoordinatesAndAddress(seller_address, "seller");
+    const buyerCoord = await getCoordinatesAndAddress(buyer_address, "buyer");
 
     const timestamp = new Date().getTime();
     const method = "POST";
     const path = "/v3/quotations";
     
-    // Construct Lalamove v3 payload
+    // Construct Lalamove v3 payload with actual geocoded stops
     const bodyObj = {
       data: {
         serviceType: "MOTORCYCLE",
         language: "en_PH",
         stops: [
           {
-            coordinates: { lat: "14.5843", lng: "121.0565" }, // Mock SM Megamall
-            address: "SM Megamall, EDSA, Mandaluyong City, Metro Manila"
+            coordinates: { lat: sellerCoord.lat, lng: sellerCoord.lng },
+            address: sellerCoord.addressStr
           },
           {
-            coordinates: { lat: "14.5524", lng: "121.0250" }, // Mock Glorietta 4
-            address: "Glorietta 4, Ayala Center, Makati City, Metro Manila"
+            coordinates: { lat: buyerCoord.lat, lng: buyerCoord.lng },
+            address: buyerCoord.addressStr
           }
         ],
         item: {
@@ -68,13 +206,19 @@ serve(async (req) => {
 
     const authorization = `hmac ${apiKey}:${timestamp}:${signatureHex}`;
 
-    // Execute Request to Sandbox
-    const lalaRes = await fetch(`https://rest.sandbox.lalamove.com${path}`, {
+    // Determine environment endpoint (sandbox vs production)
+    const isProduction = !apiKey.startsWith("pk_test_");
+    const lalamoveHost = isProduction ? "https://rest.lalamove.com" : "https://rest.sandbox.lalamove.com";
+
+    console.log(`Querying Lalamove quotation on ${lalamoveHost} (isProduction: ${isProduction}). stops:`, JSON.stringify(bodyObj.data.stops));
+
+    // Execute Request
+    const lalaRes = await fetch(`${lalamoveHost}${path}`, {
       method: "POST",
       headers: {
         "Authorization": authorization,
         "Market": "PH_MNL",
-        "Request-ID": crypto.randomUUID(), // v3 requires Request-ID
+        "Request-ID": crypto.randomUUID(),
         "Content-Type": "application/json"
       },
       body: bodyStr
@@ -83,11 +227,10 @@ serve(async (req) => {
     const lalaData = await lalaRes.json();
     
     if (!lalaRes.ok) {
-      console.error("Lalamove Sandbox Error:", JSON.stringify(lalaData));
-      throw new Error(`Lalamove Error: ${lalaData?.message || lalaRes.statusText}`);
+      console.error(`Lalamove Quoting Engine API Error (${lalaRes.status}):`, JSON.stringify(lalaData));
+      throw new Error(`Lalamove Error: ${lalaData?.message || lalaData?.error?.message || lalaRes.statusText}`);
     }
 
-    // Lalamove returns price as a string (e.g. "150.00")
     const priceStr = lalaData.data.priceBreakdown.total;
     const priceCents = Math.round(parseFloat(priceStr) * 100);
 
@@ -106,5 +249,3 @@ serve(async (req) => {
     });
   }
 });
-
-// trigger reload
