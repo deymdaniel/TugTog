@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:tugtog/screens/edit_profile_screen.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 
@@ -31,7 +32,14 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsTile(
                 icon: LucideIcons.user,
                 title: 'Edit Profile',
-                onTap: () {}, // TODO: Implement edit profile
+                onTap: () async {
+                  final result = await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                  );
+                  if (result == true && context.mounted) {
+                    Navigator.of(context).pop(true);
+                  }
+                },
               ),
               _buildSettingsTile(
                 icon: LucideIcons.shield,
@@ -75,7 +83,24 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsTile(
                 icon: LucideIcons.info,
                 title: 'Discogs Data Attribution',
-                onTap: () {},
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('DISCOGS LEGAL NOTICE'),
+                      content: const Text(
+                        'This application uses Discogs\' API but is not affiliated with, sponsored or endorsed by Discogs. \'Discogs\' is a trademark of Zink Media, LLC.',
+                        style: TextStyle(fontSize: 13, height: 1.4),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ),

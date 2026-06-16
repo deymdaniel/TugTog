@@ -1049,8 +1049,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           actions: _isSelf ? [
             IconButton(
               icon: const Icon(LucideIcons.settings, size: 24),
-              onPressed: () {
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              onPressed: () async {
+                final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                if (result == true) {
+                  _fetchProfileData();
+                }
               },
             ),
             const SizedBox(width: 8),
