@@ -1829,7 +1829,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           'condition_grade': item['condition'],
           'grading_method': item['grading_method'],
           'price_cents': priceCents,
-          'quantity': 1,
+          'quantity': item['quantity'] ?? 1,
           'cover_art_url': coverArtUrl,
           'image_urls': imageUrls,
           'discogs_id': discogsId == 0 ? null : discogsId,
