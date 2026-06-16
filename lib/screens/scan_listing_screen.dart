@@ -51,6 +51,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   Soundpool? _soundpool;
   int? _beepSoundId;
   bool _isFlashing = false;
+  String? _pendingBarcode;
+  int _pendingCount = 0;
 
   ScanDefaults? _scanDefaults;
   final Set<int> _selectedIndexes = {};
@@ -603,9 +605,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     final cleanBarcode = rawBarcode.replaceAll(RegExp(r'[^0-9]'), '');
     if (cleanBarcode.isEmpty) return false;
 
-    // Run Modulo 10 checksum validation and missing check-digit healing
-    final healed = MetadataEngineService.tryToHealOrValidateBarcode(cleanBarcode);
-    if (healed == null) {
+    final String? barcode;
+    if (isManual) {
+      // Manual entry allows check-digit healing
+      barcode = MetadataEngineService.tryToHealOrValidateBarcode(cleanBarcode);
+    } else {
+      // Camera scans must already be strictly complete and valid
+      barcode = MetadataEngineService.isValidBarcodeChecksum(cleanBarcode) ? cleanBarcode : null;
+    }
+
+    if (barcode == null) {
       if (isManual) {
         AppSnackBar.show(
           context,
@@ -615,8 +624,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       }
       return false; // Silently reject camera scans or block invalid manual scans
     }
-
-    final barcode = healed;
 
     // Smart Debouncing for Camera Scans:
     // If not manual scan, block scanning the exact same barcode within 2 seconds.
@@ -717,8 +724,30 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           if (_isLoading || _isScannerPaused) return;
                           final List<Barcode> barcodes = capture.barcodes;
                           for (final barcode in barcodes) {
-                            if (barcode.rawValue != null) {
-                              if (_submitBarcode(barcode.rawValue!)) break;
+                            final rawVal = barcode.rawValue;
+                            if (rawVal != null) {
+                              final cleanBarcode = rawVal.replaceAll(RegExp(r'[^0-9]'), '');
+                              
+                              // 1. Strict validation: skip partial scans that fail checksum directly
+                              if (!MetadataEngineService.isValidBarcodeChecksum(cleanBarcode)) {
+                                _pendingBarcode = null;
+                                _pendingCount = 0;
+                                continue;
+                              }
+
+                              // 2. Double-frame agreement check (requires 2 consecutive identical frames)
+                              if (cleanBarcode == _pendingBarcode) {
+                                _pendingCount++;
+                              } else {
+                                _pendingBarcode = cleanBarcode;
+                                _pendingCount = 1;
+                              }
+
+                              if (_pendingCount >= 2) {
+                                _pendingBarcode = null;
+                                _pendingCount = 0;
+                                if (_submitBarcode(cleanBarcode)) break;
+                              }
                             }
                           }
                         },
