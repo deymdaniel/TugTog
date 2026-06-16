@@ -60,11 +60,105 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _provinceController.addListener(_onAddressFieldChanged);
   }
 
+  String _getRegionFromProvince(String province) {
+    final provLower = province.toLowerCase();
+    if (provLower.contains('manila') ||
+        provLower.contains('ncr') ||
+        provLower.contains('metro manila')) {
+      return 'NCR';
+    }
+    if (provLower.contains('cebu') ||
+        provLower.contains('iloilo') ||
+        provLower.contains('leyte') ||
+        provLower.contains('bohol') ||
+        provLower.contains('negros') ||
+        provLower.contains('samar') ||
+        provLower.contains('panay') ||
+        provLower.contains('siquijor') ||
+        provLower.contains('biliran') ||
+        provLower.contains('guimaras')) {
+      return 'Visayas';
+    }
+    if (provLower.contains('davao') ||
+        provLower.contains('misamis') ||
+        provLower.contains('zamboanga') ||
+        provLower.contains('cotabato') ||
+        provLower.contains('surigao') ||
+        provLower.contains('bukidnon') ||
+        provLower.contains('agusan') ||
+        provLower.contains('lanao') ||
+        provLower.contains('sulu') ||
+        provLower.contains('basilan') ||
+        provLower.contains('tawi-tawi') ||
+        provLower.contains('camiguin') ||
+        provLower.contains('sarangani') ||
+        provLower.contains('sultan kudarat')) {
+      return 'Mindanao';
+    }
+    return 'Luzon';
+  }
+
+  InputDecoration _buildInputDecoration({
+    required String labelText,
+    required bool isDark,
+    required ThemeData theme,
+    String? hintText,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+  }) {
+    final idleBorderColor = isDark ? Colors.white24 : Colors.black12;
+    final focusedBorderColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final fillColor = isDark ? AppColors.darkSurface : AppColors.surface;
+
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.bold,
+        color: isDark ? Colors.white70 : Colors.black87,
+        fontSize: 13,
+      ),
+      filled: true,
+      fillColor: fillColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: idleBorderColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: idleBorderColor),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: focusedBorderColor, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: theme.colorScheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: theme.colorScheme.error, width: 1.5),
+      ),
+    );
+  }
+
   void _onAddressFieldChanged() {
     if (_latitude != 0.0 || _longitude != 0.0) {
       _latitude = 0.0;
       _longitude = 0.0;
     }
+
+    final newRegion = _getRegionFromProvince(_provinceController.text.trim());
+    if (newRegion != _selectedRegion) {
+      setState(() {
+        _selectedRegion = newRegion;
+      });
+    }
+
     _shippingDebounce?.cancel();
     _shippingDebounce = Timer(const Duration(milliseconds: 1000), () {
       if (mounted && _streetController.text.trim().isNotEmpty && _cityController.text.trim().isNotEmpty) {
@@ -578,57 +672,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Region Dropdown (Strictly matched to SQL Seed)
-              isIOS
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: (isDark ? AppColors.darkBorder : AppColors.border).withOpacity(0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Delivery Region', style: TextStyle(fontWeight: FontWeight.w600)),
-                          DropdownButton<String>(
-                            value: _selectedRegion,
-                            underline: const SizedBox(),
-                            items: ['NCR', 'Luzon', 'Visayas', 'Mindanao']
-                                .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                                .toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _selectedRegion = val);
-                                _calculateShipping();
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                    )
-                  : DropdownButtonFormField<String>(
-                      value: _selectedRegion,
-                      decoration: const InputDecoration(labelText: 'Region Zone'),
-                      items: ['NCR', 'Luzon', 'Visayas', 'Mindanao']
-                          .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedRegion = val);
-                          _calculateShipping();
-                        }
-                      },
-                    ),
-              const SizedBox(height: 12),
-
               TextFormField(
                 controller: _streetController,
-                decoration: const InputDecoration(
-                  labelText: 'Street Name, Building, House No.',
+                decoration: _buildInputDecoration(
+                  labelText: 'STREET NAME, BUILDING, HOUSE NO.',
                   hintText: 'e.g. 123 Chino Roces Avenue',
+                  isDark: isDark,
+                  theme: theme,
+                  prefixIcon: const Icon(LucideIcons.home, size: 18),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Address is required' : null,
               ),
@@ -638,17 +689,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   Expanded(
                     child: TextFormField(
-                      controller: _cityController,
-                      decoration: const InputDecoration(labelText: 'City/Municipality'),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'City is required' : null,
+                       controller: _cityController,
+                       decoration: _buildInputDecoration(
+                         labelText: 'CITY / MUNICIPALITY',
+                         isDark: isDark,
+                         theme: theme,
+                       ),
+                       validator: (val) => val == null || val.trim().isEmpty ? 'City is required' : null,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextFormField(
-                      controller: _provinceController,
-                      decoration: const InputDecoration(labelText: 'Province'),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Province is required' : null,
+                       controller: _provinceController,
+                       decoration: _buildInputDecoration(
+                         labelText: 'PROVINCE',
+                         isDark: isDark,
+                         theme: theme,
+                       ),
+                       validator: (val) => val == null || val.trim().isEmpty ? 'Province is required' : null,
                     ),
                   ),
                 ],
@@ -658,16 +717,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               TextFormField(
                 controller: _postalCodeController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Postal Code / ZIP'),
+                decoration: _buildInputDecoration(
+                  labelText: 'POSTAL CODE / ZIP',
+                  isDark: isDark,
+                  theme: theme,
+                ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'ZIP Code is required' : null,
               ),
               const SizedBox(height: 12),
+
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Mobile Phone Number',
+                decoration: _buildInputDecoration(
+                  labelText: 'MOBILE PHONE NUMBER',
                   hintText: 'e.g. 09171234567',
+                  isDark: isDark,
+                  theme: theme,
+                  prefixIcon: const Icon(LucideIcons.phone, size: 18),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) return 'Phone number is required for delivery';

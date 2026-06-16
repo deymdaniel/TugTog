@@ -50,6 +50,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _fetchProfileData();
+    _provinceController.addListener(() {
+      final newRegion = _getRegionFromProvince(_provinceController.text.trim());
+      if (newRegion != _selectedRegion) {
+        setState(() {
+          _selectedRegion = newRegion;
+        });
+      }
+    });
   }
 
   @override
@@ -287,6 +295,94 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  String _getRegionFromProvince(String province) {
+    final provLower = province.toLowerCase();
+    if (provLower.contains('manila') ||
+        provLower.contains('ncr') ||
+        provLower.contains('metro manila')) {
+      return 'NCR';
+    }
+    if (provLower.contains('cebu') ||
+        provLower.contains('iloilo') ||
+        provLower.contains('leyte') ||
+        provLower.contains('bohol') ||
+        provLower.contains('negros') ||
+        provLower.contains('samar') ||
+        provLower.contains('panay') ||
+        provLower.contains('siquijor') ||
+        provLower.contains('biliran') ||
+        provLower.contains('guimaras')) {
+      return 'Visayas';
+    }
+    if (provLower.contains('davao') ||
+        provLower.contains('misamis') ||
+        provLower.contains('zamboanga') ||
+        provLower.contains('cotabato') ||
+        provLower.contains('surigao') ||
+        provLower.contains('bukidnon') ||
+        provLower.contains('agusan') ||
+        provLower.contains('lanao') ||
+        provLower.contains('sulu') ||
+        provLower.contains('basilan') ||
+        provLower.contains('tawi-tawi') ||
+        provLower.contains('camiguin') ||
+        provLower.contains('sarangani') ||
+        provLower.contains('sultan kudarat')) {
+      return 'Mindanao';
+    }
+    return 'Luzon';
+  }
+
+  InputDecoration _buildInputDecoration({
+    required String labelText,
+    required bool isDark,
+    required ThemeData theme,
+    String? hintText,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+    bool alignLabelWithHint = false,
+  }) {
+    final idleBorderColor = isDark ? Colors.white24 : Colors.black12;
+    final focusedBorderColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final fillColor = isDark ? AppColors.darkSurface : AppColors.surface;
+
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      alignLabelWithHint: alignLabelWithHint,
+      prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.bold,
+        color: isDark ? Colors.white70 : Colors.black87,
+        fontSize: 13,
+      ),
+      filled: true,
+      fillColor: fillColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: idleBorderColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: idleBorderColor),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: focusedBorderColor, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: theme.colorScheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16.0),
+        borderSide: BorderSide(color: theme.colorScheme.error, width: 1.5),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -308,9 +404,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   children: [
                     TextFormField(
                       controller: _fullNameController,
-                      decoration: const InputDecoration(
+                      decoration: _buildInputDecoration(
                         labelText: 'FULL NAME',
-                        prefixIcon: Icon(LucideIcons.user, size: 18),
+                        isDark: isDark,
+                        theme: theme,
+                        prefixIcon: const Icon(LucideIcons.user, size: 18),
                       ),
                       validator: (val) => val == null || val.trim().isEmpty ? 'Full name is required' : null,
                     ),
@@ -318,23 +416,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     TextFormField(
                       controller: _bioController,
                       maxLines: 3,
-                      decoration: const InputDecoration(
+                      decoration: _buildInputDecoration(
                         labelText: 'BIO',
-                        alignLabelWithHint: true,
-                        prefixIcon: Padding(
+                        isDark: isDark,
+                        theme: theme,
+                        prefixIcon: const Padding(
                           padding: EdgeInsets.only(bottom: 40),
                           child: Icon(LucideIcons.text, size: 18),
                         ),
+                        alignLabelWithHint: true,
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
+                      decoration: _buildInputDecoration(
                         labelText: 'MOBILE PHONE NUMBER',
                         hintText: 'e.g. 09171234567',
-                        prefixIcon: Icon(LucideIcons.phone, size: 18),
+                        isDark: isDark,
+                        theme: theme,
+                        prefixIcon: const Icon(LucideIcons.phone, size: 18),
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) return 'Phone number is required for Lalamove';
@@ -359,9 +461,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     TextFormField(
                       controller: _searchAddressController,
                       onChanged: _onAddressChanged,
-                      decoration: InputDecoration(
+                      decoration: _buildInputDecoration(
                         labelText: 'SEARCH ADDRESS',
                         hintText: 'Type your subdivision, building, or street...',
+                        isDark: isDark,
+                        theme: theme,
                         prefixIcon: const Icon(LucideIcons.search, size: 18),
                         suffixIcon: _isSearchingAddress
                             ? const Padding(
@@ -381,6 +485,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       Card(
                         margin: const EdgeInsets.only(top: 4),
                         elevation: 4,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: isDark ? Colors.white10 : Colors.black12,
+                            width: 0.5,
+                          ),
+                        ),
+                        color: isDark ? AppColors.darkSurface : AppColors.surface,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxHeight: 250),
                           child: ListView.separated(
@@ -405,9 +517,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _streetController,
-                      decoration: const InputDecoration(
+                      decoration: _buildInputDecoration(
                         labelText: 'STREET ADDRESS / HOUSE NO.',
-                        prefixIcon: Icon(LucideIcons.home, size: 18),
+                        isDark: isDark,
+                        theme: theme,
+                        prefixIcon: const Icon(LucideIcons.home, size: 18),
                       ),
                       validator: (val) => val == null || val.trim().isEmpty ? 'Street address is required' : null,
                     ),
@@ -417,7 +531,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _cityController,
-                            decoration: const InputDecoration(labelText: 'CITY'),
+                            decoration: _buildInputDecoration(
+                              labelText: 'CITY',
+                              isDark: isDark,
+                              theme: theme,
+                            ),
                             validator: (val) => val == null || val.trim().isEmpty ? 'City is required' : null,
                           ),
                         ),
@@ -425,7 +543,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _provinceController,
-                            decoration: const InputDecoration(labelText: 'PROVINCE'),
+                            decoration: _buildInputDecoration(
+                              labelText: 'PROVINCE',
+                              isDark: isDark,
+                              theme: theme,
+                            ),
                             validator: (val) => val == null || val.trim().isEmpty ? 'Province is required' : null,
                           ),
                         ),
@@ -438,23 +560,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: TextFormField(
                             controller: _postalCodeController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'ZIP CODE'),
+                            decoration: _buildInputDecoration(
+                              labelText: 'ZIP CODE',
+                              isDark: isDark,
+                              theme: theme,
+                            ),
                             validator: (val) => val == null || val.trim().isEmpty ? 'ZIP Code is required' : null,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: _selectedRegion,
-                            decoration: const InputDecoration(labelText: 'REGION ZONE'),
-                            items: ['NCR', 'Luzon', 'Visayas', 'Mindanao']
-                                .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                                .toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _selectedRegion = val);
-                              }
-                            },
                           ),
                         ),
                       ],

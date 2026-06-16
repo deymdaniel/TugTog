@@ -88,4 +88,47 @@ void main() {
     expect(saveCalled, isTrue);
     expect(savedPhone, equals('09187654321'));
   });
+
+  testWidgets('EditProfileScreen automatically maps region from province', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    Map<String, dynamic>? savedShippingAddress;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: EditProfileScreen(
+            fetchProfileOverride: () async => mockProfile,
+            saveProfileOverride: (fullName, bio, phone, shippingAddress) async {
+              savedShippingAddress = shippingAddress;
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final provinceField = find.widgetWithText(TextFormField, 'PROVINCE');
+    expect(provinceField, findsOneWidget);
+
+    await tester.enterText(provinceField, 'Cebu Province');
+    await tester.pump();
+
+    final saveButton = find.text('SAVE PROFILE');
+    await tester.ensureVisible(saveButton);
+    await tester.pumpAndSettle();
+    await tester.tap(saveButton);
+    await tester.pump();
+
+    expect(savedShippingAddress, isNotNull);
+    expect(savedShippingAddress!['region'], equals('Visayas'));
+  });
 }
