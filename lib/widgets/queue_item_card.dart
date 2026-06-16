@@ -212,16 +212,16 @@ class QueueItemCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
-                        runSpacing: 4,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
                           // Media Type Badge
                           if (item['media_type'] != null)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
-                                borderRadius: BorderRadius.circular(4),
+                                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: isDark ? Colors.white24 : Colors.black12,
                                 ),
@@ -240,16 +240,6 @@ class QueueItemCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                          
-                          if (item['media_type'] != null)
-                            Container(
-                              width: 3,
-                              height: 3,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
 
                           // Price Chip (Inline Editable)
                           GestureDetector(
@@ -258,20 +248,20 @@ class QueueItemCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: item['price'] != null
-                                    ? AppColors.primary.withOpacity(0.15)
-                                    : Colors.redAccent.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(4),
+                                    ? AppColors.primary.withValues(alpha: 0.15)
+                                    : Colors.redAccent.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: item['price'] != null
                                       ? (isDark ? Colors.white24 : Colors.black12)
-                                      : Colors.redAccent.withOpacity(0.3),
+                                      : Colors.redAccent.withValues(alpha: 0.3),
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    item['price'] != null ? '\$${item['price']}' : 'No Price',
+                                    item['price'] != null ? '₱${item['price']}' : 'No Price',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: item['price'] != null
@@ -292,15 +282,6 @@ class QueueItemCard extends StatelessWidget {
                             ),
                           ),
 
-                          Container(
-                            width: 3,
-                            height: 3,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-
                           // Condition Chip (Inline Editable)
                           GestureDetector(
                             onTap: onConditionTapped,
@@ -308,13 +289,13 @@ class QueueItemCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: item['condition'] != null
-                                    ? AppColors.primary.withOpacity(0.15)
-                                    : Colors.redAccent.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(4),
+                                    ? AppColors.primary.withValues(alpha: 0.15)
+                                    : Colors.redAccent.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: item['condition'] != null
                                       ? (isDark ? Colors.white24 : Colors.black12)
-                                      : Colors.redAccent.withOpacity(0.3),
+                                      : Colors.redAccent.withValues(alpha: 0.3),
                                 ),
                               ),
                               child: Row(
@@ -342,15 +323,7 @@ class QueueItemCard extends StatelessWidget {
                             ),
                           ),
 
-                          if (item['grading_method'] != null) ...[
-                            Container(
-                              width: 3,
-                              height: 3,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
+                          if (item['grading_method'] != null)
                             Text(
                               compactMethod,
                               style: const TextStyle(
@@ -358,7 +331,6 @@ class QueueItemCard extends StatelessWidget {
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                          ]
                         ],
                       ),
                     ],
