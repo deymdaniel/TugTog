@@ -11,6 +11,8 @@ class QueueItemCard extends StatelessWidget {
   final bool isSelected;
   final bool isSelectionMode;
   final bool isInvalid;
+  final bool isPro;
+  final VoidCallback? onSplit;
   final VoidCallback onSelect;
   final VoidCallback onLongPress;
   final VoidCallback onPriceTapped;
@@ -25,6 +27,8 @@ class QueueItemCard extends StatelessWidget {
     required this.isSelected,
     required this.isSelectionMode,
     required this.isInvalid,
+    required this.isPro,
+    this.onSplit,
     required this.onSelect,
     required this.onLongPress,
     required this.onPriceTapped,
@@ -40,6 +44,7 @@ class QueueItemCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final data = item['data'] ?? {};
+    final int quantity = item['quantity'] ?? 1;
     final results = data['results'] as List?;
     final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
     final fullTitle = result['title'] as String? ?? 'Unknown Release';
@@ -193,14 +198,39 @@ class QueueItemCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        fullTitle,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              fullTitle,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (quantity > 1) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                              ),
+                              child: Text(
+                                'Qty: $quantity',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Wrap(
@@ -358,16 +388,45 @@ class QueueItemCard extends StatelessWidget {
                   ),
                 ),
 
-                SizedBox(
-                  width: 20,
-                  child: !isSelectionMode
-                      ? const Icon(
-                          LucideIcons.chevronRight,
-                          size: 20,
-                          color: AppColors.textSecondary,
-                        )
-                      : null,
-                ),
+                if (!isSelectionMode)
+                   Row(
+                     mainAxisSize: MainAxisSize.min,
+                     children: [
+                       if (isPro && quantity > 1 && onSplit != null) ...[
+                         GestureDetector(
+                           onTap: () {
+                             HapticFeedback.lightImpact();
+                             onSplit!();
+                           },
+                           behavior: HitTestBehavior.opaque,
+                           child: Container(
+                             padding: const EdgeInsets.all(6),
+                             margin: const EdgeInsets.only(right: 8),
+                             decoration: BoxDecoration(
+                               color: isDark
+                                   ? Colors.white.withValues(alpha: 0.05)
+                                   : Colors.black.withValues(alpha: 0.03),
+                               shape: BoxShape.circle,
+                               border: Border.all(
+                                 color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.05),
+                                 width: 1,
+                               ),
+                             ),
+                             child: const Icon(
+                               LucideIcons.scissors,
+                               size: 14,
+                               color: AppColors.textSecondary,
+                             ),
+                           ),
+                         ),
+                       ],
+                       const Icon(
+                         LucideIcons.chevronRight,
+                         size: 20,
+                         color: AppColors.textSecondary,
+                       ),
+                     ],
+                   ),
               ],
             ],
           ),
