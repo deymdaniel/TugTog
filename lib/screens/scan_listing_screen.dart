@@ -1819,26 +1819,31 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           }
         }
 
-        await client.from('listings').insert({
-          'seller_id': sellerId,
-          'title': title,
-          'artist': artist,
-          'media_type': 'CD',
-          'release_year': releaseYear,
-          'genre': genres,
-          'barcode': item['barcode'],
-          'condition_grade': item['condition'],
-          'grading_method': item['grading_method'],
-          'price_cents': priceCents,
-          'quantity': item['quantity'] ?? 1,
-          'cover_art_url': coverArtUrl,
-          'image_urls': imageUrls,
-          'discogs_id': discogsId == 0 ? null : discogsId,
-          'musicbrainz_id': musicbrainzId,
-          'is_sold': false,
-          'does_skip': item['does_skip'],
-          'notes': item['notes'] ?? '',
-        });
+        final int quantity = item['quantity'] ?? 1;
+        final List<Map<String, dynamic>> inserts = [];
+        for (int q = 0; q < quantity; q++) {
+          inserts.add({
+            'seller_id': sellerId,
+            'title': title,
+            'artist': artist,
+            'media_type': item['media_type'] ?? 'CD',
+            'release_year': releaseYear,
+            'genre': genres,
+            'barcode': item['barcode'],
+            'condition_grade': item['condition'],
+            'grading_method': item['grading_method'],
+            'price_cents': priceCents,
+            'quantity': 1,
+            'cover_art_url': coverArtUrl,
+            'image_urls': imageUrls,
+            'discogs_id': discogsId == 0 ? null : discogsId,
+            'musicbrainz_id': musicbrainzId,
+            'is_sold': false,
+            'does_skip': item['does_skip'],
+            'notes': item['notes'] ?? '',
+          });
+        }
+        await client.from('listings').insert(inserts);
       }
 
       setState(() {
@@ -1848,10 +1853,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         _showValidationErrors = false;
       });
 
+      int totalCopies = 0;
+      for (final item in allItems) {
+        totalCopies += (item['quantity'] as int? ?? 1);
+      }
+
       if (mounted) {
         AppSnackBar.show(
           context,
-          message: 'Successfully published ${allItems.length} listings!',
+          message: 'Successfully published $totalCopies listings!',
         );
       }
     } catch (e) {

@@ -182,6 +182,7 @@ class SupabaseService {
       'notes': data['notes'] ?? '',
       'title': data['title'],
       'artist': data['artist'],
+      'media_type': data['media_type'],
       'genre': normalizeGenres(List<dynamic>.from(data['genres'] ?? [])),
       'image_urls': finalImageUrls.isNotEmpty ? finalImageUrls : null,
     };

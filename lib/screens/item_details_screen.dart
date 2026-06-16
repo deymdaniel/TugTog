@@ -852,6 +852,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                     _listingData['notes'] = result['notes'];
                                     _listingData['title'] = result['title'];
                                     _listingData['artist'] = result['artist'];
+                                    _listingData['media_type'] = result['media_type'];
                                     if (result['genres'] != null) {
                                       _listingData['genre'] = SupabaseService.instance.normalizeGenres(List<dynamic>.from(result['genres']));
                                     }
