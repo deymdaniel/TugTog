@@ -659,6 +659,28 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       }
     });
 
+    // If Pro and grouping is enabled, check if we should group this scan
+    if (_isPro && (_scanDefaults?.groupDuplicates != false)) {
+      final targetPrice = _scanDefaults?.price;
+      final targetCondition = _scanDefaults?.condition;
+      final targetGrading = _scanDefaults?.gradingMethod ?? 'Visual Grade Only';
+
+      final matchIndex = _queuedItems.indexWhere((item) =>
+          item['barcode'] == barcode &&
+          item['price'] == targetPrice &&
+          item['condition'] == targetCondition &&
+          item['grading_method'] == targetGrading);
+
+      if (matchIndex != -1) {
+        setState(() {
+          final currentQty = _queuedItems[matchIndex]['quantity'] ?? 1;
+          _queuedItems[matchIndex]['quantity'] = currentQty + 1;
+        });
+        HapticFeedback.lightImpact();
+        return true;
+      }
+    }
+
     // Call isolate and retrieve request ID
     final requestId = MetadataEngineService.instance.searchBarcode(barcode);
 
@@ -680,6 +702,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         'notes': _scanDefaults?.notes,
         'genres': _scanDefaults?.tags,
         'media_type': 'CD',
+        'quantity': 1,
         'data': null,
       });
     });
@@ -1204,6 +1227,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             'genres': result['genres'],
                                             'media_type': result['media_type'],
                                             'custom_images': result['custom_images'],
+                                            'quantity': 1,
                                           });
                                         });
                                       }
