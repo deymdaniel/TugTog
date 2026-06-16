@@ -42,7 +42,10 @@ serve(async (req) => {
 
     // Check if it's the local mock signature first
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-    const isLocalSandbox = supabaseUrl.includes("localhost") || supabaseUrl.includes("127.0.0.1") || supabaseUrl.includes("Daniels-MacBook-Air.local");
+    const isLocalSandbox = supabaseUrl.includes("localhost") || 
+                           supabaseUrl.includes("127.0.0.1") || 
+                           supabaseUrl.includes("kong") || 
+                           supabaseUrl.includes("Daniels-MacBook-Air.local");
     
     if (isLocalSandbox && signatureHeader === "mock_signature_for_local_testing") {
       isSignatureValid = true;
