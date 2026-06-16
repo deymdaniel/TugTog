@@ -60,6 +60,17 @@ class ListingCard extends StatelessWidget {
     
     final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
 
+    if (coverUrl != null && !isSold) {
+      precacheImage(
+        CachedNetworkImageProvider(
+          coverUrl,
+          headers: imageHeaders,
+          cacheKey: coverUrl,
+        ),
+        context,
+      );
+    }
+
     return InteractiveCard(
       onTap: onTap,
       scaleDownTo: isSold ? 1.0 : 0.96,
@@ -87,6 +98,8 @@ class ListingCard extends StatelessWidget {
                               imageUrl: coverUrl,
                               httpHeaders: imageHeaders,
                               fit: BoxFit.cover,
+                              memCacheWidth: 350,
+                              memCacheHeight: 350,
                               placeholder: (context, url) => Container(
                                 color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                                 child: Center(
