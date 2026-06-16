@@ -1,20 +1,16 @@
-# Plan - Multi-Copy Grouping & Splitting (Pro Feature)
+# Plan - Scan Queue Card Polish & Slide-to-Dismiss
 
-1. **Add config field to ScanDefaults**:
-   - Update `ScanDefaults` model class in `lib/models/scan_defaults.dart` with the `groupDuplicates` field.
-2. **Add toggle switch to ScanDefaultsConfigurator**:
-   - Add switch tile for grouping in `lib/widgets/scan_defaults_configurator.dart`.
-3. **Update Scanner Screen (`scan_listing_screen.dart`)**:
-   - Modify `_submitBarcode` to look for existing drafts with matching barcode/defaults to increment quantity instead of adding a new card when grouping is enabled.
-   - Implement `_splitItem` method to split a copy off a grouped draft.
-   - Pass quantity and split callbacks down to `QueueItemCard`.
-   - Update publishing logic in `_publishAll` to submit actual quantity.
-4. **Update Queue Card UI (`queue_item_card.dart`)**:
-   - Add visual badge for quantity.
-   - Add split button for Pro-tier users when quantity > 1.
-5. **Verify**:
-   - Run `flutter analyze`.
-   - Test free tier scan behaviour (duplicates create new cards).
-   - Test pro tier scan behaviour (duplicates group).
-   - Test split behaviour (splits copies and copies metadata).
-   - Verify Supabase publishing maps quantity.
+1. **Implement Slide-to-Dismiss in QueueItemCard**:
+   - Wrap the main card widget inside a `Dismissible` in `lib/widgets/queue_item_card.dart` when selection mode is inactive.
+   - Design a premium red, right-aligned background matching the rounded borders of the card.
+2. **De-clutter Card Layout**:
+   - Remove the trash button from the left side of the card.
+   - Change chip border radii from `BorderRadius.circular(4)` to `BorderRadius.circular(8)` for a modern aesthetic.
+   - Remove the dot separator columns between badges/chips inside the Wrap.
+   - Increase wrap spacing to compensate.
+3. **Change Currency Sign**:
+   - Update `$` to `₱` in the price badge interpolation.
+4. **Verify**:
+   - Verify static code compilation via `flutter analyze`.
+   - Verify swipe-to-remove gesture behaves correctly.
+   - Verify selection mode prevents swiping.
