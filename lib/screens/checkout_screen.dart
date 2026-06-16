@@ -33,6 +33,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _cityController = TextEditingController();
   final _provinceController = TextEditingController();
   final _postalCodeController = TextEditingController();
+  final _phoneController = TextEditingController();
 
   String _selectedRegion = 'NCR'; // 'NCR', 'Luzon', 'Visayas', 'Mindanao'
   String _shippingMethod = 'lalamove_api';
@@ -43,12 +44,81 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _hasAborted = false;
   String? _shippingError;
 
+  double _latitude = 0.0;
+  double _longitude = 0.0;
+  Timer? _shippingDebounce;
+
   @override
   void initState() {
     super.initState();
     _listingData = Map<String, dynamic>.from(widget.listing);
-    _calculateShipping();
+    _loadUserProfile();
     _setupListingStream();
+    
+    _streetController.addListener(_onAddressFieldChanged);
+    _cityController.addListener(_onAddressFieldChanged);
+    _provinceController.addListener(_onAddressFieldChanged);
+  }
+
+  void _onAddressFieldChanged() {
+    if (_latitude != 0.0 || _longitude != 0.0) {
+      _latitude = 0.0;
+      _longitude = 0.0;
+    }
+    _shippingDebounce?.cancel();
+    _shippingDebounce = Timer(const Duration(milliseconds: 1000), () {
+      if (mounted && _streetController.text.trim().isNotEmpty && _cityController.text.trim().isNotEmpty) {
+        _calculateShipping();
+      }
+    });
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      final client = SupabaseService.instance.client;
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) return;
+
+      final data = await client
+          .from('profiles')
+          .select('phone, shipping_address')
+          .eq('id', userId)
+          .single();
+
+      final phone = data['phone'] as String? ?? '';
+      final addr = data['shipping_address'] as Map<String, dynamic>?;
+
+      if (mounted) {
+        // Temporarily remove listeners to avoid double trigger
+        _streetController.removeListener(_onAddressFieldChanged);
+        _cityController.removeListener(_onAddressFieldChanged);
+        _provinceController.removeListener(_onAddressFieldChanged);
+
+        setState(() {
+          if (phone.isNotEmpty) {
+            _phoneController.text = phone;
+          }
+          if (addr != null) {
+            _streetController.text = addr['street'] as String? ?? '';
+            _cityController.text = addr['city'] as String? ?? '';
+            _provinceController.text = addr['province'] as String? ?? '';
+            _postalCodeController.text = addr['postal_code'] as String? ?? '';
+            _selectedRegion = addr['region'] as String? ?? 'NCR';
+            _latitude = (addr['latitude'] as num?)?.toDouble() ?? 0.0;
+            _longitude = (addr['longitude'] as num?)?.toDouble() ?? 0.0;
+          }
+        });
+
+        _streetController.addListener(_onAddressFieldChanged);
+        _cityController.addListener(_onAddressFieldChanged);
+        _provinceController.addListener(_onAddressFieldChanged);
+
+        // Calculate shipping with profile details
+        _calculateShipping();
+      }
+    } catch (_) {
+      // Fail silently, let them input manually
+    }
   }
 
   void _showGlassDialog({
@@ -186,10 +256,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void dispose() {
     _listingSubscription?.cancel();
+    _streetController.removeListener(_onAddressFieldChanged);
+    _cityController.removeListener(_onAddressFieldChanged);
+    _provinceController.removeListener(_onAddressFieldChanged);
     _streetController.dispose();
     _cityController.dispose();
     _provinceController.dispose();
     _postalCodeController.dispose();
+    _phoneController.dispose();
+    _shippingDebounce?.cancel();
     super.dispose();
   }
 
@@ -214,7 +289,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         body: {
           'buyer_address': {
             'street': _streetController.text.trim(),
-            'city': _cityController.text.trim()
+            'city': _cityController.text.trim(),
+            'province': _provinceController.text.trim(),
+            'postal_code': _postalCodeController.text.trim(),
+            'region': _selectedRegion,
+            'latitude': _latitude,
+            'longitude': _longitude,
           },
           'seller_id': _listingData['seller_id']
         },
@@ -274,6 +354,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'province': _provinceController.text.trim(),
             'postal_code': _postalCodeController.text.trim(),
             'region': _selectedRegion,
+            'phone': _phoneController.text.trim(),
+            'latitude': _latitude,
+            'longitude': _longitude,
           },
           'shipping_method': _shippingMethod,
         },
@@ -577,6 +660,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Postal Code / ZIP'),
                 validator: (val) => val == null || val.trim().isEmpty ? 'ZIP Code is required' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Mobile Phone Number',
+                  hintText: 'e.g. 09171234567',
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) return 'Phone number is required for delivery';
+                  final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
+                  if (!phoneRegex.hasMatch(val.trim())) {
+                    return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 24),
 
