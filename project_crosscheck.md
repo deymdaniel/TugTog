@@ -124,12 +124,12 @@ This checklist tracks the implementation status of features and systems defined 
 
 ## 6. Subscriptions, Compliance & Licensing
 
-- `[ ]` **RevenueCat SDK Setup**: In-app purchase verification for monthly/annual Pro subscriptions.
-  - *Location*: ⏳ PENDING
+- `[x]` **RevenueCat SDK Setup**: In-app purchase verification for monthly/annual Pro subscriptions.
+  - *Location*: [revenuecat_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/revenuecat_service.dart), [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart), [premium_paywall_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/premium_paywall_screen.dart)
 - `[x]` **Discogs Data Attribution**: Displays data attribution adjacent to metadata fields.
   - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart)
-- `[ ]` **Discogs Legal Disclaimer Settings Notice**: Setting up Settings page detailing required Discogs legal attribution text (PRD 7.0).
-  - *Location*: ⏳ PENDING
+- `[x]` **Discogs Legal Disclaimer Settings Notice**: Setting up Settings page detailing required Discogs legal attribution text (PRD 7.0).
+  - *Location*: [settings_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/settings_screen.dart)
 
 ---
 
@@ -165,8 +165,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [checkout-webhook Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-webhook/index.ts)
 - `[x]` **User Management of Payment**: Allow the buyer to cleanly cancel their order early on the app to free up the listing or resume their payment within the 10-minute window via the `cancel-order` Edge Function.
   - *Location*: [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart), [cancel-order Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/cancel-order/index.ts)
-- `[ ]` **Notification Cleanup TTL**: Create an automated Server-Side Postgres `pg_cron` or Edge Function to prune `in_app_notifications` older than 30 days to prevent infinite database growth.
-  - *Location*: ⏳ PENDING
+- `[x]` **Notification Cleanup TTL**: Create an automated Server-Side Postgres `pg_cron` job to prune `in_app_notifications` older than 30 days.
+  - *Location*: [20260616160000_notification_pruning_cron.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260616160000_notification_pruning_cron.sql)
 
 ---
 
