@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:soundpool/soundpool.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:tugtog/screens/premium_paywall_screen.dart';
@@ -29,8 +30,8 @@ class ScanListingScreen extends StatefulWidget {
 
 class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin {
   final MobileScannerController _scannerController = MobileScannerController(
-    detectionSpeed: DetectionSpeed.noDuplicates,
-    detectionTimeoutMs: 1500,
+    detectionSpeed: DetectionSpeed.normal,
+    detectionTimeoutMs: 150,
   );
   final TextEditingController _manualController = TextEditingController();
   final DraggableScrollableController _sheetController =
@@ -45,6 +46,12 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   String? _loadingStatus;
   String? _errorMessage;
   String? _lastScannedBarcode;
+  DateTime? _lastScanTime;
+
+  Soundpool? _soundpool;
+  int? _beepSoundId;
+  bool _isFlashing = false;
+  double _currentZoom = 0.0;
 
   ScanDefaults? _scanDefaults;
   final Set<int> _selectedIndexes = {};
@@ -61,6 +68,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   void initState() {
     super.initState();
     _checkProStatus();
+    _initSound();
     _resultsSubscription = MetadataEngineService.instance.results.listen(
       _handleSearchResult,
     );
@@ -69,6 +77,18 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+  }
+
+  Future<void> _initSound() async {
+    try {
+      _soundpool = Soundpool.fromOptions(
+        options: const SoundpoolOptions(streamType: StreamType.music),
+      );
+      final soundData = await rootBundle.load('assets/sounds/beep.wav');
+      _beepSoundId = await _soundpool!.load(soundData);
+    } catch (e) {
+      debugPrint('Error loading beep sound: $e');
+    }
   }
 
   Future<void> _checkProStatus() async {
@@ -110,6 +130,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     _sheetController.removeListener(_onSheetScroll);
     _sheetController.dispose();
     _laserController.dispose();
+    _soundpool?.release();
     super.dispose();
   }
 
@@ -598,6 +619,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
     final barcode = healed;
 
+    // Smart Debouncing for Camera Scans:
+    // If not manual scan, block scanning the exact same barcode within 2 seconds.
+    if (!isManual && barcode == _lastScannedBarcode && _lastScanTime != null) {
+      final elapsed = DateTime.now().difference(_lastScanTime!);
+      if (elapsed < const Duration(seconds: 2)) {
+        return false; // Silently skip duplicate scans of the same barcode
+      }
+    }
+
     // Check if already in queue
     if (_queuedItems.any((item) => item['barcode'] == barcode)) {
       if (showDuplicateSnackBar) {
@@ -609,6 +639,29 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       }
       return true; // Return true to stop checking other barcodes in this frame
     }
+
+    // Update last scanned details
+    if (!isManual) {
+      _lastScannedBarcode = barcode;
+      _lastScanTime = DateTime.now();
+    }
+
+    // Play instant audio beep
+    if (_beepSoundId != null) {
+      _soundpool?.play(_beepSoundId!);
+    }
+
+    // Trigger visual reticle flash
+    setState(() {
+      _isFlashing = true;
+    });
+    Timer(const Duration(milliseconds: 150), () {
+      if (mounted) {
+        setState(() {
+          _isFlashing = false;
+        });
+      }
+    });
 
     // Call isolate and retrieve request ID
     final requestId = MetadataEngineService.instance.searchBarcode(barcode);
@@ -670,6 +723,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     children: [
                       MobileScanner(
                         controller: _scannerController,
+                        scanWindow: scanBoxRect,
                         onDetect: (capture) {
                           if (_isLoading || _isScannerPaused) return;
                           final List<Barcode> barcodes = capture.barcodes;
@@ -692,8 +746,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             width: 250,
                             height: 120,
                             decoration: BoxDecoration(
+                              color: _isFlashing
+                                  ? Colors.green.withValues(alpha: 0.25)
+                                  : Colors.transparent,
                               border: Border.all(
-                                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                color: _isFlashing
+                                    ? Colors.greenAccent
+                                    : (isDark ? AppColors.darkPrimary : AppColors.primary),
                                 width: 2.5,
                               ),
                               borderRadius: BorderRadius.circular(16),
@@ -735,6 +794,91 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                               ],
                             ),
                           ),
+                        ),
+                      ),
+                      // Camera controls (Torch and Zoom)
+                      Positioned(
+                        bottom: 16,
+                        right: 16,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Torch button
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(100),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                child: ValueListenableBuilder<MobileScannerState>(
+                                  valueListenable: _scannerController,
+                                  builder: (context, state, child) {
+                                    final isTorchOn = state.torchState == TorchState.on;
+                                    return GestureDetector(
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        _scannerController.toggleTorch();
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: isTorchOn
+                                              ? AppColors.primary.withValues(alpha: 0.8)
+                                              : Colors.black.withValues(alpha: 0.4),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white.withValues(alpha: 0.15),
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            // Zoom button
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(100),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                child: GestureDetector(
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() {
+                                      _currentZoom = _currentZoom == 0.0 ? 0.35 : 0.0;
+                                      _scannerController.setZoomScale(_currentZoom);
+                                    });
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: _currentZoom > 0.0
+                                          ? AppColors.primary.withValues(alpha: 0.8)
+                                          : Colors.black.withValues(alpha: 0.4),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.15),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _currentZoom > 0.0 ? '2x' : '1x',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       // Status overlay
