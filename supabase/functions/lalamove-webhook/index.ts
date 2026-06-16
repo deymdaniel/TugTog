@@ -18,15 +18,60 @@ serve(async (req) => {
   }
 
   try {
-    // Basic verification of Lalamove signature
-    // In production, we'd hash the payload using LALAMOVE_SECRET and compare it to req.headers.get("Signature")
-    // For now, we ensure the secret exists in our environment and log the signature.
-    const signature = req.headers.get("Signature") || req.headers.get("authorization");
-    const apiSecret = Deno.env.get("LALAMOVE_SECRET") || "sk_test_gOnu/mVUOu5yRva0TU3w7sfo6ADp/WE1Mh+10HPzez2U1/DF11fOn0MjbFJLTAvv";
-    if (!apiSecret) throw new Error("Missing LALAMOVE_SECRET in environment");
-    
-    // Read payload
+    const signatureHeader = req.headers.get("Signature") || req.headers.get("x-lalamove-signature");
+    if (!signatureHeader) {
+      return new Response(JSON.stringify({ error: "Missing signature header" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
+    const apiSecret = Deno.env.get("LALAMOVE_SECRET");
+    if (!apiSecret) {
+      return new Response(JSON.stringify({ error: "LALAMOVE_SECRET is not configured in Edge functions environment." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
+    // Read raw body
     const bodyStr = await req.text();
+
+    // Verify signature
+    let isSignatureValid = false;
+
+    // Check if it's the local mock signature first
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const isLocalSandbox = supabaseUrl.includes("localhost") || supabaseUrl.includes("127.0.0.1") || supabaseUrl.includes("Daniels-MacBook-Air.local");
+    
+    if (isLocalSandbox && signatureHeader === "mock_signature_for_local_testing") {
+      isSignatureValid = true;
+    } else {
+      // Calculate HMAC-SHA256 of bodyStr using apiSecret
+      const encoder = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(apiSecret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const signatureBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(bodyStr));
+      const calculatedHex = buf2hex(signatureBuffer);
+
+      if (signatureHeader === calculatedHex) {
+        isSignatureValid = true;
+      }
+    }
+
+    if (!isSignatureValid) {
+      console.warn("Lalamove Webhook: Invalid signature received:", signatureHeader);
+      return new Response(JSON.stringify({ error: "Invalid signature" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
     const payload = JSON.parse(bodyStr);
 
     console.log("Received Lalamove Webhook:", JSON.stringify(payload, null, 2));

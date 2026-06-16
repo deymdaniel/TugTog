@@ -8,5 +8,5 @@
 - [x] Task 6: Live Geocoded Quoting in Edge Function
 - [x] Task 7: Precise Checkout Session Delivery Fees
 - [x] Task 8: Dispatch Rider with Accurate Details
-- [ ] Task 9: Webhook Signature Verification
+- [x] Task 9: Webhook Signature Verification
 - [ ] Task 10: RevenueCat Paywall Integration
