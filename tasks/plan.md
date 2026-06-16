@@ -1,12 +1,7 @@
-# Plan - Barcode Scanner Upgrades
+# Plan - Barcode Scanner Controls & Multi-Copy Support
 
-1. **Setup Dependencies**: Add `soundpool` to `pubspec.yaml` and run `flutter pub get`.
-2. **Beep Audio Generation**: Run a Python script to write a 1800Hz 80ms beep wave file to `assets/sounds/beep.wav` and register it in `pubspec.yaml`.
-3. **Core Scan UI and Controller Upgrades**:
-   - Limit `MobileScanner` using `scanWindow: scanBoxRect`.
-   - Speed up raw detection in controller: `detectionSpeed: DetectionSpeed.normal` and `detectionTimeoutMs: 150`.
-   - Implement `_isFlashing` screen overlay for visual scan feedback.
-   - Implement smart debouncer: block same barcode for 2.0s, allow different barcodes instantly.
-4. **Flashlight and Zoom Overlays**:
-   - Add floating controls on the viewfinder.
-   - Wire up `toggleTorch()` and `setZoomScale()`.
+1. **Reposition Camera Controls**:
+   - Move the floating controls `Positioned` widget in `scan_listing_screen.dart` from the bottom-right of the viewfinder to the middle-right (`top: 100` or similar), preventing sheet overlap.
+2. **Enable Multi-Copy Scanning**:
+   - Modify `_submitBarcode` to remove the hard queue-wide duplicate check `_queuedItems.any(...)`.
+   - Preserve the consecutive 2.0s debouncer logic to protect against accidental rapid double-scans of the same item.

@@ -628,17 +628,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       }
     }
 
-    // Check if already in queue
-    if (_queuedItems.any((item) => item['barcode'] == barcode)) {
-      if (showDuplicateSnackBar) {
-        AppSnackBar.show(
-          context,
-          message: 'Item already in queue!',
-          isError: true,
-        );
-      }
-      return true; // Return true to stop checking other barcodes in this frame
-    }
+
 
     // Update last scanned details
     if (!isManual) {
@@ -798,7 +788,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                       ),
                       // Camera controls (Torch and Zoom)
                       Positioned(
-                        bottom: 16,
+                        top: MediaQuery.of(context).padding.top + 72,
                         right: 16,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
