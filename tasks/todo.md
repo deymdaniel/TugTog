@@ -1,7 +1,7 @@
 # Todo Checklist - Production Readiness and Lalamove Shipping Integration
 
 - [x] Task 1: Add Profile Address and Phone Fields (Migration)
-- [ ] Task 2: Notification Pruning Cron (Migration)
+- [x] Task 2: Notification Pruning Cron (Migration)
 - [ ] Task 3: Address Autocomplete & Profile Edit Screen (Flutter UI)
 - [ ] Task 4: Profile & Settings UI Integration (Legal Notice)
 - [ ] Task 5: Checkout Address Auto-fill & Validation
