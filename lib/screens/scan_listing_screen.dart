@@ -167,8 +167,12 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     if (response.success && response.data != null) {
       HapticFeedback.mediumImpact();
 
-      // Combine tags from Discogs and ScanDefaults
+      // Combine tags from Discogs and ScanDefaults (defaults prioritized first)
       List<dynamic> combinedTags = [];
+      
+      if (_scanDefaults?.tags != null) {
+        combinedTags.addAll(_scanDefaults!.tags!);
+      }
       
       if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
         final result = response.data!['results'][0];
@@ -178,10 +182,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         if (result['style'] != null) {
           combinedTags.addAll(result['style'] as List);
         }
-      }
-      
-      if (_scanDefaults?.tags != null) {
-        combinedTags.addAll(_scanDefaults!.tags!);
       }
       
       var finalTags = SupabaseService.instance.normalizeGenres(combinedTags);
