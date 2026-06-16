@@ -73,19 +73,17 @@ class QueueItemCard extends StatelessWidget {
       borderColor = isDark ? Colors.white10 : Colors.black.withOpacity(0.05);
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
-        onTap: isSelectionMode ? onSelect : onTap,
-        onLongPress: onLongPress,
-        child: Container(
-          padding: EdgeInsets.all(isSelected ? 11 : 12),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
-          ),
-          child: Row(
+    final cardWidget = GestureDetector(
+      onTap: isSelectionMode ? onSelect : onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        padding: EdgeInsets.all(isSelected ? 11 : 12),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
+        ),
+        child: Row(
             children: [
               // Checkbox or Delete icon
               if (isSelectionMode)
@@ -431,6 +429,39 @@ class QueueItemCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+
+    if (isSelectionMode) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: cardWidget,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Dismissible(
+        key: Key(item['id']?.toString() ?? UniqueKey().toString()),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          padding: const EdgeInsets.only(right: 24),
+          alignment: Alignment.centerRight,
+          decoration: BoxDecoration(
+            color: Colors.redAccent.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Icon(
+            LucideIcons.trash2,
+            color: Colors.white,
+            size: 24,
+          ),
+        ),
+        onDismissed: (_) {
+          HapticFeedback.mediumImpact();
+          onDelete();
+        },
+        child: cardWidget,
       ),
     );
   }
