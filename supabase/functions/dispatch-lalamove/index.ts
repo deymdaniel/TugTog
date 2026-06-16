@@ -19,6 +19,116 @@ async function signRequest(method: string, path: string, bodyStr: string, apiSec
   return buf2hex(signatureBuffer);
 }
 
+async function geocodeAddress(addressStr: string): Promise<{ lat: string; lng: string } | null> {
+  const cleanStr = addressStr.trim();
+  if (!cleanStr) return null;
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanStr)}&format=json&limit=1`;
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "TugTog-App/1.0 (contact@tugtog.com)"
+      }
+    });
+    if (response.ok) {
+      const results = await response.json();
+      if (results && results.length > 0) {
+        return {
+          lat: results[0].lat,
+          lng: results[0].lon
+        };
+      }
+    }
+  } catch (e) {
+    console.error(`Geocoding error for "${addressStr}":`, e);
+  }
+
+  const parts = cleanStr.split(",");
+  if (parts.length > 2) {
+    const fallbackStr = parts.slice(-2).join(",").trim();
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(fallbackStr)}&format=json&limit=1`;
+      const response = await fetch(url, {
+        headers: {
+          "User-Agent": "TugTog-App/1.0 (contact@tugtog.com)"
+        }
+      });
+      if (response.ok) {
+        const results = await response.json();
+        if (results && results.length > 0) {
+          return {
+            lat: results[0].lat,
+            lng: results[0].lon
+          };
+        }
+      }
+    } catch (e) {
+      console.error(`Fallback geocoding error for "${fallbackStr}":`, e);
+    }
+  }
+
+  return null;
+}
+
+async function getCoordinatesAndAddress(
+  address: any,
+  label: string
+): Promise<{ lat: string; lng: string; addressStr: string }> {
+  if (!address) {
+    throw new Error(`Missing address details for ${label}.`);
+  }
+
+  let lat = address.latitude;
+  let lng = address.longitude;
+  const street = address.street || "";
+  const city = address.city || "";
+  const province = address.province || "";
+  const postalCode = address.postal_code || "";
+  const region = address.region || "";
+
+  const addressStr = [street, city, province, postalCode, region]
+    .filter(Boolean)
+    .join(", ");
+
+  if (!addressStr) {
+    throw new Error(`Address string is empty for ${label}.`);
+  }
+
+  if (lat && lng && lat !== 0 && lng !== 0) {
+    return {
+      lat: lat.toString(),
+      lng: lng.toString(),
+      addressStr
+    };
+  }
+
+  console.log(`Coordinates missing/zero for ${label}. Geocoding address: "${addressStr}"`);
+  const geocoded = await geocodeAddress(addressStr);
+  if (!geocoded) {
+    throw new Error(`Could not resolve coordinates for ${label} address: "${addressStr}". Please check that the address is specific and valid.`);
+  }
+
+  return {
+    lat: geocoded.lat,
+    lng: geocoded.lng,
+    addressStr
+  };
+}
+
+function formatPhoneNumber(phone: string): string {
+  const clean = phone.replace(/\D/g, "");
+  if (clean.startsWith("639") && clean.length === 12) {
+    return "+" + clean;
+  }
+  if (clean.startsWith("09") && clean.length === 11) {
+    return "+63" + clean.substring(1);
+  }
+  if (clean.startsWith("9") && clean.length === 10) {
+    return "+63" + clean;
+  }
+  return phone.startsWith("+") ? phone : "+" + phone;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -49,26 +159,42 @@ serve(async (req) => {
     if (order.seller_id !== user.id) throw new Error("Only the seller can dispatch the order.");
     if (order.status !== "paid_escrow") throw new Error("Order is not ready for dispatch.");
 
-    const apiKey = Deno.env.get("LALAMOVE_API_KEY") || "pk_test_d455889f746d91a5ddf065cba90dc3b5";
-    const apiSecret = Deno.env.get("LALAMOVE_SECRET") || "sk_test_gOnu/mVUOu5yRva0TU3w7sfo6ADp/WE1Mh+10HPzez2U1/DF11fOn0MjbFJLTAvv";
+    const apiKey = Deno.env.get("LALAMOVE_API_KEY");
+    const apiSecret = Deno.env.get("LALAMOVE_SECRET");
+    if (!apiKey || !apiSecret) {
+      throw new Error("LALAMOVE_API_KEY or LALAMOVE_SECRET is not configured in Edge functions environment.");
+    }
+
+    // Resolve coordinates and addresses for both seller and buyer
+    const sellerCoord = await getCoordinatesAndAddress(order.seller.shipping_address, "seller");
+    const buyerCoord = await getCoordinatesAndAddress(order.shipping_address, "buyer");
+
+    const sellerPhone = formatPhoneNumber(order.seller.phone || "");
+    const buyerPhone = formatPhoneNumber(order.shipping_address.phone || order.buyer.phone || "");
+
+    if (!sellerPhone) throw new Error("Seller phone number is missing in profile.");
+    if (!buyerPhone) throw new Error("Buyer phone number is missing in shipping details.");
+
+    // Determine environment endpoint (sandbox vs production)
+    const isProduction = !apiKey.startsWith("pk_test_");
+    const lalamoveHost = isProduction ? "https://rest.lalamove.com" : "https://rest.sandbox.lalamove.com";
 
     // --- STEP 1: CREATE QUOTATION ---
     const qTimestamp = new Date().getTime();
     const qPath = "/v3/quotations";
     
-    // We use the same mock coordinates to ensure it resolves
     const quoteBodyObj = {
       data: {
         serviceType: "MOTORCYCLE",
         language: "en_PH",
         stops: [
           {
-            coordinates: { lat: "14.5843", lng: "121.0565" },
-            address: "SM Megamall, EDSA, Mandaluyong City, Metro Manila"
+            coordinates: { lat: sellerCoord.lat, lng: sellerCoord.lng },
+            address: sellerCoord.addressStr
           },
           {
-            coordinates: { lat: "14.5524", lng: "121.0250" },
-            address: "Glorietta 4, Ayala Center, Makati City, Metro Manila"
+            coordinates: { lat: buyerCoord.lat, lng: buyerCoord.lng },
+            address: buyerCoord.addressStr
           }
         ],
         item: {
@@ -83,7 +209,8 @@ serve(async (req) => {
     const quoteBodyStr = JSON.stringify(quoteBodyObj);
     const qSig = await signRequest("POST", qPath, quoteBodyStr, apiSecret, qTimestamp);
 
-    const qRes = await fetch(`https://rest.sandbox.lalamove.com${qPath}`, {
+    console.log(`Dispatch: Querying Lalamove quotation on ${lalamoveHost}`);
+    const qRes = await fetch(`${lalamoveHost}${qPath}`, {
       method: "POST",
       headers: {
         "Authorization": `hmac ${apiKey}:${qTimestamp}:${qSig}`,
@@ -95,7 +222,10 @@ serve(async (req) => {
     });
 
     const qData = await qRes.json();
-    if (!qRes.ok) throw new Error(`Quotation Error: ${JSON.stringify(qData)}`);
+    if (!qRes.ok) {
+      console.error("Lalamove Quotation Error in dispatch:", JSON.stringify(qData));
+      throw new Error(`Quotation Error: ${qData?.message || qData?.error?.message || qRes.statusText}`);
+    }
 
     const quotationId = qData.data.quotationId;
     const stops = qData.data.stops;
@@ -106,20 +236,19 @@ serve(async (req) => {
     const oTimestamp = new Date().getTime();
     const oPath = "/v3/orders";
 
-    // Use mocked PH phone numbers to pass validation
     const orderBodyObj = {
       data: {
         quotationId: quotationId,
         sender: {
           stopId: pickupStopId,
           name: order.seller.full_name || "Seller",
-          phone: "+639170000001",
+          phone: sellerPhone,
         },
         recipients: [
           {
             stopId: dropoffStopId,
             name: order.buyer.full_name || "Buyer",
-            phone: "+639170000002",
+            phone: buyerPhone,
             remarks: "FRAGILE (Vinyl/CD). PREPAID via TugTog Platform. Do not collect shipping fee from receiver."
           }
         ],
@@ -129,7 +258,8 @@ serve(async (req) => {
     const orderBodyStr = JSON.stringify(orderBodyObj);
     const oSig = await signRequest("POST", oPath, orderBodyStr, apiSecret, oTimestamp);
 
-    const oRes = await fetch(`https://rest.sandbox.lalamove.com${oPath}`, {
+    console.log(`Dispatch: Creating Lalamove order on ${lalamoveHost}`);
+    const oRes = await fetch(`${lalamoveHost}${oPath}`, {
       method: "POST",
       headers: {
         "Authorization": `hmac ${apiKey}:${oTimestamp}:${oSig}`,
@@ -141,7 +271,10 @@ serve(async (req) => {
     });
 
     const oData = await oRes.json();
-    if (!oRes.ok) throw new Error(`Order Placement Error: ${JSON.stringify(oData)}`);
+    if (!oRes.ok) {
+      console.error("Lalamove Order Placement Error in dispatch:", JSON.stringify(oData));
+      throw new Error(`Order Placement Error: ${oData?.message || oData?.error?.message || oRes.statusText}`);
+    }
 
     const lalamoveOrderId = oData.data.orderId;
     const shareLink = oData.data.shareLink;
