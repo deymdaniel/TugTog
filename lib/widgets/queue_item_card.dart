@@ -380,8 +380,7 @@ class QueueItemCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
 
     if (isSelectionMode) {
       return Padding(
