@@ -33,7 +33,7 @@ This checklist tracks the implementation status of features and systems defined 
 
 ## 2. Velocity Listing & Quality Grading Systems
 
-- `[x]` **On-Device Barcode Scanner**: Integrates `mobile_scanner` (Google ML Kit) to extract barcodes on-device without cloud costs. Upgraded with sub-millisecond audio beep (`soundpool`), green reticle flash confirmation, constrained viewports (`scanWindow`), high-speed smart debouncing (2.0s duplicate lock, 0s spacing for different items), and floating camera flashlight/zoom overlays.
+- `[x]` **On-Device Barcode Scanner**: Integrates `mobile_scanner` (Google ML Kit) to extract barcodes on-device without cloud costs. Upgraded with sub-millisecond audio beep (`soundpool`), green reticle flash confirmation, constrained viewports (`scanWindow`), high-speed smart debouncing (2.0s duplicate lock, 0s spacing for different items), floating camera flashlight/zoom overlays, and polished queue cards supporting slide-to-dismiss gestures and Peso currency formatting.
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [beep.wav](file:///Users/danielbiacan/Desktop/TugTog/assets/sounds/beep.wav)
 - `[x]` **Media Format Auto-Detect**: Parses Discogs `format` array during barcode scans to identify CD vs Vinyl automatically, providing visual UI badges and an override dropdown.
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [listing_form_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/listing_form_screen.dart)
