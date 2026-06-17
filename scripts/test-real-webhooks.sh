@@ -4,6 +4,26 @@
 
 set -euo pipefail
 
+# Parse command line options
+MODE=""
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --xendit)
+      MODE="xendit"
+      shift
+      ;;
+    --lalamove)
+      MODE="lalamove"
+      shift
+      ;;
+    *)
+      echo "Unknown option: $1"
+      exit 1
+      ;;
+  esac
+done
+
+
 # Ensure we run from the project root
 cd "$(dirname "$0")/.."
 
@@ -181,7 +201,17 @@ echo -e "Would you like to programmatically register this checkout webhook URL i
 echo -e "  (This calls the Xendit /callback_urls/invoice endpoint using your test secret key)"
 echo -e "  1) Yes, update Xendit sandbox callback URL automatically"
 echo -e "  2) No, I will register callback URLs manually in my developer dashboards"
-read -p "Choose an option (1-2): " CALLBACK_OPT
+if [ -n "$MODE" ]; then
+  if [ "$MODE" = "xendit" ]; then
+    CALLBACK_OPT="1"
+    echo -e "Mode --xendit specified: automatically registering Xendit callback."
+  else
+    CALLBACK_OPT="2"
+    echo -e "Mode --lalamove specified: skipping Xendit callback registration."
+  fi
+else
+  read -p "Choose an option (1-2): " CALLBACK_OPT
+fi
 
 if [ "$CALLBACK_OPT" = "1" ]; then
   echo -e "Updating Xendit Invoice Callback URL..."
@@ -220,7 +250,17 @@ echo -e "Select how you would like to test the live webhook connection:"
 echo -e "  1) Run a full end-to-end checkout flow from the Flutter Mobile App"
 echo -e "  2) Programmatically trigger a sandbox checkout invoice from this script"
 echo -e "  3) Bypassing: Exit script and leave ngrok running"
-read -p "Choose an option (1-3): " TEST_OPT
+if [ -n "$MODE" ]; then
+  if [ "$MODE" = "xendit" ]; then
+    TEST_OPT="2"
+    echo -e "Mode --xendit specified: automatically choosing Option 2 (Trigger sandbox checkout invoice)."
+  else
+    TEST_OPT="1"
+    echo -e "Mode --lalamove specified: automatically choosing Option 1 (Manual mobile app checkout testing)."
+  fi
+else
+  read -p "Choose an option (1-3): " TEST_OPT
+fi
 
 if [ "$TEST_OPT" = "1" ]; then
   echo -e "========================================================================"
