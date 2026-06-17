@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -44,50 +45,67 @@ void main() async {
     debugPrint('Error pre-caching SVGs: $e');
   }
 
-  // Initialize Deep Links if not running in a test
-  if (kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST')) {
-    initDeepLinks();
-  }
-
   runApp(const MyApp());
 }
 
-void initDeepLinks() {
-  final appLinks = AppLinks();
+class MyApp extends StatefulWidget {
+  const MyApp({super.key});
 
-  // Handle incoming links when app is running (Warm resume)
-  appLinks.uriLinkStream.listen((uri) {
-    _handleDeepLink(uri);
-  });
-
-  // Handle initial link when app is launched from cold state
-  appLinks.getInitialLink().then((uri) {
-    if (uri != null) {
-      _handleDeepLink(uri);
-    }
-  });
+  @override
+  State<MyApp> createState() => _MyAppState();
 }
 
-void _handleDeepLink(Uri uri) {
-  if (uri.scheme == 'tugtog') {
-    final isOrderStatus = uri.host == 'order-status' ||
-        uri.path == '/order-status' ||
-        uri.path == 'order-status';
-    if (isOrderStatus) {
-      final orderId = uri.queryParameters['id'];
-      if (orderId != null && orderId.isNotEmpty) {
-        navigatorKey.currentState?.pushNamedAndRemoveUntil(
-          '/order-status',
-          (route) => route.isFirst,
-          arguments: orderId,
-        );
+class _MyAppState extends State<MyApp> {
+  final _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST')) {
+      _initDeepLinks();
+    }
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _initDeepLinks() {
+    // Handle incoming links when app is running (Warm resume)
+    _linkSubscription = _appLinks.uriLinkStream.listen((uri) {
+      _handleDeepLink(uri);
+    });
+
+    // Handle initial link when app is launched from cold state
+    _appLinks.getInitialLink().then((uri) {
+      if (uri != null) {
+        _handleDeepLink(uri);
+      }
+    });
+  }
+
+  void _handleDeepLink(Uri uri) {
+    if (uri.scheme == 'tugtog') {
+      final isOrderStatus = uri.host == 'order-status' ||
+          uri.path == '/order-status' ||
+          uri.path == 'order-status';
+      if (isOrderStatus) {
+        final orderId = uri.queryParameters['id'];
+        if (orderId != null && orderId.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            navigatorKey.currentState?.pushNamedAndRemoveUntil(
+              '/order-status',
+              (route) => route.isFirst,
+              arguments: orderId,
+            );
+          });
+        }
       }
     }
   }
-}
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
