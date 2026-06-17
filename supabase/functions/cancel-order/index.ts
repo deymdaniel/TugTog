@@ -81,7 +81,7 @@ serve(async (req) => {
     if (xenditSecret === "mock_xendit_key_for_testing") {
       console.log("Using mock Xendit key: skipping external API cancellation.");
       // Just manually run the database cleanup since no real webhook will arrive
-      const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment", {
+      const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment_v2", {
         p_order_id: order_id
       });
       if (rpcError) throw rpcError;
@@ -125,7 +125,7 @@ serve(async (req) => {
           .eq("order_id", order_id)
           .maybeSingle();
 
-        const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment", { p_order_id: order_id });
+        const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment_v2", { p_order_id: order_id });
         
         if (rpcError && !rpcError.message.includes("not in pending state")) {
           throw rpcError;
@@ -151,7 +151,7 @@ serve(async (req) => {
 
       } else {
         // If no invoice found (weird edge case), clean up the DB safely
-        await supabaseAdmin.rpc("rpc_abandon_escrow_payment", { p_order_id: order_id });
+        await supabaseAdmin.rpc("rpc_abandon_escrow_payment_v2", { p_order_id: order_id });
       }
     }
 

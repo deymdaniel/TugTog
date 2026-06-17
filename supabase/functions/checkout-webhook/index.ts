@@ -116,7 +116,7 @@ serve(async (req) => {
         .maybeSingle();
 
       // Call Stored Procedure to abandon order and unlock listing
-      const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment", {
+      const { error: rpcError } = await supabaseAdmin.rpc("rpc_abandon_escrow_payment_v2", {
         p_order_id: orderId,
       });
 
@@ -125,7 +125,7 @@ serve(async (req) => {
           console.log("Order already abandoned or paid, ignoring EXPIRED webhook safely.");
           return new Response("ok", { status: 200 });
         }
-        console.error("RPC rpc_abandon_escrow_payment failed:", rpcError);
+        console.error("RPC rpc_abandon_escrow_payment_v2 failed:", rpcError);
         throw new Error(`Database RPC update failed: ${rpcError.message}`);
       }
 
