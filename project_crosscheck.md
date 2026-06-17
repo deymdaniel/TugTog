@@ -88,6 +88,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: `lib/widgets/order_status/`
 - `[x]` **Deep Link Manifests Registration & Handler**: Registered `tugtog://` custom URI scheme in Android and iOS manifests and added `AppLinks` deep link listener in `lib/main.dart` to route payments and order status updates back to the TugTog application.
   - *Location*: [AndroidManifest.xml](file:///Users/danielbiacan/Desktop/TugTog/android/app/src/main/AndroidManifest.xml), [Info.plist](file:///Users/danielbiacan/Desktop/TugTog/ios/Runner/Info.plist), [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart)
+- `[x]` **Webhook Tier 2 Live Setup and Verification**: Helper script to spin up ngrok, expose local endpoints, register callback URLs programmatically/manually, trigger sandbox checkout invoices, and verify database states.
+  - *Location*: [test-real-webhooks.sh](file:///Users/danielbiacan/Desktop/TugTog/scripts/test-real-webhooks.sh)
 
 ---
 
