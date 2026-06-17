@@ -1,11 +1,18 @@
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app_links/app_links.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/services/metadata_engine_service.dart';
 import 'package:tugtog/services/revenuecat_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/screens/main_navigation_screen.dart';
+import 'package:tugtog/screens/order_status_screen.dart';
+import 'package:tugtog/screens/favorites_screen.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +44,46 @@ void main() async {
     debugPrint('Error pre-caching SVGs: $e');
   }
 
+  // Initialize Deep Links if not running in a test
+  if (kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST')) {
+    initDeepLinks();
+  }
+
   runApp(const MyApp());
+}
+
+void initDeepLinks() {
+  final appLinks = AppLinks();
+
+  // Handle incoming links when app is running (Warm resume)
+  appLinks.uriLinkStream.listen((uri) {
+    _handleDeepLink(uri);
+  });
+
+  // Handle initial link when app is launched from cold state
+  appLinks.getInitialLink().then((uri) {
+    if (uri != null) {
+      _handleDeepLink(uri);
+    }
+  });
+}
+
+void _handleDeepLink(Uri uri) {
+  if (uri.scheme == 'tugtog') {
+    final isOrderStatus = uri.host == 'order-status' ||
+        uri.path == '/order-status' ||
+        uri.path == 'order-status';
+    if (isOrderStatus) {
+      final orderId = uri.queryParameters['id'];
+      if (orderId != null && orderId.isNotEmpty) {
+        navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          '/order-status',
+          (route) => route.isFirst,
+          arguments: orderId,
+        );
+      }
+    }
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -46,6 +92,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'TugTog',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
@@ -55,6 +102,20 @@ class MyApp extends StatelessWidget {
         child: child!,
       ),
       home: const MainNavigationScreen(),
+      onGenerateRoute: (settings) {
+        if (settings.name == '/order-status') {
+          final orderId = settings.arguments as String;
+          return MaterialPageRoute(
+            builder: (context) => OrderStatusScreen(orderId: orderId),
+          );
+        }
+        if (settings.name == '/likes') {
+          return MaterialPageRoute(
+            builder: (context) => const FavoritesScreen(),
+          );
+        }
+        return null;
+      },
     );
   }
 }
