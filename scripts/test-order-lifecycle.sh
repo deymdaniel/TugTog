@@ -3,6 +3,28 @@
 # Exit immediately if any command fails, or if a variable is unset
 set -euo pipefail
 
+# Parse command line options
+PAYMENTS_ONLY=false
+DELIVERY_ONLY=false
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --payments-only)
+      PAYMENTS_ONLY=true
+      shift
+      ;;
+    --delivery-only)
+      DELIVERY_ONLY=true
+      shift
+      ;;
+    *)
+      echo "Unknown option: $1"
+      exit 1
+      ;;
+  esac
+done
+
+
 # Work from project root
 cd "$(dirname "$0")/.."
 
@@ -115,14 +137,21 @@ run_sql "
 
 # 5. Insert Test Listing and Order 1
 echo "Setting up test Listing and Order 1..."
+ORDER_STATUS="pending_payment"
+LISTING_IS_SOLD=false
+if [ "$DELIVERY_ONLY" = true ]; then
+  ORDER_STATUS="paid_escrow"
+  LISTING_IS_SOLD=true
+fi
+
 run_sql "
   INSERT INTO public.listings (id, seller_id, title, artist, media_type, condition_grade, grading_method, price_cents, quantity, is_sold)
-  VALUES ('$LISTING_ID', '$SELLER_ID', 'Test Vinyl Release', 'Lifecycle Artist', 'Vinyl', 'Mint (M)', 'Visual Grade Only', 250000, 1, false);
+  VALUES ('$LISTING_ID', '$SELLER_ID', 'Test Vinyl Release', 'Lifecycle Artist', 'Vinyl', 'Mint (M)', 'Visual Grade Only', 250000, 1, $LISTING_IS_SOLD);
 "
 run_sql "
   INSERT INTO public.orders (id, buyer_id, seller_id, status, total_price_cents, shipping_fee_cents, platform_fee_cents, shipping_address)
   VALUES (
-    '$ORDER_ID', '$BUYER_ID', '$SELLER_ID', 'pending_payment', 265000, 15000, 12500,
+    '$ORDER_ID', '$BUYER_ID', '$SELLER_ID', '$ORDER_STATUS', 265000, 15000, 12500,
     '{\"street\": \"456 Buyer Rd\", \"city\": \"Makati\", \"province\": \"NCR\", \"postal_code\": \"1200\", \"region\": \"NCR\", \"phone\": \"09173334444\"}'
   );
 "
@@ -132,38 +161,18 @@ run_sql "
   VALUES ('$CHAT_ROOM_ID', '$LISTING_ID', '$BUYER_ID', '$SELLER_ID');
 "
 
-# Verify Order 1 initialized as pending_payment
-INIT_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID';" --output json | jq -r '.rows[0].status')
-if [ "$INIT_STATUS" != "pending_payment" ]; then
-  echo "Error: Expected initial status 'pending_payment', got '$INIT_STATUS'"
-  exit 1
+if [ "$DELIVERY_ONLY" = false ]; then
+  # Verify Order 1 initialized as pending_payment
+  INIT_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID';" --output json | jq -r '.rows[0].status')
+  if [ "$INIT_STATUS" != "pending_payment" ]; then
+    echo "Error: Expected initial status 'pending_payment', got '$INIT_STATUS'"
+    exit 1
+  fi
+  echo "✓ Order 1 initialized with status 'pending_payment'."
 fi
-echo "✓ Order 1 initialized with status 'pending_payment'."
 
-# 6. POST simulated Xendit webhook PAID payload
-echo "Posting simulated PAID webhook to checkout-webhook..."
-PAID_PAYLOAD=$(cat <<EOF
-{
-  "id": "mock_inv_${ORDER_ID:0:8}",
-  "external_id": "$ORDER_ID",
-  "status": "PAID",
-  "amount": 265000
-}
-EOF
-)
 
-WEBHOOK_RES=$(curl -s -w "%{http_code}" -o /dev/null -X POST http://127.0.0.1:54321/functions/v1/checkout-webhook \
-  -H "Content-Type: application/json" \
-  -H "x-callback-token: $XENDIT_WEBHOOK_TOKEN" \
-  -d "$PAID_PAYLOAD")
-
-if [ "$WEBHOOK_RES" != "200" ]; then
-  echo "Error: checkout-webhook returned HTTP status $WEBHOOK_RES"
-  exit 1
-fi
-echo "✓ Webhook call succeeded."
-
-# Poll database to verify order status changed to paid_escrow
+# Define poll_status helper (needed by both flows)
 poll_status() {
   local o_id=$1
   local expected=$2
@@ -180,28 +189,59 @@ poll_status() {
   return 1
 }
 
-if ! poll_status "$ORDER_ID" "paid_escrow"; then
-  FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].status')
-  echo "Error: Order 1 status did not transition to 'paid_escrow'. Current status: $FINAL_STATUS"
-  exit 1
-fi
-echo "✓ Verified order status transitioned to 'paid_escrow'."
+if [ "$DELIVERY_ONLY" = false ]; then
+  # 6. POST simulated Xendit webhook PAID payload
+  echo "Posting simulated PAID webhook to checkout-webhook..."
+  PAID_PAYLOAD=$(cat <<EOF
+{
+  "id": "mock_inv_${ORDER_ID:0:8}",
+  "external_id": "$ORDER_ID",
+  "status": "PAID",
+  "amount": 265000
+}
+EOF
+)
 
-# Verify listing is_sold is true
-IS_SOLD=$(supabase db query "SELECT is_sold FROM public.listings WHERE id = '$LISTING_ID';" --output json | jq -r '.rows[0].is_sold')
-if [ "$IS_SOLD" != "true" ]; then
-  echo "Error: Listing is_sold is not true."
-  exit 1
-fi
-echo "✓ Verified listing is_sold set to true."
+  WEBHOOK_RES=$(curl -s -w "%{http_code}" -o /dev/null -X POST http://127.0.0.1:54321/functions/v1/checkout-webhook \
+    -H "Content-Type: application/json" \
+    -H "x-callback-token: $XENDIT_WEBHOOK_TOKEN" \
+    -d "$PAID_PAYLOAD")
 
-# Verify system message was inserted in the chat room
-MSG_COUNT=$(supabase db query "SELECT count(*) FROM public.messages WHERE room_id = '$CHAT_ROOM_ID' AND is_system = true;" --output json | jq -r '.rows[0].count')
-if [ "$MSG_COUNT" -eq 0 ]; then
-  echo "Error: System notification message was not inserted in the chat room."
-  exit 1
+  if [ "$WEBHOOK_RES" != "200" ]; then
+    echo "Error: checkout-webhook returned HTTP status $WEBHOOK_RES"
+    exit 1
+  fi
+  echo "✓ Webhook call succeeded."
+
+  if ! poll_status "$ORDER_ID" "paid_escrow"; then
+    FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].status')
+    echo "Error: Order 1 status did not transition to 'paid_escrow'. Current status: $FINAL_STATUS"
+    exit 1
+  fi
+  echo "✓ Verified order status transitioned to 'paid_escrow'."
+
+  # Verify listing is_sold is true
+  IS_SOLD=$(supabase db query "SELECT is_sold FROM public.listings WHERE id = '$LISTING_ID';" --output json | jq -r '.rows[0].is_sold')
+  if [ "$IS_SOLD" != "true" ]; then
+    echo "Error: Listing is_sold is not true."
+    exit 1
+  fi
+  echo "✓ Verified listing is_sold set to true."
+
+  # Verify system message was inserted in the chat room
+  MSG_COUNT=$(supabase db query "SELECT count(*) FROM public.messages WHERE room_id = '$CHAT_ROOM_ID' AND is_system = true;" --output json | jq -r '.rows[0].count')
+  if [ "$MSG_COUNT" -eq 0 ]; then
+    echo "Error: System notification message was not inserted in the chat room."
+    exit 1
+  fi
+  echo "✓ Verified chat room received system payment message."
 fi
-echo "✓ Verified chat room received system payment message."
+
+if [ "$PAYMENTS_ONLY" = true ]; then
+  echo "Payments-only test requested. Exiting successfully early."
+  exit 0
+fi
+
 
 # 7. Triggers dispatch-lalamove mock logic
 echo "Triggering dispatch-lalamove mock database updates..."
@@ -311,6 +351,7 @@ if [ "$LALAMOVE_RES2" != "200" ]; then
 fi
 echo "✓ Webhook call succeeded."
 
+
 # Poll database to verify order status changed to delivered
 if ! poll_status "$ORDER_ID" "delivered"; then
   FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].status')
@@ -319,7 +360,13 @@ if ! poll_status "$ORDER_ID" "delivered"; then
 fi
 echo "✓ Verified order status transitioned to 'delivered'."
 
+if [ "$DELIVERY_ONLY" = true ]; then
+  echo "Delivery-only test requested. Exiting successfully early."
+  exit 0
+fi
+
 # 10. Test waitlist notification / expired reservation flow
+
 echo "========================================="
 echo " Testing Waitlist & Expiration Flow..."
 echo "========================================="
