@@ -7,6 +7,24 @@ set -euo pipefail
 # Ensure we run from the project root
 cd "$(dirname "$0")/.."
 
+# Temporary files
+NGROK_LOG=$(mktemp)
+CALLBACK_RES=$(mktemp)
+INV_RES_FILE=$(mktemp)
+
+SPAWNED_NGROK=false
+NGROK_PID=""
+
+cleanup() {
+  if [ "$SPAWNED_NGROK" = true ] && [ -n "$NGROK_PID" ]; then
+    echo "Stopping background ngrok process..."
+    kill "$NGROK_PID" 2>/dev/null || true
+  fi
+  # Clean up temporary files
+  rm -f "$NGROK_LOG" "$CALLBACK_RES" "$INV_RES_FILE"
+}
+trap cleanup EXIT INT TERM
+
 # Color variables for rich aesthetic output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -67,7 +85,8 @@ load_env "supabase/.env"
 XENDIT_SECRET_KEY=${XENDIT_SECRET_KEY:-""}
 if [ -z "$XENDIT_SECRET_KEY" ]; then
   echo -e "${YELLOW}Warning: XENDIT_SECRET_KEY not found in env files.${NC}"
-  read -p "Please enter your Xendit Secret Key (starts with xnd_): " XENDIT_SECRET_KEY
+  read -sp "Please enter your Xendit Secret Key (starts with xnd_): " XENDIT_SECRET_KEY
+  echo ""
   export XENDIT_SECRET_KEY
 fi
 
@@ -75,7 +94,8 @@ fi
 XENDIT_WEBHOOK_TOKEN=${XENDIT_WEBHOOK_TOKEN:-""}
 if [ -z "$XENDIT_WEBHOOK_TOKEN" ]; then
   echo -e "${YELLOW}Warning: XENDIT_WEBHOOK_TOKEN not found in env files.${NC}"
-  read -p "Please enter your Xendit Webhook Callback Token: " XENDIT_WEBHOOK_TOKEN
+  read -sp "Please enter your Xendit Webhook Callback Token: " XENDIT_WEBHOOK_TOKEN
+  echo ""
   export XENDIT_WEBHOOK_TOKEN
 fi
 
@@ -116,7 +136,7 @@ if [ -z "$NGROK_URL" ] || [ "$NGROK_URL" = "null" ]; then
   if [ "$NGROK_OPT" = "1" ]; then
     echo -e "Starting ngrok on port 54321 in the background..."
     # Spin up ngrok in background redirecting output
-    ngrok http 54321 > /tmp/ngrok.log 2>&1 &
+    ngrok http 54321 > "$NGROK_LOG" 2>&1 &
     NGROK_PID=$!
     SPAWNED_NGROK=true
     
@@ -131,7 +151,7 @@ if [ -z "$NGROK_URL" ] || [ "$NGROK_URL" = "null" ]; then
     
     if [ -z "$NGROK_URL" ] || [ "$NGROK_URL" = "null" ]; then
       echo -e "${RED}Error: Failed to retrieve ngrok public URL from local API.${NC}"
-      echo -e "Check the log file: ${YELLOW}/tmp/ngrok.log${NC}"
+      echo -e "Check the log file: ${YELLOW}$NGROK_LOG${NC}"
       if [ "$SPAWNED_NGROK" = true ]; then kill "$NGROK_PID" 2>/dev/null || true; fi
       exit 1
     fi
@@ -165,7 +185,7 @@ read -p "Choose an option (1-2): " CALLBACK_OPT
 
 if [ "$CALLBACK_OPT" = "1" ]; then
   echo -e "Updating Xendit Invoice Callback URL..."
-  HTTP_RES=$(curl -s -w "%{http_code}" -o /tmp/xendit_callback_res.json -X POST "https://api.xendit.co/callback_urls/invoice" \
+  HTTP_RES=$(curl -s -w "%{http_code}" -o "$CALLBACK_RES" -X POST "https://api.xendit.co/callback_urls/invoice" \
     -u "$XENDIT_SECRET_KEY:" \
     -H "Content-Type: application/json" \
     -d "{\"url\": \"$XENDIT_WEBHOOK_URL\"}")
@@ -174,7 +194,7 @@ if [ "$CALLBACK_OPT" = "1" ]; then
     echo -e "  ${GREEN}✓${NC} Programmatically updated Xendit Invoice Callback URL to: ${XENDIT_WEBHOOK_URL}"
   else
     echo -e "  ${RED}✗${NC} Xendit API failed with HTTP status: $HTTP_RES"
-    echo -e "  Response: $(cat /tmp/xendit_callback_res.json 2>/dev/null || echo 'Unknown')"
+    echo -e "  Response: $(cat "$CALLBACK_RES" 2>/dev/null || echo 'Unknown')"
     echo -e "  Please configure it manually in the Xendit Developer Dashboard."
   fi
 else
@@ -266,7 +286,6 @@ elif [ "$TEST_OPT" = "2" ]; then
 EOF
 )
 
-  INV_RES_FILE="/tmp/xendit_invoice_res.json"
   HTTP_RES=$(curl -s -w "%{http_code}" -o "$INV_RES_FILE" -X POST "https://api.xendit.co/v2/invoices" \
     -u "$XENDIT_SECRET_KEY:" \
     -H "Content-Type: application/json" \
@@ -322,6 +341,7 @@ if [ "$SPAWNED_NGROK" = true ]; then
   else
     echo -e "${YELLOW}i ngrok tunnel left running at: ${NGROK_URL}${NC}"
     echo -e "  You can stop it manually by running: ${YELLOW}kill $NGROK_PID${NC}"
+    SPAWNED_NGROK=false
   fi
 fi
 
