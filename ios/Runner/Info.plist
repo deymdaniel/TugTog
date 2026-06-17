@@ -81,5 +81,16 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>TugTog needs local network access to connect to the local Supabase database server for development.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tugtog</string>
+			</array>
+			<key>CFBundleURLName</key>
+			<string>com.tugtog.app</string>
+		</dict>
+	</array>
 </dict>
 </plist>
