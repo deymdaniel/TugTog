@@ -104,7 +104,7 @@ class MyApp extends StatelessWidget {
       home: const MainNavigationScreen(),
       onGenerateRoute: (settings) {
         if (settings.name == '/order-status') {
-          final orderId = settings.arguments as String;
+          final orderId = (settings.arguments is String) ? settings.arguments as String : '';
           return MaterialPageRoute(
             builder: (context) => OrderStatusScreen(orderId: orderId),
           );

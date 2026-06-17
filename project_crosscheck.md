@@ -86,8 +86,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: ⏳ PENDING
 - `[x]` **Modular Transaction Status Screen**: Rebuilt `order_status_screen.dart` to use a dynamic scrolling pill stepper, a detailed Order Summary panel (items + fee breakdown), and state-specific widgets (`phase_pending_payment`, `phase_paid_escrow`, `phase_shipped`, `phase_delivered`, `phase_terminal`) for maintainability and future courier extensions.
   - *Location*: `lib/widgets/order_status/`
-- `[x]` **Deep Link Manifests Registration**: Registered `tugtog://` custom URI scheme in Android and iOS manifests to route payments and order status updates back to the TugTog application.
-  - *Location*: [AndroidManifest.xml](file:///Users/danielbiacan/Desktop/TugTog/android/app/src/main/AndroidManifest.xml), [Info.plist](file:///Users/danielbiacan/Desktop/TugTog/ios/Runner/Info.plist)
+- `[x]` **Deep Link Manifests Registration & Handler**: Registered `tugtog://` custom URI scheme in Android and iOS manifests and added `AppLinks` deep link listener in `lib/main.dart` to route payments and order status updates back to the TugTog application.
+  - *Location*: [AndroidManifest.xml](file:///Users/danielbiacan/Desktop/TugTog/android/app/src/main/AndroidManifest.xml), [Info.plist](file:///Users/danielbiacan/Desktop/TugTog/ios/Runner/Info.plist), [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart)
 
 ---
 
