@@ -236,7 +236,7 @@ elif [ "$TEST_OPT" = "2" ]; then
   ORDER_ID=""
   echo -e "Checking local database for recent orders in 'pending_payment' status..."
   
-  if DB_RES=$(supabase db query "SELECT id FROM public.orders WHERE status = 'pending_payment' ORDER BY created_at DESC LIMIT 1;" 2>/dev/null); then
+  if DB_RES=$(supabase db query "SELECT id::text FROM public.orders WHERE status = 'pending_payment' ORDER BY created_at DESC LIMIT 1;" 2>/dev/null); then
     # Parse UUID out of SQL JSON result
     if command -v jq >/dev/null 2>&1; then
       ORDER_ID=$(echo "$DB_RES" | jq -r '.rows[0].id // empty' 2>/dev/null || true)
@@ -316,7 +316,7 @@ EOF
       echo -e "  5. Press ENTER once paid to verify the database state update."
       read -p "Press ENTER to verify order status..."
       
-      DB_VERIFY=$(supabase db query "SELECT id, status, updated_at FROM public.orders WHERE id = '$ORDER_ID';" 2>/dev/null || true)
+      DB_VERIFY=$(supabase db query "SELECT id::text, status, updated_at FROM public.orders WHERE id = '$ORDER_ID';" 2>/dev/null || true)
       echo -e "\nDatabase order record status:"
       echo -e "$DB_VERIFY"
     else
