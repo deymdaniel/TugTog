@@ -30,6 +30,8 @@ class SupabaseService {
     _navigationTabTapsController.add(index);
   }
 
+  /// Resolves the Supabase URL, checking for '--dart-define' / environment parameters first.
+  /// Falls back to local development URLs if no production environment variable is defined.
   String get resolvedUrl {
     const envUrl = String.fromEnvironment('SUPABASE_URL');
     if (envUrl.isNotEmpty) {
@@ -45,11 +47,14 @@ class SupabaseService {
     }
   }
 
+  /// Initializes the Supabase client.
+  /// Expects SUPABASE_ANON_KEY to be supplied at compile-time via --dart-define-from-file.
   Future<void> initialize() async {
     const envAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
     if (envAnonKey.isEmpty) {
-      throw Exception('SUPABASE_ANON_KEY is missing. Pass it via --dart-define-from-file=.env');
+      throw Exception(
+          'SUPABASE_ANON_KEY is missing. Pass it via --dart-define-from-file=.env or --dart-define-from-file=.env.production');
     }
 
     await Supabase.initialize(
