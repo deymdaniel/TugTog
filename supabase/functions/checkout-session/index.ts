@@ -9,218 +9,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
 };
 
-// Frosted success HTML page
-const successHtml = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Payment Successful - TugTog</title>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-      font-family: 'Outfit', sans-serif;
-      color: #f8fafc;
-      overflow: hidden;
-    }
-    .circle {
-      position: absolute;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-      filter: blur(80px);
-      z-index: 0;
-      opacity: 0.15;
-    }
-    .circle-1 { width: 300px; height: 300px; top: -100px; left: -100px; }
-    .circle-2 { width: 400px; height: 400px; bottom: -150px; right: -150px; }
-    
-    .card {
-      background: rgba(255, 255, 255, 0.03);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 24px;
-      padding: 40px;
-      width: 90%;
-      max-width: 400px;
-      text-align: center;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-      z-index: 10;
-      animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    .icon-container {
-      width: 80px;
-      height: 80px;
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.2);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 24px;
-      color: #10b981;
-    }
-    h1 {
-      margin: 0 0 12px;
-      font-weight: 800;
-      font-size: 24px;
-      letter-spacing: -0.02em;
-    }
-    p {
-      margin: 0 0 32px;
-      color: #94a3b8;
-      font-size: 15px;
-      line-height: 1.5;
-    }
-    .btn {
-      display: block;
-      background: #f8fafc;
-      color: #0f172a;
-      text-decoration: none;
-      padding: 14px;
-      border-radius: 12px;
-      font-weight: 600;
-      font-size: 14px;
-      transition: all 0.2s;
-    }
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 16px rgba(255, 255, 255, 0.1);
-    }
-    @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  </style>
-</head>
-<body>
-  <div class="circle circle-1"></div>
-  <div class="circle circle-2"></div>
-  <div class="card">
-    <div class="icon-container">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-    </div>
-    <h1>Payment Complete</h1>
-    <p>Your escrow deposit was received successfully. You may now return to the TugTog app to track your shipping details.</p>
-    <a href="#" class="btn" onclick="window.close(); return false;">Done</a>
-  </div>
-</body>
-</html>
-`;
-
-// Frosted cancel HTML page
-const cancelHtml = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Payment Cancelled - TugTog</title>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-      font-family: 'Outfit', sans-serif;
-      color: #f8fafc;
-      overflow: hidden;
-    }
-    .circle {
-      position: absolute;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
-      filter: blur(80px);
-      z-index: 0;
-      opacity: 0.12;
-    }
-    .circle-1 { width: 300px; height: 300px; top: -100px; left: -100px; }
-    .circle-2 { width: 400px; height: 400px; bottom: -150px; right: -150px; }
-    
-    .card {
-      background: rgba(255, 255, 255, 0.03);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 24px;
-      padding: 40px;
-      width: 90%;
-      max-width: 400px;
-      text-align: center;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-      z-index: 10;
-      animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    .icon-container {
-      width: 80px;
-      height: 80px;
-      background: rgba(239, 68, 68, 0.1);
-      border: 1px solid rgba(239, 68, 68, 0.2);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 24px;
-      color: #ef4444;
-    }
-    h1 {
-      margin: 0 0 12px;
-      font-weight: 800;
-      font-size: 24px;
-      letter-spacing: -0.02em;
-    }
-    p {
-      margin: 0 0 32px;
-      color: #94a3b8;
-      font-size: 15px;
-      line-height: 1.5;
-    }
-    .btn {
-      display: block;
-      background: #f8fafc;
-      color: #0f172a;
-      text-decoration: none;
-      padding: 14px;
-      border-radius: 12px;
-      font-weight: 600;
-      font-size: 14px;
-      transition: all 0.2s;
-    }
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 16px rgba(255, 255, 255, 0.1);
-    }
-    @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  </style>
-</head>
-<body>
-  <div class="circle circle-1"></div>
-  <div class="circle circle-2"></div>
-  <div class="card">
-    <div class="icon-container">
-      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-    </div>
-    <h1>Payment Cancelled</h1>
-    <p>The checkout process was cancelled. No charges were made. You may return to the app and retry.</p>
-    <a href="#" class="btn" onclick="window.close(); return false;">Return</a>
-  </div>
-</body>
-</html>
-`;
-
 function buf2hex(buffer: ArrayBuffer) {
   return Array.prototype.map.call(new Uint8Array(buffer), x => ('00' + x.toString(16)).slice(-2)).join('');
 }
@@ -325,21 +113,6 @@ async function getCoordinatesAndAddress(
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
-  }
-
-  const url = new URL(req.url);
-  const action = url.searchParams.get("action");
-
-  // Serve success/cancel pages
-  if (action === "success") {
-    return new Response(successHtml, {
-      headers: { ...corsHeaders, "Content-Type": "text/html" },
-    });
-  }
-  if (action === "cancel") {
-    return new Response(cancelHtml, {
-      headers: { ...corsHeaders, "Content-Type": "text/html" },
-    });
   }
 
   try {
@@ -629,11 +402,8 @@ serve(async (req) => {
       console.log("Using mock Xendit key: returning mock invoice.");
       checkoutUrl = `https://mock.xendit.co/checkout/mock_invoice_${order.id}`;
     } else {
-      const forwardedHost = req.headers.get("x-forwarded-host");
-      const forwardedProto = req.headers.get("x-forwarded-proto");
-      const host = forwardedHost || url.host;
-      const protocol = forwardedProto || url.protocol.replace(':', '');
-      const redirectBase = `${protocol}://${host}${url.pathname}`;
+      const success_redirect_url = `tugtog://order-status?id=${order.id}&action=success`;
+      const failure_redirect_url = `tugtog://order-status?id=${order.id}&action=cancel`;
       
       const payload = {
         external_id: order.id,
@@ -641,8 +411,8 @@ serve(async (req) => {
         payer_email: user.email || "buyer@tugtog.com",
         description: `Order checkout for album "${listing.title}" on TugTog.`,
         invoice_duration: 600, // 10 minutes expiration
-        success_redirect_url: `${redirectBase}?action=success`,
-        failure_redirect_url: `${redirectBase}?action=cancel`,
+        success_redirect_url: success_redirect_url,
+        failure_redirect_url: failure_redirect_url,
         currency: "PHP",
         items: [
           {
