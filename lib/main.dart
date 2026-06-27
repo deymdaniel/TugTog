@@ -8,6 +8,7 @@ import 'package:app_links/app_links.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/services/metadata_engine_service.dart';
 import 'package:tugtog/services/revenuecat_service.dart';
+import 'package:tugtog/services/scan_drafts_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/screens/main_navigation_screen.dart';
 import 'package:tugtog/screens/order_status_screen.dart';
@@ -26,6 +27,7 @@ void main() async {
     SupabaseService.instance.initialize(),
     MetadataEngineService.instance.initialize(),
     RevenueCatService.instance.initialize(),
+    ScanDraftsService.instance.initialize(),
   ]);
 
   // Sync subscription status on launch
