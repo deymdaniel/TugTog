@@ -59,3 +59,11 @@ This app handles **real money** via Xendit escrow and dispatches **real deliveri
 * **Edge Function Response Contracts:** Never remove or rename fields in Edge Function JSON responses. Old Flutter app versions may still depend on them. Only add new fields.
 * **Low-Traffic Deployment Window:** When the user is deploying to production, recommend deploying between 2:00 AM - 5:00 AM Philippine Time.
 * **Emergency Playbook:** If a deployment causes issues, refer to the Emergency Playbook section in `PRODUCTION_DEPLOYMENT.md` for step-by-step recovery procedures.
+
+## 9. Codebase Navigation & Development Flow Alignment (CRITICAL)
+To optimize token usage, maintain architectural consistency, and enforce quality standards, the AI agent must adhere to the following workflow rules:
+
+* **Graphify Knowledge Graph Integration:** Before using broad or recursive `grep` searches to explore the codebase, the agent MUST query the Graphify knowledge graph (`graphify-out/graph.json`) using the `query_graph` or `shortest_path` MCP tools (or CLI command `graphify query/path`). Use these tools to understand file relationships, AST structures, and dependency graphs first.
+* **Keep Knowledge Graph Current:** After making any source code modifications, the agent MUST run `graphify update .` to ensure the AST graph remains fully synchronized.
+* **Workflow Alignment:** For all feature implementations or bug fixes, the agent MUST reference and strictly follow the step-by-step feature workflow, edge-case matrix, and App Store checklist defined in [DEVELOPMENT_FLOW.md](DEVELOPMENT_FLOW.md).
+* **Deployment Safety:** Before drafting or proposing database migrations, modifying Edge Functions, or writing database stored procedures, the agent MUST reference [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md) to ensure additive-only migrations and backward-compatibility rules are maintained.
