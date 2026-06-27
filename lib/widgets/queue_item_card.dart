@@ -79,10 +79,6 @@ class _QueueItemCardState extends State<QueueItemCard> {
     final String compactCondition = rawCondition.contains('(')
         ? rawCondition.split('(').last.replaceAll(')', '').trim()
         : rawCondition;
-    final String rawMethod = widget.item['grading_method'] ?? 'No Grading';
-    final String compactMethod = rawMethod == 'Visual Grade Only'
-        ? 'Visual'
-        : (rawMethod == 'Play-Tested' ? 'Tested' : rawMethod);
 
     Color backgroundColor;
     Color borderColor;
@@ -356,58 +352,52 @@ class _QueueItemCardState extends State<QueueItemCard> {
                               ),
                             ),
                           ),
-
-                          if (widget.item['grading_method'] != null)
-                            Text(
-                              compactMethod,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-
-                          // Inline Split Chip
-                          if (widget.isPro && quantity > 1 && widget.onSplit != null)
-                            GestureDetector(
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                widget.onSplit!();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: primaryColor.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: primaryColor.withValues(alpha: 0.2),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.scissors,
-                                      size: 10,
-                                      color: primaryColor,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Split',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: primaryColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                          // Grading method text and inline split chip removed in layout update
                         ],
                       ),
                     ],
                   ),
                 ),
+
+                if (widget.isPro && quantity > 1 && widget.onSplit != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        widget.onSplit!();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: primaryColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: primaryColor.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.scissors,
+                              size: 12,
+                              color: primaryColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Split',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: primaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
 
                 if (!widget.isSelectionMode)
                   const Padding(
