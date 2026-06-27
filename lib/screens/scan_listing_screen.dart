@@ -10,6 +10,7 @@ import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:tugtog/screens/premium_paywall_screen.dart';
 import 'package:tugtog/services/metadata_engine_service.dart';
+import 'package:tugtog/services/scan_drafts_service.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
@@ -82,9 +83,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+
+    // Load persistent active session
+    final active = ScanDraftsService.instance.loadActiveSession();
+    _queuedItems.addAll(active['queuedItems']?.cast<Map<String, dynamic>>() ?? []);
+    _manualItems.addAll(active['manualItems']?.cast<Map<String, dynamic>>() ?? []);
   }
 
-
+  void _autoSave() {
+    ScanDraftsService.instance.saveActiveSession(_queuedItems, _manualItems);
+  }
 
   Future<void> _checkProStatus() async {
     try {
@@ -205,6 +213,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         _queuedItems[index]['artist'] = artist;
         _queuedItems[index]['genres'] = finalTags.isNotEmpty ? finalTags : null;
         _queuedItems[index]['media_type'] = mediaType;
+        _autoSave();
       });
 
       if (_scanDefaults?.takePhotoAfterScan == true) {
@@ -223,6 +232,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         _queuedItems[index]['title'] = 'Metadata not found';
         _queuedItems[index]['artist'] = 'Tap to edit manually';
         _queuedItems[index]['errorMessage'] = response.errorMessage ?? 'No album found.';
+        _autoSave();
       });
     }
   }
@@ -264,6 +274,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       // Insert clone right next to the original item
       _queuedItems.insert(index, clone);
       _selectedIndexes.clear(); // Clear selections to prevent indices matching wrong cards
+      _autoSave();
     });
   }
 
@@ -339,6 +350,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       if (value != null) {
         setState(() {
           _queuedItems[index]['price'] = value.toString().isEmpty ? null : double.tryParse(value);
+          _autoSave();
         });
       }
     });
@@ -428,6 +440,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       if (value != null) {
         setState(() {
           _queuedItems[index]['condition'] = value;
+          _autoSave();
         });
       }
     });
@@ -451,6 +464,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     if (result != null && result is List<XFile> && result.isNotEmpty) {
       setState(() {
         _queuedItems[index]['custom_image'] = result.first.path;
+        _autoSave();
       });
     }
   }
@@ -527,6 +541,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             _queuedItems[index]['price'] = price;
           }
           _selectedIndexes.clear();
+          _autoSave();
         });
         AppSnackBar.show(
           context,
@@ -614,6 +629,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             _queuedItems[index]['condition'] = value;
           }
           _selectedIndexes.clear();
+          _autoSave();
         });
         AppSnackBar.show(
           context,
@@ -631,6 +647,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         _queuedItems.removeAt(index);
       }
       _selectedIndexes.clear();
+      _autoSave();
     });
   }
 
@@ -706,6 +723,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         setState(() {
           final currentQty = _queuedItems[matchIndex]['quantity'] ?? 1;
           _queuedItems[matchIndex]['quantity'] = currentQty + 1;
+          _autoSave();
         });
         HapticFeedback.lightImpact();
         return true;
@@ -736,6 +754,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         'quantity': 1,
         'data': null,
       });
+      _autoSave();
     });
     
     return true;
@@ -1260,6 +1279,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             'custom_images': result['custom_images'],
                                             'quantity': 1,
                                           });
+                                          _autoSave();
                                         });
                                       }
                                       _scannerController.start();
@@ -1390,6 +1410,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                     setState(() {
                                       _queuedItems.removeAt(index);
                                       _selectedIndexes.remove(index);
+                                      _autoSave();
                                     });
                                   },
                                   onTap: () {
@@ -1421,6 +1442,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           setState(() {
                                             _queuedItems.removeAt(index);
                                             _selectedIndexes.remove(index);
+                                            _autoSave();
                                           });
                                         } else {
                                           setState(() {
@@ -1435,6 +1457,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             item['media_type'] = result['media_type'];
                                             item['custom_images'] = result['custom_images'];
                                             item['status'] = 'success'; // Manually resolved, mark success
+                                            _autoSave();
                                           });
                                         }
                                       }
@@ -1533,6 +1556,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           if (result['published'] == true) {
                                             setState(() {
                                               _manualItems.removeAt(index);
+                                              _autoSave();
                                             });
                                           } else {
                                             setState(() {
@@ -1547,6 +1571,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                               item['artist'] = result['artist'];
                                               item['genres'] = result['genres'];
                                               item['custom_images'] = result['custom_images'];
+                                              _autoSave();
                                             });
                                           }
                                         }
@@ -1578,6 +1603,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                             onTap: () {
                                               setState(() {
                                                 _manualItems.removeAt(index);
+                                                _autoSave();
                                               });
                                             },
                                             child: const Padding(
@@ -1843,6 +1869,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         _isLoading = false;
         _showValidationErrors = false;
       });
+      await ScanDraftsService.instance.clearActiveSession();
 
       int totalCopies = 0;
       for (final item in allItems) {
