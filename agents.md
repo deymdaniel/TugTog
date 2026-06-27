@@ -7,7 +7,7 @@ You are an expert AI software engineer specialized in cross-platform mobile arch
 * **Client Frontend:** Flutter (Dart) for mobile marketplace client
 * **Admin Dashboard:** Standalone Web-Based Admin Dashboard (Option B) connecting to primary Supabase
 * **Backend Database:** Supabase (PostgreSQL, Realtime, Auth, Edge Functions)
-* **Escrow Engine:** PayMongo API (QR Ph and Marketplace Platform configurations)
+* **Escrow Engine:** Xendit API (Invoices, Webhooks, GCash/Maya/Card, and Marketplace Platform configurations)
 * **Subscription Management:** RevenueCat SDK (App Store / Google Play IAP compliance)
 * **Core Packages:** `mobile_scanner` (On-device Google ML Kit), `http`, `hive` or `sqlite` (local synchronization queues), `video_compress`.
 
@@ -31,13 +31,13 @@ You are an expert AI software engineer specialized in cross-platform mobile arch
 * **Streamed Image Assets:** Never download and re-host cover art images locally inside Supabase Storage buckets. Stream artwork directly via Flutter's `Image.network` using the authorized headers to display external images securely.
 * **Media Compression Engine:** Before uploading buyer dispute videos to Supabase Storage, process files through a client-side compressor (`video_compress`) targeting a maximum duration of 15 seconds at a 480p resolution profile to ensure payload sizes remain under ~3MB.
 * **Unboxing Continuity UI:** Design dispute interfaces to prompt and enforce instructions regarding the single-take unboxing continuity video workflow before enabling video attachment selections.
-* **Environment Configuration:** Enforce absolute separation of keys. Sensitive API credentials (PayMongo secrets, Discogs tokens) must remain contained within server-side Supabase Edge Functions or securely injected native system variables. Never expose private platform tokens within compiled Dart client libraries.
+* **Environment Configuration:** Enforce absolute separation of keys. Sensitive API credentials (Xendit secrets, Discogs tokens) must remain contained within server-side Supabase Edge Functions or securely injected native system variables. Never expose private platform tokens within compiled Dart client libraries.
 
 ## 6. AI Agent Skills Integration & Workflow Guidelines
 To ensure security, visual excellence, and development rigor, the AI agent must invoke and follow the custom skills installed locally in the project's `.agent/skills/` directory during specific phases of development:
 
 * **Security Audits & Vulnerability Prevention (`vibe-security`):**
-  * **When to trigger:** Explicitly invoke this skill before writing or reviewing code related to Supabase RLS policies, Auth schemas, database stored procedures, PayMongo payment transitions, and environment variable configuration.
+  * **When to trigger:** Explicitly invoke this skill before writing or reviewing code related to Supabase RLS policies, Auth schemas, database stored procedures, Xendit payment transitions, and environment variable configuration.
   * **Rule:** Never commit database migrations or Edge Functions without checking against the `vibe-security` checklist.
 * **Ideation & Requirement Validation (`collaborative-rigor`):**
   * **When to trigger:** Invoke the `collaborative-rigor` skill whenever the user proposes a new feature, design idea, or architectural choice.
