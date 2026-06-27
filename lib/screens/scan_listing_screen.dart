@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:soundpool/soundpool.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/screens/in_app_camera_screen.dart';
 import 'package:tugtog/screens/premium_paywall_screen.dart';
@@ -48,8 +47,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   String? _lastScannedBarcode;
   DateTime? _lastScanTime;
 
-  Soundpool? _soundpool;
-  int? _beepSoundId;
   bool _isFlashing = false;
   String? _pendingBarcode;
   int _pendingCount = 0;
@@ -69,7 +66,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   void initState() {
     super.initState();
     _checkProStatus();
-    _initSound();
     _resultsSubscription = MetadataEngineService.instance.results.listen(
       _handleSearchResult,
     );
@@ -80,17 +76,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     )..repeat(reverse: true);
   }
 
-  Future<void> _initSound() async {
-    try {
-      _soundpool = Soundpool.fromOptions(
-        options: const SoundpoolOptions(streamType: StreamType.music),
-      );
-      final soundData = await rootBundle.load('assets/sounds/beep.wav');
-      _beepSoundId = await _soundpool!.load(soundData);
-    } catch (e) {
-      debugPrint('Error loading beep sound: $e');
-    }
-  }
+
 
   Future<void> _checkProStatus() async {
     try {
@@ -131,7 +117,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     _sheetController.removeListener(_onSheetScroll);
     _sheetController.dispose();
     _laserController.dispose();
-    _soundpool?.release();
     super.dispose();
   }
 
@@ -682,10 +667,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       _lastScanTime = DateTime.now();
     }
 
-    // Play instant audio beep
-    if (_beepSoundId != null) {
-      _soundpool?.play(_beepSoundId!);
-    }
+    // Trigger haptic feedback confirmation
+    HapticFeedback.mediumImpact();
 
     // Trigger visual reticle flash
     setState(() {
