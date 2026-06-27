@@ -11,7 +11,7 @@ void main() {
     await Hive.deleteFromDisk();
   });
 
-  test('ScanDraftsService saves and loads active session correctly', () async {
+  test('ScanDraftsService saves and loads active session correctly with metadata', () async {
     final service = ScanDraftsService.instance;
     await service.initialize();
 
@@ -22,15 +22,18 @@ void main() {
       {'title': 'Album 2', 'quantity': 2}
     ];
 
-    await service.saveActiveSession(queued, manual);
+    await service.saveActiveSession(queued, manual, activeDraftId: 'test_id', activeDraftName: 'test_name');
     final active = service.loadActiveSession();
 
     expect(active['queuedItems']?.first['title'], equals('Album 1'));
     expect(active['manualItems']?.first['title'], equals('Album 2'));
+    expect(active['activeDraftId'], equals('test_id'));
+    expect(active['activeDraftName'], equals('test_name'));
 
     await service.clearActiveSession();
     final cleared = service.loadActiveSession();
     expect(cleared['queuedItems'], isEmpty);
+    expect(cleared['activeDraftId'], isNull);
   });
 
   test('ScanDraftsService manages named drafts correctly', () async {
@@ -69,5 +72,34 @@ void main() {
     final solidPath = '/var/mobile/Containers/Data/Application/123/Documents/image.jpg';
     final resultSolid = await service.persistDraftImage(solidPath);
     expect(resultSolid, equals(solidPath));
+  });
+
+  test('ScanDraftsService updates draft items correctly', () async {
+    final service = ScanDraftsService.instance;
+    await service.initialize();
+
+    // Clear state
+    final existingDrafts = service.getDrafts();
+    for (var draft in existingDrafts) {
+      await service.deleteDraft(draft['id']);
+    }
+
+    final initialQueued = [{'title': 'Initial Album', 'quantity': 1}];
+    await service.saveDraft('Update Test', initialQueued, []);
+
+    final savedDrafts = service.getDrafts();
+    expect(savedDrafts, hasLength(1));
+    final id = savedDrafts.first['id'];
+
+    final updatedQueued = [
+      {'title': 'Initial Album', 'quantity': 1},
+      {'title': 'Updated Album', 'quantity': 3}
+    ];
+    await service.updateDraft(id, updatedQueued, []);
+
+    final updatedDrafts = service.getDrafts();
+    expect(updatedDrafts, hasLength(1));
+    expect(updatedDrafts.first['queued_items'], hasLength(2));
+    expect(updatedDrafts.first['queued_items']?.last['title'], equals('Updated Album'));
   });
 }

@@ -58,6 +58,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   // Local state for the queues
   final List<Map<String, dynamic>> _queuedItems = [];
   final List<Map<String, dynamic>> _manualItems = [];
+  String? _activeDraftId;
+  String? _activeDraftName;
 
   bool _isPro = false;
 
@@ -88,10 +90,21 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     final active = ScanDraftsService.instance.loadActiveSession();
     _queuedItems.addAll(active['queuedItems']?.cast<Map<String, dynamic>>() ?? []);
     _manualItems.addAll(active['manualItems']?.cast<Map<String, dynamic>>() ?? []);
+    _activeDraftId = active['activeDraftId'];
+    _activeDraftName = active['activeDraftName'];
   }
 
   void _autoSave() {
-    ScanDraftsService.instance.saveActiveSession(_queuedItems, _manualItems);
+    if (totalItems == 0) {
+      _activeDraftId = null;
+      _activeDraftName = null;
+    }
+    ScanDraftsService.instance.saveActiveSession(
+      _queuedItems,
+      _manualItems,
+      activeDraftId: _activeDraftId,
+      activeDraftName: _activeDraftName,
+    );
   }
 
   Future<void> _checkProStatus() async {
@@ -1895,6 +1908,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       setState(() {
         _queuedItems.clear();
         _manualItems.clear();
+        _activeDraftId = null;
+        _activeDraftName = null;
         _isLoading = false;
         _showValidationErrors = false;
       });
@@ -1984,7 +1999,45 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           ),
                         ),
                         const SizedBox(height: 20),
-                        if (totalItems > 0)
+                        if (totalItems > 0) ...[
+                          if (_activeDraftId != null) ...[
+                            BouncingButton(
+                              onPressed: () async {
+                                HapticFeedback.lightImpact();
+                                Navigator.pop(context); // Close bottom sheet
+                                setState(() => _isLoading = true);
+                                await ScanDraftsService.instance.updateDraft(
+                                  _activeDraftId!,
+                                  _queuedItems,
+                                  _manualItems,
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _queuedItems.clear();
+                                  _manualItems.clear();
+                                  _activeDraftId = null;
+                                  _activeDraftName = null;
+                                  _isLoading = false;
+                                });
+                                await ScanDraftsService.instance.clearActiveSession();
+                                if (context.mounted) {
+                                  AppSnackBar.show(context, message: 'Draft updated successfully!');
+                                }
+                              },
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(LucideIcons.save, size: 18, color: Colors.white),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'UPDATE "${_activeDraftName?.toUpperCase()}"',
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           BouncingButton(
                             onPressed: () => _saveCurrentQueueAsDraft(setSheetState),
                             child: Row(
@@ -1993,12 +2046,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 const Icon(LucideIcons.folderPlus, size: 18, color: Colors.white),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'SAVE CURRENT QUEUE AS DRAFT ($totalItems)',
+                                  _activeDraftId != null 
+                                      ? 'SAVE AS NEW BATCH' 
+                                      : 'SAVE CURRENT QUEUE AS DRAFT ($totalItems)',
                                   style: const TextStyle(fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
                           ),
+                        ],
                         const SizedBox(height: 20),
                         const Text(
                           'SAVED DRAFTS',
@@ -2177,9 +2233,14 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     return '${months[dt.month - 1]} ${dt.day}, $hour:$min $period';
   }
 
+  String _formatDateOnly(DateTime dt) {
+    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return 'Batch - ${months[dt.month - 1]} ${dt.day}';
+  }
+
   void _saveCurrentQueueAsDraft(StateSetter setSheetState) {
-    final defaultName = 'Batch - ${_formatTimestamp(DateTime.now())}';
-    final controller = TextEditingController(text: defaultName);
+    final defaultName = _formatDateOnly(DateTime.now());
+    final controller = TextEditingController(); // Start empty
 
     showDialog(
       context: context,
@@ -2215,6 +2276,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                 ),
                 decoration: InputDecoration(
                   labelText: 'BATCH NAME',
+                  hintText: defaultName, // Pre-filled fallback hint
                   labelStyle: TextStyle(
                     fontWeight: FontWeight.w900,
                     color: isDark ? Colors.white70 : Colors.black87,
@@ -2275,6 +2337,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         setState(() {
           _queuedItems.clear();
           _manualItems.clear();
+          _activeDraftId = null;
+          _activeDraftName = null;
           _isLoading = false;
         });
         await ScanDraftsService.instance.clearActiveSession();
@@ -2347,6 +2411,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           setState(() {
             _queuedItems.addAll(parsedQueued);
             _manualItems.addAll(parsedManual);
+            _activeDraftId ??= draft['id'];
+            _activeDraftName ??= draft['name'];
             _autoSave();
           });
           _checkStaleDraft(draft);
@@ -2356,6 +2422,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             _manualItems.clear();
             _queuedItems.addAll(parsedQueued);
             _manualItems.addAll(parsedManual);
+            _activeDraftId = draft['id'];
+            _activeDraftName = draft['name'];
             _autoSave();
           });
           _checkStaleDraft(draft);
@@ -2365,6 +2433,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       setState(() {
         _queuedItems.addAll(parsedQueued);
         _manualItems.addAll(parsedManual);
+        _activeDraftId = draft['id'];
+        _activeDraftName = draft['name'];
         _autoSave();
       });
       _checkStaleDraft(draft);

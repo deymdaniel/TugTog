@@ -47,18 +47,29 @@ class ScanDraftsService {
     return list.map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
-  Future<void> saveActiveSession(List<Map<String, dynamic>> queued, List<Map<String, dynamic>> manual) async {
+  Future<void> saveActiveSession(
+    List<Map<String, dynamic>> queued, 
+    List<Map<String, dynamic>> manual, 
+    {String? activeDraftId, String? activeDraftName}
+  ) async {
     await _box.put('active_session', {
       'queued_items': _deepClone(queued),
       'manual_items': _deepClone(manual),
+      'active_draft_id': activeDraftId,
+      'active_draft_name': activeDraftName,
       'updated_at': DateTime.now().toIso8601String(),
     });
   }
 
-  Map<String, List<Map<String, dynamic>>> loadActiveSession() {
+  Map<String, dynamic> loadActiveSession() {
     final data = _box.get('active_session');
     if (data == null) {
-      return {'queuedItems': [], 'manualItems': []};
+      return {
+        'queuedItems': <Map<String, dynamic>>[],
+        'manualItems': <Map<String, dynamic>>[],
+        'activeDraftId': null,
+        'activeDraftName': null,
+      };
     }
     final qList = (data['queued_items'] as List?)?.cast<Map>() ?? [];
     final mList = (data['manual_items'] as List?)?.cast<Map>() ?? [];
@@ -66,6 +77,8 @@ class ScanDraftsService {
     return {
       'queuedItems': qList.map((e) => Map<String, dynamic>.from(e)).toList(),
       'manualItems': mList.map((e) => Map<String, dynamic>.from(e)).toList(),
+      'activeDraftId': data['active_draft_id'],
+      'activeDraftName': data['active_draft_name'],
     };
   }
 
@@ -130,5 +143,48 @@ class ScanDraftsService {
     final drafts = getDrafts();
     drafts.removeWhere((d) => d['id'] == id);
     await _box.put('saved_drafts', drafts);
+  }
+
+  Future<void> updateDraft(String id, List<Map<String, dynamic>> queued, List<Map<String, dynamic>> manual) async {
+    final drafts = getDrafts();
+    final index = drafts.indexWhere((d) => d['id'] == id);
+    if (index != -1) {
+      final List<Map<String, dynamic>> persistedQueued = [];
+      for (final item in queued) {
+        final cloned = Map<String, dynamic>.from(item);
+        if (cloned['custom_image'] != null) {
+          cloned['custom_image'] = await persistDraftImage(cloned['custom_image']);
+        }
+        if (cloned['custom_images'] != null) {
+          final List<String> images = List<String>.from(cloned['custom_images']);
+          final List<String> persistedImages = [];
+          for (final img in images) {
+            persistedImages.add(await persistDraftImage(img));
+          }
+          cloned['custom_images'] = persistedImages;
+        }
+        persistedQueued.add(cloned);
+      }
+
+      final List<Map<String, dynamic>> persistedManual = [];
+      for (final item in manual) {
+        final cloned = Map<String, dynamic>.from(item);
+        if (cloned['custom_images'] != null) {
+          final List<String> images = List<String>.from(cloned['custom_images']);
+          final List<String> persistedImages = [];
+          for (final img in images) {
+            persistedImages.add(await persistDraftImage(img));
+          }
+          cloned['custom_images'] = persistedImages;
+        }
+        persistedManual.add(cloned);
+      }
+
+      drafts[index]['queued_items'] = persistedQueued;
+      drafts[index]['manual_items'] = persistedManual;
+      drafts[index]['updated_at'] = DateTime.now().toIso8601String();
+      
+      await _box.put('saved_drafts', drafts);
+    }
   }
 }
