@@ -57,6 +57,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [premium_paywall_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/premium_paywall_screen.dart)
 - `[x]` **Multi-Copy Grouping & Splitting**: Pro-tier sellers can auto-group duplicate barcode scans (based on matching price/condition defaults) and manually split stacked items in the queue.
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [queue_item_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/queue_item_card.dart), [scan_defaults.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/scan_defaults.dart)
+- `[x]` **Scanner Page Quantity Counters**: Updated queue list headers and submit button to display total copy quantities across items instead of raw card length counts.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [listing_quantity_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/listing_quantity_test.dart)
 
 ---
 

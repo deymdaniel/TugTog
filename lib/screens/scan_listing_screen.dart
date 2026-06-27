@@ -62,6 +62,14 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   int get totalItems => _queuedItems.length + _manualItems.length;
 
+  int get totalQueuedQuantity =>
+      _queuedItems.fold<int>(0, (sum, item) => sum + (item['quantity'] as int? ?? 1));
+
+  int get totalManualQuantity =>
+      _manualItems.fold<int>(0, (sum, item) => sum + (item['quantity'] as int? ?? 1));
+
+  int get totalQuantity => totalQueuedQuantity + totalManualQuantity;
+
   @override
   void initState() {
     super.initState();
@@ -1290,7 +1298,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                               ),
                               if (_queuedItems.isNotEmpty)
                                 Text(
-                                  '${_queuedItems.length} items',
+                                  '$totalQueuedQuantity items',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.primary,
@@ -1456,7 +1464,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                               ),
                               if (_manualItems.isNotEmpty)
                                 Text(
-                                  '${_manualItems.length} items',
+                                  '$totalManualQuantity items',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.primary,
@@ -1700,7 +1708,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                       ),
                                     )
                                   : Text(
-                                      'List $totalItems Items',
+                                      'List $totalQuantity Items',
                                       style: const TextStyle(
                                           fontSize: 16, fontWeight: FontWeight.bold),
                                     ),

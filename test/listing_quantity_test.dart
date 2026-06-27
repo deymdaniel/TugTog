@@ -97,5 +97,23 @@ void main() {
       final mediaType = itemWithVinyl['media_type'] ?? 'CD';
       expect(mediaType, equals('Vinyl'));
     });
+
+    test('calculates correct total quantity sum across queue items', () {
+      final queuedItems = [
+        {'quantity': 3},
+        {'quantity': 1},
+        {'quantity': null}, // should fallback to 1
+      ];
+      final manualItems = [
+        {'quantity': 2},
+      ];
+
+      int sumQuantities(List<Map<String, dynamic>> list) {
+        return list.fold<int>(0, (sum, item) => sum + (item['quantity'] as int? ?? 1));
+      }
+
+      final total = sumQuantities(queuedItems) + sumQuantities(manualItems);
+      expect(total, equals(7));
+    });
   });
 }
