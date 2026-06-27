@@ -15,7 +15,12 @@ class ScanDraftsService {
   }
 
   Future<String> persistDraftImage(String tempPath) async {
-    if (tempPath.startsWith('http') || !tempPath.contains('/tmp/') && !tempPath.contains('cache')) {
+    if (tempPath.startsWith('http')) {
+      return tempPath;
+    }
+    
+    // Use platform-agnostic string checking. temporary directories usually contain "tmp" or "cache".
+    if (!tempPath.contains('tmp') && !tempPath.contains('cache')) {
       return tempPath;
     }
     try {
