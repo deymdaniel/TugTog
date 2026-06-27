@@ -1935,17 +1935,20 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             final isDark = theme.brightness == Brightness.dark;
             final drafts = ScanDraftsService.instance.getDrafts();
 
-            return Container(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-                left: 20,
-                right: 20,
-                top: 24,
-              ),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF18181B) : Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
+            return ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Container(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).viewInsets.bottom,
+                    left: 20,
+                    right: 20,
+                    top: 24,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF18181B).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.85),
+                  ),
               child: SafeArea(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -2019,7 +2022,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                     onPressed: () async {
                                       HapticFeedback.lightImpact();
                                       await ScanDraftsService.instance.deleteDraft(draft['id']);
-                                      setSheetState(() {});
+                                      if (mounted) {
+                                        try { setSheetState(() {}); } catch (_) {}
+                                      }
                                     },
                                   ),
                                   const Icon(LucideIcons.chevronRight, color: AppColors.textSecondary),
@@ -2035,6 +2040,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                       ),
                     const SizedBox(height: 16),
                   ],
+                ),
+              ),
                 ),
               ),
             );
@@ -2089,18 +2096,22 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         );
       },
     ).then((name) async {
+      if (!mounted) return;
       if (name != null && name is String) {
         setState(() {
           _isLoading = true;
         });
         await ScanDraftsService.instance.saveDraft(name, _queuedItems, _manualItems);
+        if (!mounted) return;
         setState(() {
           _queuedItems.clear();
           _manualItems.clear();
           _isLoading = false;
         });
         await ScanDraftsService.instance.clearActiveSession();
-        setSheetState(() {});
+        if (mounted) {
+          try { setSheetState(() {}); } catch (_) {}
+        }
         if (mounted) {
           AppSnackBar.show(context, message: 'Draft "$name" saved successfully!');
         }
@@ -2145,6 +2156,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           );
         },
       ).then((action) {
+        if (!mounted) return;
         if (action == 'merge') {
           setState(() {
             _queuedItems.addAll(parsedQueued);
