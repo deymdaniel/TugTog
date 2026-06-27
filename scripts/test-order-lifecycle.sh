@@ -163,7 +163,7 @@ run_sql "
 
 if [ "$DELIVERY_ONLY" = false ]; then
   # Verify Order 1 initialized as pending_payment
-  INIT_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID';" --output json | jq -r '.rows[0].status')
+  INIT_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID';" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].status')
   if [ "$INIT_STATUS" != "pending_payment" ]; then
     echo "Error: Expected initial status 'pending_payment', got '$INIT_STATUS'"
     exit 1
@@ -179,7 +179,7 @@ poll_status() {
   local max_attempts=5
   local attempt=1
   while [ $attempt -le $max_attempts ]; do
-    local current=$(supabase db query "SELECT status FROM public.orders WHERE id = '$o_id'" --output json | jq -r '.rows[0].status')
+    local current=$(supabase db query "SELECT status FROM public.orders WHERE id = '$o_id'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].status')
     if [ "$current" = "$expected" ]; then
       return 0
     fi
@@ -214,14 +214,14 @@ EOF
   echo "✓ Webhook call succeeded."
 
   if ! poll_status "$ORDER_ID" "paid_escrow"; then
-    FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].status')
+    FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].status')
     echo "Error: Order 1 status did not transition to 'paid_escrow'. Current status: $FINAL_STATUS"
     exit 1
   fi
   echo "✓ Verified order status transitioned to 'paid_escrow'."
 
   # Verify listing is_sold is true
-  IS_SOLD=$(supabase db query "SELECT is_sold FROM public.listings WHERE id = '$LISTING_ID';" --output json | jq -r '.rows[0].is_sold')
+  IS_SOLD=$(supabase db query "SELECT is_sold FROM public.listings WHERE id = '$LISTING_ID';" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].is_sold')
   if [ "$IS_SOLD" != "true" ]; then
     echo "Error: Listing is_sold is not true."
     exit 1
@@ -229,7 +229,7 @@ EOF
   echo "✓ Verified listing is_sold set to true."
 
   # Verify system message was inserted in the chat room
-  MSG_COUNT=$(supabase db query "SELECT count(*) FROM public.messages WHERE room_id = '$CHAT_ROOM_ID' AND is_system = true;" --output json | jq -r '.rows[0].count')
+  MSG_COUNT=$(supabase db query "SELECT count(*) FROM public.messages WHERE room_id = '$CHAT_ROOM_ID' AND is_system = true;" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].count')
   if [ "$MSG_COUNT" -eq 0 ]; then
     echo "Error: System notification message was not inserted in the chat room."
     exit 1
@@ -300,7 +300,7 @@ poll_driver_details() {
   local max_attempts=5
   local attempt=1
   while [ $attempt -le $max_attempts ]; do
-    local name=$(supabase db query "SELECT shipping_driver_name FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].shipping_driver_name')
+    local name=$(supabase db query "SELECT shipping_driver_name FROM public.orders WHERE id = '$ORDER_ID'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].shipping_driver_name')
     if [ "$name" = "Juan Dela Cruz" ]; then
       return 0
     fi
@@ -315,9 +315,9 @@ if ! poll_driver_details; then
   exit 1
 fi
 
-DRIVER_PLATE=$(supabase db query "SELECT shipping_driver_plate FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].shipping_driver_plate')
-DRIVER_PHONE=$(supabase db query "SELECT shipping_driver_phone FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].shipping_driver_phone')
-RAW_STATUS=$(supabase db query "SELECT shipping_status_raw FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].shipping_status_raw')
+DRIVER_PLATE=$(supabase db query "SELECT shipping_driver_plate FROM public.orders WHERE id = '$ORDER_ID'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].shipping_driver_plate')
+DRIVER_PHONE=$(supabase db query "SELECT shipping_driver_phone FROM public.orders WHERE id = '$ORDER_ID'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].shipping_driver_phone')
+RAW_STATUS=$(supabase db query "SELECT shipping_status_raw FROM public.orders WHERE id = '$ORDER_ID'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].shipping_status_raw')
 
 if [ "$DRIVER_PLATE" != "ABC-1234" ] || [ "$DRIVER_PHONE" != "+639170000000" ] || [ "$RAW_STATUS" != "DRIVER_ASSIGNED" ]; then
   echo "Error: Mismatched driver details (Plate: $DRIVER_PLATE, Phone: $DRIVER_PHONE, Raw Status: $RAW_STATUS)"
@@ -354,7 +354,7 @@ echo "✓ Webhook call succeeded."
 
 # Poll database to verify order status changed to delivered
 if ! poll_status "$ORDER_ID" "delivered"; then
-  FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json | jq -r '.rows[0].status')
+  FINAL_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].status')
   echo "Error: Order status did not transition to 'delivered'. Current status: $FINAL_STATUS"
   exit 1
 fi
@@ -406,14 +406,14 @@ echo "✓ Webhook call succeeded."
 
 # Poll database to verify order 2 is cancelled_abandoned
 if ! poll_status "$ORDER_ID_2" "cancelled_abandoned"; then
-  ORDER2_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID_2'" --output json | jq -r '.rows[0].status')
+  ORDER2_STATUS=$(supabase db query "SELECT status FROM public.orders WHERE id = '$ORDER_ID_2'" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].status')
   echo "Error: Order 2 status did not transition to 'cancelled_abandoned'. Status: $ORDER2_STATUS"
   exit 1
 fi
 echo "✓ Verified Order 2 transitioned to 'cancelled_abandoned'."
 
 # Verify listing is unlocked (order_id is NULL)
-LISTING_ORDER=$(supabase db query "SELECT order_id FROM public.listings WHERE id = '$LISTING_ID';" --output json | jq -r '.rows[0].order_id')
+LISTING_ORDER=$(supabase db query "SELECT order_id FROM public.listings WHERE id = '$LISTING_ID';" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].order_id')
 if [ "$LISTING_ORDER" != "null" ] && [ -n "$LISTING_ORDER" ]; then
   echo "Error: Listing's order_id is not null after expiration. Value: $LISTING_ORDER"
   exit 1
@@ -425,7 +425,7 @@ poll_notification() {
   local max_attempts=5
   local attempt=1
   while [ $attempt -le $max_attempts ]; do
-    local count=$(supabase db query "SELECT count(*) FROM public.in_app_notifications WHERE user_id = '$WAITLISTED_BUYER_ID';" --output json | jq -r '.rows[0].count')
+    local count=$(supabase db query "SELECT count(*) FROM public.in_app_notifications WHERE user_id = '$WAITLISTED_BUYER_ID';" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].count')
     if [ "$count" -gt 0 ]; then
       return 0
     fi
@@ -442,7 +442,7 @@ fi
 echo "✓ Verified waitlisted buyer notified."
 
 # Verify waitlist entry is deleted
-WAITLIST_COUNT=$(supabase db query "SELECT count(*) FROM public.listing_waitlists WHERE listing_id = '$LISTING_ID';" --output json | jq -r '.rows[0].count')
+WAITLIST_COUNT=$(supabase db query "SELECT count(*) FROM public.listing_waitlists WHERE listing_id = '$LISTING_ID';" --output json 2>/dev/null | sed -n '/^{$/,/^}$/p' | jq -r '.rows[0].count')
 if [ "$WAITLIST_COUNT" -ne 0 ]; then
   echo "Error: Waitlist entry was not cleared."
   exit 1

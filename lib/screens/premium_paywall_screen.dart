@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import '../theme/app_theme.dart';
 import '../services/revenuecat_service.dart';
 
@@ -61,6 +63,80 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
     });
   }
 
+  Future<bool> _showDevBypassDialog(BuildContext context, String errorDetails) async {
+    final supabase = Supabase.instance.client;
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return false;
+
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1D24),
+        title: const Text(
+          'REVENUECAT CONFIGURATION ERROR',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'The RevenueCat SDK failed to fetch products from App Store Connect. This is normal during local development if product IDs or StoreKit profiles are not fully configured yet.',
+                style: TextStyle(fontSize: 13, height: 1.4, color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Original Error:',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.redAccent),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                errorDetails,
+                style: const TextStyle(fontSize: 10, color: Colors.white54),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Would you like to bypass this and force-upgrade your account to PRO locally using the database dev RPC?',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, height: 1.4, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('CANCEL', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await supabase.rpc('dev_upgrade_user_to_pro', params: {'target_user_id': userId});
+                if (context.mounted) {
+                  Navigator.pop(context, true);
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Dev upgrade failed: $e')),
+                  );
+                  Navigator.pop(context, false);
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
+            ),
+            child: const Text('BYPASS & UPGRADE'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Future<void> _upgradeToPro() async {
     setState(() {
       _isUpgrading = true;
@@ -75,6 +151,17 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
       if (userId == null) throw Exception('User not authenticated.');
 
       if (!RevenueCatService.instance.isInitialized) {
+        if (kDebugMode) {
+          await supabase.rpc('dev_upgrade_user_to_pro', params: {'target_user_id': userId});
+          setState(() {
+            _successMessage = 'Successfully upgraded to PRO via dev RPC! Restarting flow...';
+          });
+          await Future.delayed(const Duration(seconds: 2));
+          if (mounted) {
+            Navigator.pop(context, true);
+          }
+          return;
+        }
         throw Exception('Dev bypass removed for security. Please manually change your role to "seller_pro" in the "profiles" table via Supabase Studio (http://127.0.0.1:54323) for local testing.');
       }
 
@@ -94,6 +181,19 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
         Navigator.pop(context, true); // Return true to indicate success
       }
     } catch (e) {
+      if (kDebugMode) {
+        final bypassed = await _showDevBypassDialog(context, e.toString());
+        if (bypassed && mounted) {
+          setState(() {
+            _successMessage = 'Successfully upgraded to PRO via dev RPC!';
+          });
+          await Future.delayed(const Duration(seconds: 1));
+          if (mounted) {
+            Navigator.pop(context, true);
+          }
+          return;
+        }
+      }
       setState(() {
         _errorMessage = 'Upgrade failed: ${e.toString()}';
       });

@@ -18,7 +18,7 @@ class RevenueCatService {
     const androidKey = String.fromEnvironment('REVENUECAT_API_KEY_ANDROID');
 
     String apiKey = '';
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
+    if (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS) {
       apiKey = iosKey;
     } else if (defaultTargetPlatform == TargetPlatform.android) {
       apiKey = androidKey;
@@ -74,30 +74,29 @@ class RevenueCatService {
         await Purchases.logIn(user.id);
       }
 
+      // Check client-side entitlements from RevenueCat
       final customerInfo = await Purchases.getCustomerInfo();
-      final isSubscribed = customerInfo.entitlements.active.containsKey('pro') ||
+      final isSubscribed = customerInfo.entitlements.active.containsKey('TugTog Pro') ||
+          customerInfo.entitlements.active.containsKey('pro') ||
           customerInfo.entitlements.active.containsKey('seller_pro') ||
           customerInfo.entitlements.active.containsKey('pro_seller');
 
-      final expectedRole = isSubscribed ? 'seller_pro' : 'user';
+      // Call the sync-subscription Edge Function to update Supabase server-side safely
+      final response = await client.functions.invoke('sync-subscription');
       
+      final data = response.data;
+      if (data != null && data['success'] == true) {
+        final syncedRole = data['role'] as String?;
+        return syncedRole == 'seller_pro' || syncedRole == 'admin';
+      }
+
+      // Fallback local check if function fails
       final profile = await client
           .from('profiles')
           .select('role')
           .eq('id', user.id)
           .single();
-
-      final currentRole = profile['role'] as String?;
-      
-      if (currentRole != 'admin' && currentRole != expectedRole) {
-        await client
-            .from('profiles')
-            .update({'role': expectedRole})
-            .eq('id', user.id);
-        debugPrint('Synced subscription role to Supabase: $expectedRole');
-      }
-
-      return isSubscribed || currentRole == 'admin';
+      return isSubscribed || profile['role'] == 'admin' || profile['role'] == 'seller_pro';
     } catch (e) {
       debugPrint('Error checking and syncing RevenueCat status: $e');
       try {
@@ -132,7 +131,8 @@ class RevenueCatService {
       );
 
       final customerInfo = await Purchases.purchasePackage(package);
-      final isSubscribed = customerInfo.entitlements.active.containsKey('pro') ||
+      final isSubscribed = customerInfo.entitlements.active.containsKey('TugTog Pro') ||
+          customerInfo.entitlements.active.containsKey('pro') ||
           customerInfo.entitlements.active.containsKey('seller_pro') ||
           customerInfo.entitlements.active.containsKey('pro_seller');
 

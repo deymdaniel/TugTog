@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import 'package:tugtog/screens/edit_profile_screen.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/services/revenuecat_service.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -45,6 +47,23 @@ class SettingsScreen extends StatelessWidget {
                 icon: LucideIcons.shield,
                 title: 'Security',
                 onTap: () {},
+              ),
+              _buildSettingsTile(
+                icon: LucideIcons.creditCard,
+                title: 'Manage Subscription',
+                onTap: () async {
+                  if (RevenueCatService.instance.isInitialized) {
+                    await RevenueCatUI.presentCustomerCenter();
+                  } else {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Subscription management is unavailable in mockup mode.'),
+                        ),
+                      );
+                    }
+                  }
+                },
               ),
             ],
           ),
