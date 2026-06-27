@@ -1049,6 +1049,35 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                     child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        _showDraftsSheet();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          LucideIcons.folderClosed,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: GestureDetector(
                       onTap: () async {
                         if (!_isPro) {
                           _showPaywall();
@@ -1890,6 +1919,274 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           message: 'Error publishing listings: $e',
           isError: true,
         );
+      }
+    }
+  }
+
+  void _showDraftsSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
+            final drafts = ScanDraftsService.instance.getDrafts();
+
+            return Container(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                left: 20,
+                right: 20,
+                top: 24,
+              ),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF18181B) : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Center(
+                      child: Text(
+                        'Draft Batches',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (totalItems > 0)
+                      BouncingButton(
+                        onPressed: () => _saveCurrentQueueAsDraft(setSheetState),
+                        child: const Text('SAVE CURRENT QUEUE AS DRAFT'),
+                      ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'SAVED DRAFTS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textSecondary,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (drafts.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(
+                          child: Text(
+                            'No saved drafts',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.of(context).size.height * 0.4,
+                        ),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: drafts.length,
+                          itemBuilder: (context, index) {
+                            final draft = drafts[index];
+                            final title = draft['name'] ?? 'Untitled Batch';
+                            final qItems = (draft['queued_items'] as List?)?.length ?? 0;
+                            final mItems = (draft['manual_items'] as List?)?.length ?? 0;
+                            final total = qItems + mItems;
+                            final updatedStr = draft['updated_at'] as String?;
+                            final updatedAt = updatedStr != null ? DateTime.tryParse(updatedStr) : null;
+
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                title,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              ),
+                              subtitle: Text(
+                                '$total items • Saved ${updatedAt != null ? _formatTimestamp(updatedAt) : "unknown"}',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 20),
+                                    onPressed: () async {
+                                      HapticFeedback.lightImpact();
+                                      await ScanDraftsService.instance.deleteDraft(draft['id']);
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                  const Icon(LucideIcons.chevronRight, color: AppColors.textSecondary),
+                                ],
+                              ),
+                              onTap: () {
+                                Navigator.pop(context);
+                                _loadDraft(draft);
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '${months[dt.month - 1]} ${dt.day}, $hour:$min $period';
+  }
+
+  void _saveCurrentQueueAsDraft(StateSetter setSheetState) {
+    final defaultName = 'Batch - ${_formatTimestamp(DateTime.now())}';
+    final controller = TextEditingController(text: defaultName);
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Save Draft Batch', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: 'Enter batch name',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('CANCEL', style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            TextButton(
+              onPressed: () {
+                final name = controller.text.trim().isEmpty ? defaultName : controller.text.trim();
+                Navigator.pop(context, name);
+              },
+              child: const Text('SAVE', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    ).then((name) async {
+      if (name != null && name is String) {
+        setState(() {
+          _isLoading = true;
+        });
+        await ScanDraftsService.instance.saveDraft(name, _queuedItems, _manualItems);
+        setState(() {
+          _queuedItems.clear();
+          _manualItems.clear();
+          _isLoading = false;
+        });
+        await ScanDraftsService.instance.clearActiveSession();
+        setSheetState(() {});
+        if (mounted) {
+          AppSnackBar.show(context, message: 'Draft "$name" saved successfully!');
+        }
+      }
+    });
+  }
+
+  void _loadDraft(Map<String, dynamic> draft) {
+    final draftQueued = (draft['queued_items'] as List?)?.cast<Map>() ?? [];
+    final draftManual = (draft['manual_items'] as List?)?.cast<Map>() ?? [];
+
+    final parsedQueued = draftQueued.map((e) => Map<String, dynamic>.from(e)).toList();
+    final parsedManual = draftManual.map((e) => Map<String, dynamic>.from(e)).toList();
+
+    if (totalItems > 0) {
+      showDialog(
+        context: context,
+        builder: (context) {
+          final theme = Theme.of(context);
+          final isDark = theme.brightness == Brightness.dark;
+          return AlertDialog(
+            backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('Load Draft', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            content: const Text(
+              'Your scanning queue is not empty. Would you like to merge this draft into your current queue, or overwrite it? (Overwriting discards current items).',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('CANCEL', style: TextStyle(color: AppColors.textSecondary)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'merge'),
+                child: const Text('MERGE', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'overwrite'),
+                child: const Text('OVERWRITE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          );
+        },
+      ).then((action) {
+        if (action == 'merge') {
+          setState(() {
+            _queuedItems.addAll(parsedQueued);
+            _manualItems.addAll(parsedManual);
+            _autoSave();
+          });
+          _checkStaleDraft(draft);
+        } else if (action == 'overwrite') {
+          setState(() {
+            _queuedItems.clear();
+            _manualItems.clear();
+            _queuedItems.addAll(parsedQueued);
+            _manualItems.addAll(parsedManual);
+            _autoSave();
+          });
+          _checkStaleDraft(draft);
+        }
+      });
+    } else {
+      setState(() {
+        _queuedItems.addAll(parsedQueued);
+        _manualItems.addAll(parsedManual);
+        _autoSave();
+      });
+      _checkStaleDraft(draft);
+    }
+  }
+
+  void _checkStaleDraft(Map<String, dynamic> draft) {
+    final updatedStr = draft['updated_at'] as String?;
+    if (updatedStr != null) {
+      final updatedAt = DateTime.tryParse(updatedStr);
+      if (updatedAt != null) {
+        final age = DateTime.now().difference(updatedAt);
+        if (age.inDays >= 14) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            AppSnackBar.show(
+              context,
+              message: 'Note: loaded draft is over 14 days old. Double-check prices and condition grading.',
+            );
+          });
+        }
       }
     }
   }
