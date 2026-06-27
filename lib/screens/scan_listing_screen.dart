@@ -1944,104 +1944,222 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     bottom: MediaQuery.of(context).viewInsets.bottom,
                     left: 20,
                     right: 20,
-                    top: 24,
+                    top: 10, // Reduced from 24 to accommodate handle space nicely
                   ),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF18181B).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.85),
+                    color: isDark 
+                        ? const Color(0xFF18181B).withValues(alpha: 0.85) 
+                        : Colors.white.withValues(alpha: 0.85),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    border: Border.all(
+                      color: isDark ? Colors.white10 : Colors.black12,
+                      width: 0.5,
+                    ),
                   ),
-              child: SafeArea(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Center(
-                      child: Text(
-                        'Draft Batches',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    if (totalItems > 0)
-                      BouncingButton(
-                        onPressed: () => _saveCurrentQueueAsDraft(setSheetState),
-                        child: const Text('SAVE CURRENT QUEUE AS DRAFT'),
-                      ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'SAVED DRAFTS',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (drafts.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(
-                          child: Text(
-                            'No saved drafts',
-                            style: TextStyle(color: AppColors.textSecondary),
+                  child: SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Draggable Handle
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white24 : Colors.black12,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
                           ),
                         ),
-                      )
-                    else
-                      Container(
-                        constraints: BoxConstraints(
-                          maxHeight: MediaQuery.of(context).size.height * 0.4,
+                        const SizedBox(height: 16),
+                        const Center(
+                          child: Text(
+                            'Draft Batches',
+                            style: TextStyle(
+                              fontSize: 18, 
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
                         ),
-                        child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: drafts.length,
-                          itemBuilder: (context, index) {
-                            final draft = drafts[index];
-                            final title = draft['name'] ?? 'Untitled Batch';
-                            final qItems = (draft['queued_items'] as List?)?.length ?? 0;
-                            final mItems = (draft['manual_items'] as List?)?.length ?? 0;
-                            final total = qItems + mItems;
-                            final updatedStr = draft['updated_at'] as String?;
-                            final updatedAt = updatedStr != null ? DateTime.tryParse(updatedStr) : null;
-
-                            return ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                title,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                              ),
-                              subtitle: Text(
-                                '$total items • Saved ${updatedAt != null ? _formatTimestamp(updatedAt) : "unknown"}',
-                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 20),
-                                    onPressed: () async {
-                                      HapticFeedback.lightImpact();
-                                      await ScanDraftsService.instance.deleteDraft(draft['id']);
-                                      if (mounted) {
-                                        try { setSheetState(() {}); } catch (_) {}
-                                      }
-                                    },
+                        const SizedBox(height: 20),
+                        if (totalItems > 0)
+                          BouncingButton(
+                            onPressed: () => _saveCurrentQueueAsDraft(setSheetState),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(LucideIcons.folderPlus, size: 18, color: Colors.white),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'SAVE CURRENT QUEUE AS DRAFT ($totalItems)',
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'SAVED DRAFTS',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textSecondary,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (drafts.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 40),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: isDark 
+                                        ? Colors.white.withValues(alpha: 0.03) 
+                                        : Colors.black.withValues(alpha: 0.03),
+                                    shape: BoxShape.circle,
                                   ),
-                                  const Icon(LucideIcons.chevronRight, color: AppColors.textSecondary),
-                                ],
-                              ),
-                              onTap: () {
-                                Navigator.pop(context);
-                                _loadDraft(draft);
+                                  child: Icon(
+                                    LucideIcons.folderOpen,
+                                    color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.3),
+                                    size: 40,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No Saved Batches',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? Colors.white54 : Colors.black54,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Scanned queues you save will appear here.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.3),
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Container(
+                            constraints: BoxConstraints(
+                              maxHeight: MediaQuery.of(context).size.height * 0.45,
+                            ),
+                            child: ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: drafts.length,
+                              itemBuilder: (context, index) {
+                                final draft = drafts[index];
+                                final title = draft['name'] ?? 'Untitled Batch';
+                                final qItems = (draft['queued_items'] as List?)?.length ?? 0;
+                                final mItems = (draft['manual_items'] as List?)?.length ?? 0;
+                                final total = qItems + mItems;
+                                final updatedStr = draft['updated_at'] as String?;
+                                final updatedAt = updatedStr != null ? DateTime.tryParse(updatedStr) : null;
+
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  decoration: BoxDecoration(
+                                    color: isDark 
+                                        ? const Color(0xFF27272A).withValues(alpha: 0.4) 
+                                        : Colors.white.withValues(alpha: 0.4),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(16),
+                                        onTap: () {
+                                          HapticFeedback.lightImpact();
+                                          Navigator.pop(context);
+                                          _loadDraft(draft);
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.all(8),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.primary.withValues(alpha: 0.1),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Icon(
+                                                  LucideIcons.folder,
+                                                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                  size: 18,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      title,
+                                                      style: const TextStyle(
+                                                        fontWeight: FontWeight.w700,
+                                                        fontSize: 14,
+                                                        letterSpacing: -0.2,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      '$total items • Saved ${updatedAt != null ? _formatTimestamp(updatedAt) : "unknown"}',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: isDark ? Colors.white60 : Colors.black54,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              IconButton(
+                                                icon: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 20),
+                                                onPressed: () async {
+                                                  HapticFeedback.mediumImpact();
+                                                  await ScanDraftsService.instance.deleteDraft(draft['id']);
+                                                  if (mounted) {
+                                                    try { setSheetState(() {}); } catch (_) {}
+                                                  }
+                                                },
+                                              ),
+                                              Icon(
+                                                LucideIcons.chevronRight, 
+                                                color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.3),
+                                                size: 20,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
                               },
-                            );
-                          },
-                        ),
-                      ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
+                            ),
+                          ),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );
@@ -2071,26 +2189,77 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         return AlertDialog(
           backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Save Draft Batch', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: 'Enter batch name',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+          title: const Text(
+            'Save Draft Batch', 
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Give this batch a name to easily load it later from your drafts.',
+                style: TextStyle(
+                  fontSize: 13, 
+                  color: isDark ? Colors.white60 : Colors.black54,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                style: TextStyle(
+                  color: isDark ? Colors.white : Colors.black87,
+                  fontSize: 14,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'BATCH NAME',
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                    fontSize: 11,
+                    letterSpacing: 0.5,
+                  ),
+                  filled: true,
+                  fillColor: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      width: 1.5,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('CANCEL', style: TextStyle(color: AppColors.textSecondary)),
+              style: TextButton.styleFrom(
+                foregroundColor: isDark ? Colors.white54 : Colors.black54,
+              ),
+              child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             TextButton(
               onPressed: () {
                 final name = controller.text.trim().isEmpty ? defaultName : controller.text.trim();
                 Navigator.pop(context, name);
               },
-              child: const Text('SAVE', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+              style: TextButton.styleFrom(
+                foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+              ),
+              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         );
@@ -2135,22 +2304,39 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Load Draft', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            content: const Text(
+            title: const Text(
+              'Load Draft Batch', 
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+            ),
+            content: Text(
               'Your scanning queue is not empty. Would you like to merge this draft into your current queue, or overwrite it? (Overwriting discards current items).',
+              style: TextStyle(
+                fontSize: 14, 
+                color: isDark ? Colors.white70 : Colors.black87,
+                height: 1.4,
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('CANCEL', style: TextStyle(color: AppColors.textSecondary)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'merge'),
-                child: const Text('MERGE', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                style: TextButton.styleFrom(
+                  foregroundColor: isDark ? Colors.white54 : Colors.black54,
+                ),
+                child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, 'overwrite'),
-                child: const Text('OVERWRITE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.redAccent,
+                ),
+                child: const Text('OVERWRITE', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'merge'),
+                style: TextButton.styleFrom(
+                  foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                ),
+                child: const Text('MERGE', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ],
           );
