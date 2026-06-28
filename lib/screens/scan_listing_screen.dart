@@ -26,6 +26,127 @@ class ScanListingScreen extends StatefulWidget {
 
   @override
   State<ScanListingScreen> createState() => _ScanListingScreenState();
+
+  static Widget buildDraftPreviewCollage(List<Map<String, dynamic>> items, bool isDark) {
+    final List<Widget> cellImages = [];
+    for (final item in items.take(4)) {
+      final customImages = item['custom_images'] as List?;
+      final customImage = item['custom_image'] as String?;
+      final result = item['data'] as Map?;
+      final coverUrl = result?['cover_image'] as String?;
+
+      Widget img;
+      if (customImages != null && customImages.isNotEmpty) {
+        final path = customImages.first as String;
+        img = path.startsWith('http')
+            ? Image.network(path, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover)
+            : Image.file(File(path), fit: BoxFit.cover);
+      } else if (customImage != null) {
+        img = customImage.startsWith('http')
+            ? Image.network(customImage, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover)
+            : Image.file(File(customImage), fit: BoxFit.cover);
+      } else if (coverUrl != null && coverUrl.isNotEmpty) {
+        img = Image.network(coverUrl, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover);
+      } else {
+        img = Container(
+          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+          child: Center(
+            child: Icon(
+              item['media_type'] == 'Vinyl' ? LucideIcons.disc : LucideIcons.music,
+              size: items.length > 1 ? 10 : 20,
+              color: isDark ? Colors.white30 : Colors.black26,
+            ),
+          ),
+        );
+      }
+
+      cellImages.add(
+        SizedBox.expand(child: img),
+      );
+    }
+
+    if (cellImages.isEmpty) {
+      return Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          LucideIcons.folder,
+          color: isDark ? Colors.white30 : Colors.black26,
+          size: 20,
+        ),
+      );
+    }
+
+    Widget grid;
+    if (cellImages.length == 1) {
+      grid = cellImages.first;
+    } else if (cellImages.length == 2) {
+      grid = Row(
+        children: [
+          Expanded(child: cellImages[0]),
+          const SizedBox(width: 1),
+          Expanded(child: cellImages[1]),
+        ],
+      );
+    } else if (cellImages.length == 3) {
+      grid = Row(
+        children: [
+          Expanded(child: cellImages[0]),
+          const SizedBox(width: 1),
+          Expanded(
+            child: Column(
+              children: [
+                Expanded(child: cellImages[1]),
+                const SizedBox(height: 1),
+                Expanded(child: cellImages[2]),
+              ],
+            ),
+          ),
+        ],
+      );
+    } else {
+      grid = Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: cellImages[0]),
+                const SizedBox(width: 1),
+                Expanded(child: cellImages[1]),
+              ],
+            ),
+          ),
+          const SizedBox(height: 1),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: cellImages[2]),
+                const SizedBox(width: 1),
+                Expanded(child: cellImages[3]),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: grid,
+      ),
+    );
+  }
 }
 
 class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin {
@@ -2155,6 +2276,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 final total = qItems + mItems;
                                 final updatedStr = draft['updated_at'] as String?;
                                 final updatedAt = updatedStr != null ? DateTime.tryParse(updatedStr) : null;
+                                final List<Map<String, dynamic>> allItems = [
+                                  ...((draft['queued_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? []),
+                                  ...((draft['manual_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? []),
+                                ];
 
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 10),
@@ -2183,18 +2308,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                           child: Row(
                                             children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(8),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.primary.withValues(alpha: 0.1),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  LucideIcons.folder,
-                                                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                                  size: 18,
-                                                ),
-                                              ),
+                                              _buildDraftPreviewCollage(allItems, isDark),
                                               const SizedBox(width: 12),
                                               Expanded(
                                                 child: Column(
@@ -2489,6 +2603,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         }
       }
     }
+  }
+
+  Widget _buildDraftPreviewCollage(List<Map<String, dynamic>> items, bool isDark) {
+    return ScanListingScreen.buildDraftPreviewCollage(items, isDark);
   }
 }
 

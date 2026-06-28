@@ -59,6 +59,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [queue_item_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/queue_item_card.dart), [scan_defaults.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/scan_defaults.dart)
 - `[x]` **Scanner Page Quantity Counters**: Updated queue list headers and submit button to display total copy quantities across items instead of raw card length counts.
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [listing_quantity_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/listing_quantity_test.dart)
+- `[x]` **Spotify-Style Collage Previews**: Replaced static folder icon in Saved Drafts sheet with a dynamic collage showing up to 4 most recently scanned cover arts or custom images.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [collage_preview_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/collage_preview_test.dart)
 
 ---
 
