@@ -2192,7 +2192,30 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             const SizedBox(height: 12),
                           ],
                           BouncingButton(
-                            onPressed: () => _saveCurrentQueueAsDraft(setSheetState),
+                            onPressed: () async {
+                              HapticFeedback.lightImpact();
+                              Navigator.pop(context); // Close bottom sheet
+                              setState(() => _isLoading = true);
+                              final nextName = _generateNextDraftName();
+                              await ScanDraftsService.instance.saveDraft(
+                                nextName,
+                                _queuedItems,
+                                _manualItems,
+                              );
+                              if (!mounted) return;
+                              setState(() {
+                                _queuedItems.clear();
+                                _manualItems.clear();
+                                _activeDraftId = null;
+                                _activeDraftName = null;
+                                _isDirty = false;
+                                _isLoading = false;
+                              });
+                              await ScanDraftsService.instance.clearActiveSession();
+                              if (context.mounted) {
+                                AppSnackBar.show(context, message: 'Saved as "$nextName"!');
+                              }
+                            },
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -2379,124 +2402,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     return '${months[dt.month - 1]} ${dt.day}, $hour:$min $period';
   }
 
-  String _formatDateOnly(DateTime dt) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return 'Batch - ${months[dt.month - 1]} ${dt.day}';
-  }
 
-  void _saveCurrentQueueAsDraft(StateSetter setSheetState) {
-    final defaultName = _formatDateOnly(DateTime.now());
-    final controller = TextEditingController(); // Start empty
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
-        return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text(
-            'Save Draft Batch', 
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Give this batch a name to easily load it later from your drafts.',
-                style: TextStyle(
-                  fontSize: 13, 
-                  color: isDark ? Colors.white60 : Colors.black54,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 14,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'BATCH NAME',
-                  hintText: defaultName, // Pre-filled fallback hint
-                  labelStyle: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white70 : Colors.black87,
-                    fontSize: 11,
-                    letterSpacing: 0.5,
-                  ),
-                  filled: true,
-                  fillColor: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(
-                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(
-                foregroundColor: isDark ? Colors.white54 : Colors.black54,
-              ),
-              child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            TextButton(
-              onPressed: () {
-                final name = controller.text.trim().isEmpty ? defaultName : controller.text.trim();
-                Navigator.pop(context, name);
-              },
-              style: TextButton.styleFrom(
-                foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-              ),
-              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
-          ],
-        );
-      },
-    ).then((name) async {
-      if (!mounted) return;
-      if (name != null && name is String) {
-        setState(() {
-          _isLoading = true;
-        });
-        await ScanDraftsService.instance.saveDraft(name, _queuedItems, _manualItems);
-        if (!mounted) return;
-        setState(() {
-          _queuedItems.clear();
-          _manualItems.clear();
-          _activeDraftId = null;
-          _activeDraftName = null;
-          _isLoading = false;
-        });
-        await ScanDraftsService.instance.clearActiveSession();
-        if (mounted) {
-          try { setSheetState(() {}); } catch (_) {}
-        }
-        if (mounted) {
-          AppSnackBar.show(context, message: 'Draft "$name" saved successfully!');
-        }
-      }
-    });
-  }
 
   void _loadDraft(Map<String, dynamic> draft) {
     final draftQueued = (draft['queued_items'] as List?)?.cast<Map>() ?? [];
