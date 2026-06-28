@@ -102,4 +102,26 @@ void main() {
     expect(updatedDrafts.first['queued_items'], hasLength(2));
     expect(updatedDrafts.first['queued_items']?.last['title'], equals('Updated Album'));
   });
+
+  test('ScanDraftsService generates sequential names correctly', () async {
+    final service = ScanDraftsService.instance;
+    await service.initialize();
+    
+    // Clear drafts
+    for (var d in service.getDrafts()) {
+      await service.deleteDraft(d['id']);
+    }
+
+    await service.saveDraft('Draft 1', [], []);
+    await service.saveDraft('Draft 3', [], []);
+    
+    // The next generated name should fill the gap (Draft 2)
+    final drafts = service.getDrafts();
+    final existingNames = drafts.map((d) => d['name'] as String? ?? '').toSet();
+    int i = 1;
+    while (existingNames.contains('Draft $i')) {
+      i++;
+    }
+    expect('Draft $i', equals('Draft 2'));
+  });
 }

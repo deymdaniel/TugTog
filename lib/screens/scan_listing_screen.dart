@@ -62,6 +62,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   String? _activeDraftName;
 
   bool _isPro = false;
+  bool _isDirty = false;
 
   int get totalItems => _queuedItems.length + _manualItems.length;
 
@@ -73,10 +74,21 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   int get totalQuantity => totalQueuedQuantity + totalManualQuantity;
 
+  String _generateNextDraftName() {
+    final drafts = ScanDraftsService.instance.getDrafts();
+    final existingNames = drafts.map((d) => d['name'] as String? ?? '').toSet();
+    int i = 1;
+    while (existingNames.contains('Draft $i')) {
+      i++;
+    }
+    return 'Draft $i';
+  }
+
   @override
   void initState() {
     super.initState();
     _checkProStatus();
+    _scannerController.start();
     _resultsSubscription = MetadataEngineService.instance.results.listen(
       _handleSearchResult,
     );
@@ -86,12 +98,32 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
 
-    // Load persistent active session
+    // Crash recovery check: if session exists, migrate it to drafts immediately
     final active = ScanDraftsService.instance.loadActiveSession();
-    _queuedItems.addAll(active['queuedItems']?.cast<Map<String, dynamic>>() ?? []);
-    _manualItems.addAll(active['manualItems']?.cast<Map<String, dynamic>>() ?? []);
-    _activeDraftId = active['activeDraftId'];
-    _activeDraftName = active['activeDraftName'];
+    final activeQueued = (active['queuedItems'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final activeManual = (active['manualItems'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final activeDraftId = active['activeDraftId'] as String?;
+    
+    if (activeQueued.isNotEmpty || activeManual.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (activeDraftId != null) {
+          // Unsaved changes to a previously loaded draft
+          await ScanDraftsService.instance.updateDraft(activeDraftId, activeQueued, activeManual);
+        } else {
+          // Completely new unsaved session -> generate sequential name and save
+          final nextName = _generateNextDraftName();
+          await ScanDraftsService.instance.saveDraft(nextName, activeQueued, activeManual);
+        }
+        await ScanDraftsService.instance.clearActiveSession();
+      });
+    }
+
+    // Force scanner screen to start fresh and empty
+    _queuedItems.clear();
+    _manualItems.clear();
+    _activeDraftId = null;
+    _activeDraftName = null;
+    _isDirty = false;
   }
 
   void _autoSave() {
