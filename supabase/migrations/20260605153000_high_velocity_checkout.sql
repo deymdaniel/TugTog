@@ -1,6 +1,6 @@
 -- Create waitlist table for high velocity checkout
 CREATE TABLE public.listing_waitlists (
-    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     listing_id UUID REFERENCES public.listings(id) ON DELETE CASCADE NOT NULL,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
@@ -24,7 +24,7 @@ CREATE POLICY "Users can delete their own waitlist entries"
 
 -- Create in-app notifications table
 CREATE TABLE public.in_app_notifications (
-    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     title TEXT NOT NULL,
     message TEXT NOT NULL,
