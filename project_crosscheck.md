@@ -106,7 +106,7 @@ This checklist tracks the implementation status of features and systems defined 
 - `[x]` **Lucide Icon Pack**: Unified stroke iconography for all buttons, menus, and nav bars.
   - *Location*: Core widgets.
 - `[x]` **Homepage Feeds**:
-  - `[x]` *Just Dropped*: Chronological items feed.
+  - `[x]` *For You Feed*: Personalized weighted recommendation feed.
   - `[x]` *Staff Picks*: Filters listings on `is_staff_pick = true`.
   - `[x]` *Browse by Genre*: Grid indexing genre categories.
   - *Location*: [marketplace_feed_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/marketplace_feed_screen.dart)
@@ -116,8 +116,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart), [listing_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/listing_card.dart)
 - `[x]` **Profile Page**: User profile displaying bio, active/sold listings, order history, ratings, and follower counts using glassmorphism styling.
   - *Location*: [profile_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/profile_screen.dart), [reviews_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/reviews_screen.dart)
-- `[x]` **Personalized Feed & Watchlist Crates**: Rebuilt the Explore screen to support guest discovery views and dynamic, database-synced personal Crates (genres and custom keyword watchlists) limited to 3 per user.
-  - *Location*: [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [explore_crate.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/explore_crate.dart), [20260604000000_add_trending_listings_rpc.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260604000000_add_trending_listings_rpc.sql)
+- `[x]` **Personalized Feed, Saved Searches & Recommended Rows**: Rebuilt the Explore screen to support guest discovery views, dynamic database-synced personal Saved Searches (genres and custom keyword alerts) limited to 3 per user, and visual discovery shelves for **New Releases** (chronological drop feed) and **Recommended Sellers** (seller spotlights with listing previews).
+  - *Location*: [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [saved_search.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/saved_search.dart), [watchlist_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/watchlist_screen.dart), [20260707212600_rename_favorite_crates.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260707212600_rename_favorite_crates.sql)
 
 ---
 
@@ -173,6 +173,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
 - `[x]` **Automated Graveyard Cleanup**: Added Xendit webhook handling to detect `EXPIRED` invoices, call an RPC to clean up the abandoned order, unlock the listing, and dispatch push notifications (`in_app_notifications`) to the waitlisted users that the item is available again.
   - *Location*: [checkout-webhook Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/checkout-webhook/index.ts)
+- `[x]` **Seller Inactivity & SLA Auto-Cancel (Hybrid Approach)**: Tracks user liveness via `last_seen_at` on profiles; hides listings of sellers inactive for >30 days from feeds and search; displays glassmorphic warnings (14-29 days and 30+ days) on item details; disables checkout for 30+ days inactive sellers; and runs an hourly pg_cron job (`rpc_auto_cancel_unfulfilled_orders`) to cancel/refund paid orders unfulfilled for over 72 hours.
+  - *Location*: [20260629202000_add_profile_last_seen.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260629202000_add_profile_last_seen.sql), [supabase_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/supabase_service.dart), [marketplace_feed_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/marketplace_feed_screen.dart), [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart), [item_details_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/item_details_screen.dart)
 - `[x]` **User Management of Payment**: Allow the buyer to cleanly cancel their order early on the app to free up the listing or resume their payment within the 10-minute window via the `cancel-order` Edge Function.
   - *Location*: [order_status_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/order_status_screen.dart), [cancel-order Edge Function](file:///Users/danielbiacan/Desktop/TugTog/supabase/functions/cancel-order/index.ts)
 - `[x]` **Notification Cleanup TTL**: Create an automated Server-Side Postgres `pg_cron` job to prune `in_app_notifications` older than 30 days.
@@ -203,7 +205,22 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart)
 - `[x]` **Database Indexes on follows Table**: Added compound unique index on follower/following columns and a single index on following column.
   - *Location*: [20260615224500_add_follows_index.sql](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/20260615224500_add_follows_index.sql)
-- `[x]` **Asset & Cover Art Pre-Caching**: Added startup SVG asset caching (`cd.svg`, `vinyl.svg`) and dynamic detail image pre-fetching in listing lists using `precacheImage`.
+- [x] **Asset & Cover Art Caching**: Added startup SVG asset caching (`cd.svg`, `vinyl.svg`) and removed problematic `precacheImage` calls inside widget building loops to prevent main-thread rendering blocking.
   - *Location*: [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart), [listing_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/listing_card.dart)
-- `[x]` **Reactive State Propagation**: Implemented `listingUpdates` broadcast stream in `SupabaseService` and subscribed `MarketplaceFeedScreen`, `ExploreScreen`, `ProfileScreen`, and `ItemDetailsScreen` to handle in-memory updates instantly.
+- [x] **Reactive State Propagation**: Implemented `listingUpdates` broadcast stream in `SupabaseService` and subscribed `MarketplaceFeedScreen`, `ExploreScreen`, `ProfileScreen`, and `ItemDetailsScreen` to handle in-memory updates instantly.
   - *Location*: [supabase_service.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/supabase_service.dart), screens
+- [x] **Scanner UI Performance Hardening**: Replaced heavy nested `ListView`s with `CustomScrollView` and slivers, restricted `MobileScanner` to 1D retail formats to save CPU, added strict memory cache constraints to queue images, and replaced heavy `SwipeBackgroundClipper` with native `secondaryBackground`.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [queue_item_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/queue_item_card.dart)
+- [x] **Scanner Lifecycle & CPU Optimization**: Capped `MobileScanner` resolution to 720p, reduced detection rate to 4Hz (250ms), and added AppLifecycle/navigation observers to aggressively pause the camera and animations whenever the screen is hidden or backgrounded, preventing device thermal throttling on iOS.
+  - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart)
+- [x] **Background Startup Initialization**: Decoupled network-based `checkAndSyncProStatus()` from synchronously blocking splash startup, allowing the app to launch instantly.
+  - *Location*: [main.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/main.dart)
+- [x] **Parallelized Crate Queries**: Converted sequential custom crate database lookups to load concurrently using `Future.wait`, speeding up Explore screen load times.
+  - *Location*: [explore_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/explore_screen.dart)
+- [x] **Density-Aware Memory Caching Limits**: Added `memCacheWidth`/`memCacheHeight`/`ResizeImage` sizing limits to all small list/inbox avatars and covers to avoid high RAM decoding and prevent Out-Of-Memory (OOM) crashes on low-end Androids.
+  - *Location*: [profile_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/profile_screen.dart), [chat_inbox_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_inbox_screen.dart), [chat_room_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/chat_room_screen.dart), [order_summary_panel.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/order_status/order_summary_panel.dart), [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart)
+- [x] **Checkout Cover Art Caching**: Replaced `Image.network` with `CachedNetworkImage` passing proxy auth headers and caching constraints on checkout screen to prevent reloading and support secured proxies.
+  - *Location*: [checkout_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/checkout_screen.dart)
+- [x] **Scanner Queue Swipe Delete UI/UX Upgrade**: Added dynamic gradient reveals, animated trash scaling/rotation transitions on threshold lock, card opacity fade dissolving, locked haptic cues, and a robust "Undo" restoration capability to prevent accidental deletions.
+  - *Location*: [queue_item_card.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/queue_item_card.dart), [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [app_snackbar.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/widgets/app_snackbar.dart)
+

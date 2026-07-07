@@ -67,25 +67,29 @@ To keep workspace management unified, **do not instruct the user to run raw comm
 
 ---
 
-## 5. Local Development vs. Production Demo Workflows
+## 5. Database Modification & Deployment Workflows
 
-To run the app correctly depending on where you want your database to live:
+To ensure data safety, we isolate development databases from production environments using a local-first schema flow:
 
-### 💻 Local Development (Working at Home)
-Always connect the app to your local machine's database and Edge Functions:
-* **Command:** `make dev` (which runs `flutter run --dart-define-from-file=.env` under the hood after starting your local Supabase database).
+### 💻 Local Development (Zero Risk)
+All database schema changes (tables, views, policies, functions) must first be written as files in the [supabase/migrations/](file:///Users/danielbiacan/Desktop/TugTog/supabase/migrations/) directory.
+* **Running/Testing Locally:** Start local Docker containers and boot the app pointing to your local DB:
+  * **Command:** `make dev` (runs `flutter run --dart-define-from-file=.env` under the hood).
+* **Applying Schema Changes:** Apply your migration files to the local database container:
+  * **Command:** `make reset-db` (runs `supabase db reset` under the hood).
 
-### 🚀 Production / Demo Release (Standalone on iPhone)
-When compiling the app to run completely standalone on your iPhone for live demos/pitches (which connects to your remote cloud database):
+### 🚀 Production / Demo Release (Reflecting to Online DB)
+Once the changes have been fully tested and you are satisfied with the state of the app and database schema:
 
 1. **Deploy latest backend updates to the cloud:**
-   ```bash
-   supabase db push
-   supabase functions deploy
-   ```
+   Push migrations and deploy serverless Edge Functions:
+   * **Command:** `make deploy-all` (which executes `supabase db push` and `supabase functions deploy` sequentially).
+   * *Note:* `supabase db push` only runs migrations that have not yet been applied to the remote DB.
 2. **Compile and load the app onto your connected iPhone:**
+   Point the frontend app to the remote production environment:
    ```bash
    flutter run --release --dart-define-from-file=.env.production
    ```
    *(Once the app launches on your screen, you can stop the command in the terminal and unplug the cable. The app will continue running standalone).*
+
 

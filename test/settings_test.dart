@@ -19,6 +19,8 @@ void main() {
 
     // Tap Discogs Data Attribution
     final attributionTile = find.text('Discogs Data Attribution');
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(attributionTile);
     await tester.pumpAndSettle();
 
