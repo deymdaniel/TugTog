@@ -8,20 +8,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
 import 'item_details_screen.dart';
+import 'watchlist_screen.dart';
 import 'package:tugtog/widgets/listing_card.dart';
+import 'package:tugtog/models/saved_search.dart';
 import 'package:tugtog/widgets/media_type_selector.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
-import 'package:tugtog/models/explore_crate.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
 import 'package:tugtog/utils/device_performance.dart';
+import 'profile_screen.dart';
 import 'notifications_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -95,12 +98,16 @@ class ExploreScreenState extends State<ExploreScreen>
   final ScrollController _scrollController = ScrollController();
 
   bool _includeSold = false;
-  List<ExploreCrate> _crates = [];
-  Map<String, List<Map<String, dynamic>>> _crateListings = {};
+  List<SavedSearch> _savedSearches = [];
+  Map<String, List<Map<String, dynamic>>> _savedSearchListings = {};
   List<Map<String, dynamic>> _recentlySoldListings = [];
   List<Map<String, dynamic>> _trendingListings = [];
+  List<Map<String, dynamic>> _newReleases = [];
+  List<Map<String, dynamic>> _recommendedSellers = [];
   bool _isLoadingShelves = false;
   bool _isLoadingTrending = false;
+  bool _isLoadingNewReleases = false;
+  bool _isLoadingSellers = false;
   StreamSubscription? _authSubscription;
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
   StreamSubscription<int>? _navigationSubscription;
@@ -204,7 +211,7 @@ class ExploreScreenState extends State<ExploreScreen>
       updateInList(_trendingListings);
       updateInList(_recentlySoldListings);
 
-      _crateListings.forEach((crateId, list) {
+      _savedSearchListings.forEach((searchId, list) {
         updateInList(list);
       });
 
@@ -229,9 +236,11 @@ class ExploreScreenState extends State<ExploreScreen>
 
   Future<void> _initData() async {
     if (mounted) {
-      _fetchCrates();
+      _fetchSavedSearches();
       _fetchTrending();
       _fetchRecentlySold();
+      _fetchNewReleases();
+      _fetchRecommendedSellers();
     }
   }
 
@@ -247,21 +256,21 @@ class ExploreScreenState extends State<ExploreScreen>
     }
   }
 
-  String _getCrateKey(ExploreCrate crate) =>
-      '${crate.crateType}:${crate.crateValue}';
+  String _getSavedSearchKey(SavedSearch savedSearch) =>
+      '${savedSearch.searchType}:${savedSearch.searchQuery}';
 
   List<Map<String, dynamic>> get _watchlistListings {
     final List<Map<String, dynamic>> allListings = [];
     final Set<String> seenIds = {};
 
-    // We want to pull up to 4 items from each of their active crates
-    const int maxItemsPerCrate = 4;
-    for (var crate in _crates) {
-      final key = _getCrateKey(crate);
-      final listings = _crateListings[key] ?? [];
+    // We want to pull up to 4 items from each of their active saved searches
+    const int maxItemsPerSearch = 4;
+    for (var savedSearch in _savedSearches) {
+      final key = _getSavedSearchKey(savedSearch);
+      final listings = _savedSearchListings[key] ?? [];
       int added = 0;
       for (var item in listings) {
-        if (added >= maxItemsPerCrate) break;
+        if (added >= maxItemsPerSearch) break;
         final id = item['id'] as String;
         if (!seenIds.contains(id)) {
           seenIds.add(id);
@@ -281,13 +290,13 @@ class ExploreScreenState extends State<ExploreScreen>
     return allListings;
   }
 
-  Future<void> _fetchCrates() async {
+  Future<void> _fetchSavedSearches() async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
       if (mounted) {
         setState(() {
-          _crates = [];
-          _crateListings = {};
+          _savedSearches = [];
+          _savedSearchListings = {};
         });
       }
       return;
@@ -295,69 +304,76 @@ class ExploreScreenState extends State<ExploreScreen>
 
     try {
       final response = await SupabaseService.instance.client
-          .from('favorite_crates')
+          .from('saved_searches')
           .select()
           .eq('user_id', user.id)
           .order('created_at', ascending: true);
 
       if (mounted) {
         setState(() {
-          _crates = List<Map<String, dynamic>>.from(
+          _savedSearches = List<Map<String, dynamic>>.from(
             response,
-          ).map((json) => ExploreCrate.fromJson(json)).toList();
+          ).map((json) => SavedSearch.fromJson(json)).toList();
         });
-        _fetchCrateListings();
+        _fetchSavedSearchListings();
       }
     } catch (e) {
-      debugPrint('Error fetching crates: $e');
+      debugPrint('Error fetching saved searches: $e');
     }
   }
 
-  Future<void> _fetchCrateListings() async {
-    if (_crates.isEmpty) {
-      if (mounted) setState(() => _crateListings = {});
+  Future<void> _fetchSavedSearchListings() async {
+    if (_savedSearches.isEmpty) {
+      if (mounted) setState(() => _savedSearchListings = {});
       return;
     }
 
     if (mounted) setState(() => _isLoadingShelves = true);
 
     final client = SupabaseService.instance.client;
-    final Map<String, List<Map<String, dynamic>>> tempCrateListings = {};
+    final Map<String, List<Map<String, dynamic>>> tempSearchListings = {};
 
     try {
-      for (var crate in _crates) {
-        final key = _getCrateKey(crate);
-        if (crate.isGenre) {
+      final futures = _savedSearches.map((savedSearch) async {
+        final key = _getSavedSearchKey(savedSearch);
+        if (savedSearch.isGenre) {
+          final thirtyDaysAgoIso = DateTime.now().subtract(const Duration(days: 30)).toUtc().toIso8601String();
           final response = await client
               .from('listings')
               .select(
-                '*, profiles:seller_id(username, avatar_url)',
+                '*, profiles!inner(username, avatar_url, last_seen_at)',
               )
               .eq('is_sold', false)
-              .contains('genre', [crate.crateValue])
+              .contains('genre', [savedSearch.searchQuery])
+              .gte('profiles.last_seen_at', thirtyDaysAgoIso)
               .order('created_at', ascending: false)
               .limit(6);
-          tempCrateListings[key] = List<Map<String, dynamic>>.from(response);
+          return MapEntry(key, List<Map<String, dynamic>>.from(response));
         } else {
           final response = await client
               .rpc(
                 'search_listings',
                 params: {
-                  'search_query': crate.crateValue,
+                  'search_query': savedSearch.searchQuery,
                   'include_sold': false,
                 },
               )
               .select(
-                '*, profiles:seller_id(username, avatar_url)',
+                '*, profiles:seller_id(username, avatar_url, last_seen_at)',
               )
               .limit(6);
-          tempCrateListings[key] = List<Map<String, dynamic>>.from(response);
+          return MapEntry(key, List<Map<String, dynamic>>.from(response));
         }
+      }).toList();
+
+      final entries = await Future.wait(futures);
+      for (final entry in entries) {
+        tempSearchListings[entry.key] = entry.value;
       }
 
       if (mounted) {
         setState(() {
-          _crateListings = tempCrateListings;
+          _savedSearchListings = tempSearchListings;
           _isLoadingShelves = false;
         });
       }
@@ -368,55 +384,135 @@ class ExploreScreenState extends State<ExploreScreen>
     }
   }
 
-  Future<void> _addCrate(String type, String value) async {
+  Future<void> _addSavedSearch(String type, String value) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
       AppSnackBar.show(context, message: 'Please sign in to personalize your feed.');
       return;
     }
 
-    if (_crates.length >= 3) {
+    if (_savedSearches.length >= 3) {
       AppSnackBar.show(
         context,
-        message: 'You can only have up to 3 crates. Delete one to add another.',
+        message: 'You can only have up to 3 saved searches. Delete one to add another.',
         isError: true,
       );
       return;
     }
 
-    final isDuplicate = _crates.any(
+    final isDuplicate = _savedSearches.any(
       (c) =>
-          c.crateType == type &&
-          c.crateValue.toLowerCase() == value.toLowerCase(),
+          c.searchType == type &&
+          c.searchQuery.toLowerCase() == value.toLowerCase(),
     );
     if (isDuplicate) {
-      AppSnackBar.show(context, message: 'This crate already exists.', isError: true);
+      AppSnackBar.show(context, message: 'This saved search already exists.', isError: true);
       return;
     }
 
     try {
-      await SupabaseService.instance.client.from('favorite_crates').insert({
+      await SupabaseService.instance.client.from('saved_searches').insert({
         'user_id': user.id,
-        'crate_type': type,
-        'crate_value': value,
+        'search_type': type,
+        'search_query': value,
       });
-      await _fetchCrates();
+      await _fetchSavedSearches();
     } catch (e) {
       if (!mounted) return;
-      AppSnackBar.show(context, message: 'Failed to add crate: $e', isError: true);
+      AppSnackBar.show(context, message: 'Failed to save search: $e', isError: true);
     }
   }
 
-  Future<void> _deleteCrate(String crateId) async {
+  Future<void> _deleteSavedSearch(String searchId) async {
     try {
       await SupabaseService.instance.client
-          .from('favorite_crates')
+          .from('saved_searches')
           .delete()
-          .eq('id', crateId);
-      await _fetchCrates();
+          .eq('id', searchId);
+      await _fetchSavedSearches();
     } catch (e) {
       if (!mounted) return;
-      AppSnackBar.show(context, message: 'Failed to delete crate: $e', isError: true);
+      AppSnackBar.show(context, message: 'Failed to delete saved search: $e', isError: true);
+    }
+  }
+
+  Future<void> _fetchNewReleases() async {
+    if (mounted) setState(() => _isLoadingNewReleases = true);
+    try {
+      final client = SupabaseService.instance.client;
+      final response = await client
+          .from('listings')
+          .select('*, profiles:seller_id(username, avatar_url, last_seen_at)')
+          .eq('is_sold', false)
+          .order('created_at', ascending: false)
+          .limit(10);
+      if (mounted) {
+        setState(() {
+          _newReleases = List<Map<String, dynamic>>.from(response);
+          _isLoadingNewReleases = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching new releases: $e');
+      if (mounted) {
+        setState(() => _isLoadingNewReleases = false);
+      }
+    }
+  }
+
+  Future<void> _fetchRecommendedSellers() async {
+    if (mounted) setState(() => _isLoadingSellers = true);
+    try {
+      final client = SupabaseService.instance.client;
+      final response = await client
+          .from('listings')
+          .select('*, profiles:seller_id(id, username, avatar_url, last_seen_at)')
+          .eq('is_sold', false)
+          .order('created_at', ascending: false)
+          .limit(60);
+
+      final List<Map<String, dynamic>> listings = List<Map<String, dynamic>>.from(response);
+      final Map<String, Map<String, dynamic>> sellerMap = {};
+      
+      for (var listing in listings) {
+        final sellerProfile = listing['profiles'] as Map<String, dynamic>?;
+        if (sellerProfile == null) continue;
+        
+        final sellerId = sellerProfile['id'] as String;
+        if (!sellerMap.containsKey(sellerId)) {
+          sellerMap[sellerId] = {
+            'id': sellerId,
+            'username': sellerProfile['username'],
+            'avatar_url': sellerProfile['avatar_url'],
+            'last_seen_at': sellerProfile['last_seen_at'],
+            'listings': <Map<String, dynamic>>[],
+          };
+        }
+        
+        final sellerListings = sellerMap[sellerId]!['listings'] as List<Map<String, dynamic>>;
+        if (sellerListings.length < 3) {
+          sellerListings.add(listing);
+        }
+      }
+      
+      final sellersList = sellerMap.values.toList();
+      sellersList.sort((a, b) {
+        final aTime = DateTime.tryParse(a['last_seen_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = DateTime.tryParse(b['last_seen_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bTime.compareTo(aTime);
+      });
+      
+      if (mounted) {
+        setState(() {
+          _recommendedSellers = sellersList.take(5).toList();
+          _isLoadingSellers = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching recommended sellers: $e');
+      if (mounted) {
+        setState(() => _isLoadingSellers = false);
+      }
     }
   }
 
@@ -426,7 +522,7 @@ class ExploreScreenState extends State<ExploreScreen>
       final response = await SupabaseService.instance.client
           .rpc('get_trending_listings')
           .select(
-            '*, profiles:seller_id(username, avatar_url)',
+            '*, profiles:seller_id(username, avatar_url, last_seen_at)',
           );
 
       if (mounted) {
@@ -449,7 +545,7 @@ class ExploreScreenState extends State<ExploreScreen>
       final response = await client
           .from('listings')
           .select(
-            '*, profiles:seller_id(username, avatar_url)',
+            '*, profiles:seller_id(username, avatar_url, last_seen_at)',
           )
           .eq('is_sold', true)
           .order('updated_at', ascending: false)
@@ -494,7 +590,9 @@ class ExploreScreenState extends State<ExploreScreen>
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AppSnackBar.show(context, message: 'Please sign in to favorite listings.');
+      AuthBottomSheet.show(context, onSuccess: () {
+        _fetchFavorites();
+      });
       return;
     }
 
@@ -625,7 +723,7 @@ class ExploreScreenState extends State<ExploreScreen>
             },
           )
           .select(
-            '*, profiles:seller_id(username, avatar_url)',
+            '*, profiles:seller_id(username, avatar_url, last_seen_at)',
           );
 
       await _fetchFavorites();
@@ -1007,10 +1105,12 @@ class ExploreScreenState extends State<ExploreScreen>
     final user = SupabaseService.instance.client.auth.currentUser;
     return RefreshIndicator(
       onRefresh: () async {
-        await _fetchCrates();
+        await _fetchSavedSearches();
         await _fetchTrending();
         await _fetchRecentlySold();
         await _fetchFavorites();
+        await _fetchNewReleases();
+        await _fetchRecommendedSellers();
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -1021,15 +1121,17 @@ class ExploreScreenState extends State<ExploreScreen>
               ? [
                   _buildCTABanner(isDark),
                   const SizedBox(height: 24),
+                  _buildNewReleasesShelf(isDark),
+                  const SizedBox(height: 24),
                   _buildTrendingShelf(isDark),
                   const SizedBox(height: 24),
-                  _buildFormatBrowseShelf(isDark),
-                  const SizedBox(height: 24),
-                  _buildGenreBrowseShelf(isDark),
+                  _buildRecommendedSellersShelf(isDark),
                   const SizedBox(height: 24),
                   _buildRecentlySoldShelf(isDark),
                 ]
               : [
+                  _buildNewReleasesShelf(isDark),
+                  const SizedBox(height: 24),
                   _buildTrendingShelf(isDark),
                   const SizedBox(height: 24),
                   if (_isLoadingShelves)
@@ -1039,8 +1141,10 @@ class ExploreScreenState extends State<ExploreScreen>
                         child: CircularProgressIndicator(),
                       ),
                     )
-                  else if (_crates.isNotEmpty) ...[
+                  else if (_savedSearches.isNotEmpty) ...[
                     _buildWatchlistShelf(isDark),
+                    const SizedBox(height: 24),
+                    _buildManageSavedSearchesButton(isDark),
                     const SizedBox(height: 24),
                   ] else ...[
                     Container(
@@ -1064,7 +1168,7 @@ class ExploreScreenState extends State<ExploreScreen>
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'No crates added yet',
+                            'No saved searches yet',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
@@ -1072,7 +1176,7 @@ class ExploreScreenState extends State<ExploreScreen>
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Personalize your feed by creating up to 3 custom genre or keyword search crates.',
+                            'Personalize your feed by saving up to 3 custom genres or keyword searches.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13,
@@ -1083,7 +1187,7 @@ class ExploreScreenState extends State<ExploreScreen>
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton(
-                            onPressed: _showCrateManagementBottomSheet,
+                            onPressed: _showSavedSearchesBottomSheet,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: isDark
                                   ? AppColors.darkPrimary
@@ -1094,7 +1198,7 @@ class ExploreScreenState extends State<ExploreScreen>
                               ),
                             ),
                             child: const Text(
-                              'Create a Crate',
+                              'Save a Search',
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -1103,11 +1207,7 @@ class ExploreScreenState extends State<ExploreScreen>
                     ),
                     const SizedBox(height: 24),
                   ],
-                  _buildManageCratesButton(isDark),
-                  const SizedBox(height: 24),
-                  _buildFormatBrowseShelf(isDark),
-                  const SizedBox(height: 24),
-                  _buildGenreBrowseShelf(isDark),
+                  _buildRecommendedSellersShelf(isDark),
                   const SizedBox(height: 24),
                   _buildRecentlySoldShelf(isDark),
                 ],
@@ -1151,7 +1251,7 @@ class ExploreScreenState extends State<ExploreScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Create up to 3 custom crates for your favorite genres or saved keyword searches to track new drops instantly.',
+            'Save up to 3 of your favorite genres or custom keyword searches to track new drops instantly.',
             style: TextStyle(
               fontSize: 13,
               color: isDark
@@ -1289,19 +1389,65 @@ class ExploreScreenState extends State<ExploreScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(
-              LucideIcons.eye,
-              size: 18,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+            Row(
+              children: [
+                Icon(
+                  LucideIcons.eye,
+                  size: 18,
+                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'YOUR WATCHLIST',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            const Text(
-              'YOUR WATCHLIST',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
+            TextButton(
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                Navigator.push(
+                  context,
+                  isIOS
+                      ? CupertinoPageRoute(
+                          builder: (context) => WatchlistScreen(savedSearches: _savedSearches),
+                        )
+                      : MaterialPageRoute(
+                          builder: (context) => WatchlistScreen(savedSearches: _savedSearches),
+                        ),
+                ).then((_) {
+                  _initData();
+                });
+              },
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'See All',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 14,
+                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                  ),
+                ],
               ),
             ),
           ],
@@ -1312,7 +1458,7 @@ class ExploreScreenState extends State<ExploreScreen>
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            itemCount: listings.length,
+            itemCount: listings.length > 8 ? 8 : listings.length,
             itemBuilder: (context, index) {
               final listing = listings[index];
               final listingId = listing['id'] as String;
@@ -1441,119 +1587,31 @@ class ExploreScreenState extends State<ExploreScreen>
     );
   }
 
-  Widget _buildFormatBrowseShelf(bool isDark) {
+  Widget _buildNewReleasesShelf(bool isDark) {
+    if (_newReleases.isEmpty) {
+      if (_isLoadingNewReleases) {
+        return const SizedBox(
+          height: 100,
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+    final isIOS = !kIsWeb && Platform.isIOS;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Icon(
-              LucideIcons.disc,
+              LucideIcons.sparkles,
               size: 18,
               color: isDark ? AppColors.darkPrimary : AppColors.primary,
             ),
             const SizedBox(width: 8),
             const Text(
-              'BROWSE BY FORMAT',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildFormatCard('Vinyl', 'assets/svg/vinyl.svg', isDark),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildFormatCard('CD', 'assets/svg/cd.svg', isDark),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFormatCard(String format, String svgPath, bool isDark) {
-    final isSelected = _selectedMediaType == format;
-    return InteractiveCard(
-      onTap: () {
-        setState(() {
-          if (_selectedMediaType == format) {
-            _selectedMediaType = 'All';
-          } else {
-            _selectedMediaType = format;
-          }
-        });
-        _fetchListings(showSkeleton: true);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark
-                    ? AppColors.darkPrimary.withOpacity(0.15)
-                    : AppColors.primary.withOpacity(0.1))
-              : (isDark ? AppColors.darkSurface : Colors.white),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected
-                ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                : (isDark ? Colors.white10 : Colors.black12),
-            width: isSelected ? 2.0 : 1.0,
-          ),
-        ),
-        child: Column(
-          children: [
-            SvgPicture.asset(
-              svgPath,
-              width: 32,
-              height: 32,
-              colorFilter: ColorFilter.mode(
-                isSelected
-                    ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                    : (isDark ? Colors.white70 : Colors.black54),
-                BlendMode.srcIn,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              format.toUpperCase(),
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 14,
-                color: isSelected
-                    ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                    : (isDark
-                          ? (isDark ? Colors.white70 : Colors.black87)
-                          : Colors.black87),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGenreBrowseShelf(bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              LucideIcons.music,
-              size: 18,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'BROWSE BY GENRE',
+              'NEW RELEASES',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
@@ -1564,45 +1622,49 @@ class ExploreScreenState extends State<ExploreScreen>
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 54,
+          height: 250,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            itemCount: _parentGenres.length,
+            itemCount: _newReleases.length,
             itemBuilder: (context, index) {
-              final genre = _parentGenres[index];
-              return Padding(
-                padding: const EdgeInsets.only(right: 10.0),
-                child: InteractiveCard(
-                  onTap: () {
-                    setState(() {
-                      _selectedGenre = genre;
-                      _isBrowsingGenre = true;
-                    });
-                    _fetchListings(showSkeleton: true);
+              final listing = _newReleases[index];
+              final listingId = listing['id'] as String;
+              final isFavorited = _favoritedIds.contains(listingId);
+
+              int favoriteCount = listing['favorite_count'] as int? ?? 0;
+
+              return Container(
+                width: 170,
+                margin: const EdgeInsets.only(right: 12),
+                child: ListingCard(
+                  listing: listing,
+                  heroTag: 'new_release_cover_${listing['id']}',
+                  isFavorited: isFavorited,
+                  favoriteCount: favoriteCount,
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      isIOS
+                          ? CupertinoPageRoute(
+                              builder: (context) => ItemDetailsScreen(
+                                listing: listing,
+                                heroTag: 'new_release_cover_${listing['id']}',
+                              ),
+                            )
+                          : MaterialPageRoute(
+                              builder: (context) => ItemDetailsScreen(
+                                listing: listing,
+                                heroTag: 'new_release_cover_${listing['id']}',
+                              ),
+                            ),
+                    );
+                    _fetchFavorites();
+                    _initData();
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurface : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark ? Colors.white10 : Colors.black12,
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        genre,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
+                  onFavoriteTap: () => _toggleFavorite(
+                    listingId,
+                    listing['seller_id'] as String?,
                   ),
                 ),
               );
@@ -1613,17 +1675,287 @@ class ExploreScreenState extends State<ExploreScreen>
     );
   }
 
-  Widget _buildManageCratesButton(bool isDark) {
+  Widget _buildRecommendedSellersShelf(bool isDark) {
+    if (_recommendedSellers.isEmpty) {
+      if (_isLoadingSellers) {
+        return const SizedBox(
+          height: 100,
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+    final isIOS = !kIsWeb && Platform.isIOS;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              LucideIcons.users,
+              size: 18,
+              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'RECOMMENDED SELLERS',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 230,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _recommendedSellers.length,
+            itemBuilder: (context, index) {
+              final seller = _recommendedSellers[index];
+              final sellerId = seller['id'] as String;
+              final username = seller['username'] as String? ?? 'seller';
+              final avatarUrl = seller['avatar_url'] as String?;
+              final sellerListings = seller['listings'] as List<Map<String, dynamic>>? ?? [];
+
+              return Card(
+                elevation: 0,
+                margin: const EdgeInsets.only(right: 12),
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                  ),
+                ),
+                child: Container(
+                  width: 190,
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Profile Link (Avatar + Username + Status)
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.push(
+                            context,
+                            isIOS
+                                ? CupertinoPageRoute(
+                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                  )
+                                : MaterialPageRoute(
+                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                  ),
+                          ).then((_) => _initData());
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Column(
+                          children: [
+                            // Centered Avatar
+                            CircleAvatar(
+                              radius: 24,
+                              backgroundColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                              backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                                  ? CachedNetworkImageProvider(avatarUrl)
+                                  : null,
+                              child: avatarUrl == null || avatarUrl.isEmpty
+                                  ? Icon(LucideIcons.user, size: 24, color: isDark ? Colors.white60 : Colors.black54)
+                                  : null,
+                            ),
+                            const SizedBox(height: 8),
+                            
+                            // Centered Username
+                            Text(
+                              username,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            
+                            // Centered Active Status
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.green,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Active recently',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: isDark ? Colors.white60 : Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      
+                      // Horizontal Listings thumbnails row
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(3, (lIndex) {
+                          if (lIndex >= sellerListings.length) {
+                            // Empty placeholder thumbnail
+                            return Container(
+                              width: 46,
+                              height: 46,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                color: isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.02),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                ),
+                              ),
+                              child: Icon(
+                                LucideIcons.music,
+                                size: 14,
+                                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.1),
+                              ),
+                            );
+                          }
+                          
+                          final listing = sellerListings[lIndex];
+                          final imageList = listing['image_urls'] as List?;
+                          String? rawCoverUrl;
+                          if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
+                            rawCoverUrl = imageList.first.toString();
+                          } else {
+                            rawCoverUrl = listing['cover_art_url'] as String?;
+                          }
+                          final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty)
+                              ? SupabaseService.instance.getImageUrl(rawCoverUrl)
+                              : null;
+
+                          return GestureDetector(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              Navigator.push(
+                                context,
+                                isIOS
+                                    ? CupertinoPageRoute(
+                                        builder: (context) => ItemDetailsScreen(
+                                          listing: listing,
+                                          heroTag: 'seller_rec_cover_${listing['id']}',
+                                        ),
+                                      )
+                                    : MaterialPageRoute(
+                                        builder: (context) => ItemDetailsScreen(
+                                          listing: listing,
+                                          heroTag: 'seller_rec_cover_${listing['id']}',
+                                        ),
+                                      ),
+                              ).then((_) => _initData());
+                            },
+                            child: Container(
+                              width: 46,
+                              height: 46,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(7),
+                                child: coverUrl != null
+                                    ? CachedNetworkImage(
+                                        imageUrl: coverUrl,
+                                        httpHeaders: SupabaseService.instance.authHeaders,
+                                        fit: BoxFit.cover,
+                                      )
+                                    : Container(
+                                        color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                        child: Icon(
+                                          listing['media_type'] == 'Vinyl' ? LucideIcons.disc : LucideIcons.music,
+                                          size: 16,
+                                          color: isDark ? Colors.white30 : Colors.black26,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 12),
+                      
+                      // Clean Capsule View Shop Button
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.push(
+                            context,
+                            isIOS
+                                ? CupertinoPageRoute(
+                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                  )
+                                : MaterialPageRoute(
+                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                  ),
+                          ).then((_) => _initData());
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isDark 
+                                ? AppColors.darkPrimary.withOpacity(0.1) 
+                                : AppColors.primary.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'View Shop',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+  Widget _buildManageSavedSearchesButton(bool isDark) {
     return Center(
       child: TextButton.icon(
-        onPressed: _showCrateManagementBottomSheet,
+        onPressed: _showSavedSearchesBottomSheet,
         icon: Icon(
           LucideIcons.settings,
           size: 16,
           color: isDark ? AppColors.darkPrimary : AppColors.primary,
         ),
         label: Text(
-          'Manage Personalized Crates',
+          'Manage Saved Searches',
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
@@ -1634,9 +1966,9 @@ class ExploreScreenState extends State<ExploreScreen>
     );
   }
 
-  void _showCrateManagementBottomSheet() {
+  void _showSavedSearchesBottomSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final TextEditingController searchCrateController = TextEditingController();
+    final TextEditingController searchSavedQueryController = TextEditingController();
     int activeTab = 0;
 
     showModalBottomSheet(
@@ -1700,7 +2032,7 @@ class ExploreScreenState extends State<ExploreScreen>
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text(
-                                'YOUR PERSONALIZED CRATES',
+                                'YOUR SAVED SEARCHES',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w900,
@@ -1713,7 +2045,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: _crates.length >= 3
+                                  color: _savedSearches.length >= 3
                                       ? Colors.redAccent.withValues(alpha: 0.1)
                                       : (isDark
                                             ? Colors.white10
@@ -1723,11 +2055,11 @@ class ExploreScreenState extends State<ExploreScreen>
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  '${_crates.length}/3',
+                                  '${_savedSearches.length}/3',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
-                                    color: _crates.length >= 3
+                                    color: _savedSearches.length >= 3
                                         ? Colors.redAccent
                                         : (isDark
                                               ? Colors.white70
@@ -1749,14 +2081,14 @@ class ExploreScreenState extends State<ExploreScreen>
                           ),
                           const SizedBox(height: 16),
 
-                          if (_crates.isEmpty)
+                          if (_savedSearches.isEmpty)
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 24.0,
                               ),
                               child: Center(
                                 child: Text(
-                                  'No crates added yet. Add one below!',
+                                  'No saved searches yet. Add one below!',
                                   style: TextStyle(
                                     fontStyle: FontStyle.italic,
                                     fontSize: 13,
@@ -1771,9 +2103,9 @@ class ExploreScreenState extends State<ExploreScreen>
                             ListView.builder(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _crates.length,
+                              itemCount: _savedSearches.length,
                               itemBuilder: (context, index) {
-                                final crate = _crates[index];
+                                final savedSearch = _savedSearches[index];
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.symmetric(
@@ -1807,7 +2139,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                           shape: BoxShape.circle,
                                         ),
                                         child: Icon(
-                                          crate.isGenre
+                                          savedSearch.isGenre
                                               ? LucideIcons.disc
                                               : LucideIcons.search,
                                           size: 16,
@@ -1823,7 +2155,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              crate.crateValue,
+                                              savedSearch.searchQuery,
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 14,
@@ -1831,9 +2163,9 @@ class ExploreScreenState extends State<ExploreScreen>
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              crate.isGenre
-                                                  ? 'Genre Crate'
-                                                  : 'Search Watchlist',
+                                              savedSearch.isGenre
+                                                  ? 'Genre Search'
+                                                  : 'Keyword Search',
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 color: isDark
@@ -1854,9 +2186,9 @@ class ExploreScreenState extends State<ExploreScreen>
                                         ),
                                         onPressed: () async {
                                           HapticFeedback.lightImpact();
-                                          final id = crate.id;
+                                          final id = savedSearch.id;
                                           if (id != null) {
-                                            await _deleteCrate(id);
+                                            await _deleteSavedSearch(id);
                                             setSheetState(() {});
                                           }
                                         },
@@ -1869,18 +2201,18 @@ class ExploreScreenState extends State<ExploreScreen>
 
                           const SizedBox(height: 16),
 
-                          if (_crates.length < 3) ...[
+                          if (_savedSearches.length < 3) ...[
                             Text(
-                              'ADD A NEW CRATE',
+                              'ADD A NEW SEARCH',
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                                color: isDark ? Colors.white38 : Colors.black38,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                  color: isDark ? Colors.white38 : Colors.black38,
+                                ),
                               ),
-                            ),
                             const SizedBox(height: 12),
-                            CrateSheetTabBar(
+                            SavedSearchSheetTabBar(
                               selectedIndex: activeTab,
                               tabs: const ['GENRES', 'KEYWORDS'],
                               onTap: (index) {
@@ -1899,15 +2231,15 @@ class ExploreScreenState extends State<ExploreScreen>
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: _parentGenres.map((genre) {
-                                  final isSelected = _crates.any(
-                                    (c) => c.isGenre && c.crateValue == genre,
+                                  final isSelected = _savedSearches.any(
+                                    (c) => c.isGenre && c.searchQuery == genre,
                                   );
                                   return GestureDetector(
                                     onTap: isSelected
                                         ? null
                                         : () async {
                                             HapticFeedback.lightImpact();
-                                            await _addCrate('genre', genre);
+                                            await _addSavedSearch('genre', genre);
                                             setSheetState(() {});
                                           },
                                     child: AnimatedContainer(
@@ -1973,7 +2305,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     TextField(
-                                      controller: searchCrateController,
+                                      controller: searchSavedQueryController,
                                       style: const TextStyle(fontSize: 14),
                                       decoration: InputDecoration(
                                         labelText: 'SEARCH KEYWORD',
@@ -2045,11 +2377,11 @@ class ExploreScreenState extends State<ExploreScreen>
                                     const SizedBox(height: 12),
                                     BouncingButton(
                                       onPressed: () async {
-                                        final text = searchCrateController.text
+                                        final text = searchSavedQueryController.text
                                             .trim();
                                         if (text.isNotEmpty) {
-                                          await _addCrate('search', text);
-                                          searchCrateController.clear();
+                                          await _addSavedSearch('search', text);
+                                          searchSavedQueryController.clear();
                                           setSheetState(() {});
                                         }
                                       },
@@ -2062,7 +2394,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                         vertical: 14,
                                       ),
                                       child: const Text(
-                                        'ADD KEYWORD CRATE',
+                                        'SAVE KEYWORD',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w900,
                                           fontSize: 13,
@@ -2102,7 +2434,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Maximum crates reached. Delete a crate to add a new one.',
+                                      'Maximum saved searches reached. Delete one to save a new one.',
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: Colors.amber.shade700,
@@ -2376,12 +2708,12 @@ class ExploreScreenState extends State<ExploreScreen>
   }
 }
 
-class CrateSheetTabBar extends StatelessWidget {
+class SavedSearchSheetTabBar extends StatelessWidget {
   final int selectedIndex;
   final List<String> tabs;
   final ValueChanged<int> onTap;
 
-  const CrateSheetTabBar({
+  const SavedSearchSheetTabBar({
     super.key,
     required this.selectedIndex,
     required this.tabs,

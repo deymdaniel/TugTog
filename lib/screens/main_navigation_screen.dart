@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   
   RealtimeChannel? _chatChannel;
   bool _hasUnreadMessages = false;
+  StreamSubscription<AuthState>? _authStateSubscription;
 
   @override
   void initState() {
@@ -39,12 +41,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       const ProfileScreen(),
     ];
     
+    _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
+      if (mounted) {
+        if (data.session != null) {
+          _checkUnreadMessages();
+          _subscribeToChatUpdates();
+        } else {
+          _chatChannel?.unsubscribe();
+          _chatChannel = null;
+          setState(() {
+            _hasUnreadMessages = false;
+          });
+        }
+      }
+    });
+
     _checkUnreadMessages();
     _subscribeToChatUpdates();
   }
 
   @override
   void dispose() {
+    _authStateSubscription?.cancel();
     _chatChannel?.unsubscribe();
     super.dispose();
   }
@@ -84,6 +102,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _subscribeToChatUpdates() {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) return;
+
+    _chatChannel?.unsubscribe();
 
     _chatChannel = SupabaseService.instance.client
         .channel('public:chat_rooms_nav')

@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/screens/item_details_screen.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
+import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -23,11 +26,23 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   String? _errorMessage;
   List<Map<String, dynamic>> _favoriteListings = [];
   Set<String> _favoritedIds = {};
+  StreamSubscription<AuthState>? _authStateSubscription;
 
   @override
   void initState() {
     super.initState();
+    _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
+      if (mounted) {
+        _fetchFavorites();
+      }
+    });
     _fetchFavorites();
+  }
+
+  @override
+  void dispose() {
+    _authStateSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _fetchFavorites() async {
@@ -36,7 +51,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Not logged in';
+          _favoriteListings = [];
+          _favoritedIds = {};
+          _errorMessage = null;
         });
       }
       return;
@@ -47,7 +64,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       // Fetch favorites joined with listings and seller profiles
       final response = await client
           .from('favorites')
-          .select('listing_id, listings(*, profiles:seller_id(username, avatar_url))')
+          .select('listing_id, listings(*, profiles:seller_id(username, avatar_url, last_seen_at))')
           .eq('user_id', user.id)
           .order('created_at', ascending: false);
 
@@ -78,7 +95,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
   Future<void> _toggleFavorite(String listingId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      AuthBottomSheet.show(context, onSuccess: () {
+        _fetchFavorites();
+      });
+      return;
+    }
 
     final isCurrentlyFavorited = _favoritedIds.contains(listingId);
     final client = SupabaseService.instance.client;
@@ -136,7 +158,83 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final user = SupabaseService.instance.client.auth.currentUser;
     final isIOS = !kIsWeb && Platform.isIOS;
+
+    Widget bodyWidget;
+    if (user == null) {
+      bodyWidget = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: EmptyStateView(
+            title: 'Sign In Required',
+            message: 'Create an account to save your favorite listings and start your collection.',
+            icon: LucideIcons.heart,
+            buttonText: 'Log In',
+            onButtonPressed: () {
+              AuthBottomSheet.show(context, onSuccess: () {
+                _fetchFavorites();
+              });
+            },
+          ),
+        ),
+      );
+    } else if (_isLoading) {
+      bodyWidget = const Center(child: CircularProgressIndicator());
+    } else if (_errorMessage != null) {
+      bodyWidget = Center(child: Text(_errorMessage!));
+    } else if (_favoriteListings.isEmpty) {
+      bodyWidget = const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.0),
+          child: EmptyStateView(
+            title: 'No likes yet',
+            message: 'Heart items you love to save them here.',
+            icon: LucideIcons.heartOff,
+          ),
+        ),
+      );
+    } else {
+      bodyWidget = RefreshIndicator(
+        onRefresh: _fetchFavorites,
+        child: GridView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 0.62,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+          ),
+          itemCount: _favoriteListings.length,
+          itemBuilder: (context, index) {
+            final l = _favoriteListings[index];
+            final listingId = l['id'] as String;
+            final isFavorited = _favoritedIds.contains(listingId);
+            
+            int favoriteCount = l['favorite_count'] as int? ?? 0;
+
+            return ListingCard(
+              listing: l,
+              heroTag: 'like_${l['id']}',
+              isFavorited: isFavorited,
+              favoriteCount: favoriteCount,
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  isIOS
+                      ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'like_${l['id']}'))
+                      : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'like_${l['id']}')),
+                );
+                // Refresh when coming back in case they unliked from details screen
+                _fetchFavorites();
+              },
+              onFavoriteTap: () => _toggleFavorite(listingId),
+            ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
+          },
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
@@ -150,60 +248,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
         ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? Center(child: Text(_errorMessage!))
-              : _favoriteListings.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24.0),
-                        child: EmptyStateView(
-                          title: 'No likes yet',
-                          message: 'Heart items you love to save them here.',
-                          icon: LucideIcons.heartOff,
-                        ),
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _fetchFavorites,
-                      child: GridView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.62,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
-                        itemCount: _favoriteListings.length,
-                        itemBuilder: (context, index) {
-                          final l = _favoriteListings[index];
-                          final listingId = l['id'] as String;
-                          final isFavorited = _favoritedIds.contains(listingId);
-                          
-                          int favoriteCount = l['favorite_count'] as int? ?? 0;
-
-                          return ListingCard(
-                            listing: l,
-                            heroTag: 'like_${l['id']}',
-                            isFavorited: isFavorited,
-                            favoriteCount: favoriteCount,
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                isIOS
-                                    ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'like_${l['id']}'))
-                                    : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'like_${l['id']}')),
-                              );
-                              // Refresh when coming back in case they unliked from details screen
-                              _fetchFavorites();
-                            },
-                            onFavoriteTap: () => _toggleFavorite(listingId),
-                          ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
-                        },
-                      ),
-                    ),
+      body: bodyWidget,
     );
   }
 }

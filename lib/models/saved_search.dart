@@ -1,24 +1,24 @@
-class ExploreCrate {
+class SavedSearch {
   final String? id;
   final String userId;
-  final String crateType; // 'genre' or 'search'
-  final String crateValue;
+  final String searchType; // 'genre' or 'search'
+  final String searchQuery;
   final DateTime? createdAt;
 
-  ExploreCrate({
+  SavedSearch({
     this.id,
     required this.userId,
-    required this.crateType,
-    required this.crateValue,
+    required this.searchType,
+    required this.searchQuery,
     this.createdAt,
   });
 
-  factory ExploreCrate.fromJson(Map<String, dynamic> json) {
-    return ExploreCrate(
+  factory SavedSearch.fromJson(Map<String, dynamic> json) {
+    return SavedSearch(
       id: json['id'] as String?,
       userId: json['user_id'] as String,
-      crateType: json['crate_type'] as String,
-      crateValue: json['crate_value'] as String,
+      searchType: json['search_type'] as String,
+      searchQuery: json['search_query'] as String,
       createdAt: json['created_at'] != null 
           ? DateTime.parse(json['created_at'] as String)
           : null,
@@ -29,28 +29,28 @@ class ExploreCrate {
     return {
       if (id != null) 'id': id,
       'user_id': userId,
-      'crate_type': crateType,
-      'crate_value': crateValue,
+      'search_type': searchType,
+      'search_query': searchQuery,
       if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     };
   }
 
-  ExploreCrate copyWith({
+  SavedSearch copyWith({
     String? id,
     String? userId,
-    String? crateType,
-    String? crateValue,
+    String? searchType,
+    String? searchQuery,
     DateTime? createdAt,
   }) {
-    return ExploreCrate(
+    return SavedSearch(
       id: id ?? this.id,
       userId: userId ?? this.userId,
-      crateType: crateType ?? this.crateType,
-      crateValue: crateValue ?? this.crateValue,
+      searchType: searchType ?? this.searchType,
+      searchQuery: searchQuery ?? this.searchQuery,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 
-  bool get isGenre => crateType == 'genre';
-  bool get isSearch => crateType == 'search';
+  bool get isGenre => searchType == 'genre';
+  bool get isSearch => searchType == 'search';
 }
