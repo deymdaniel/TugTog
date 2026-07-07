@@ -198,7 +198,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context, isSignUp: true);
+      AuthBottomSheet.show(context, onSuccess: () {
+        _fetchFavorites();
+      });
       return;
     }
 
@@ -299,11 +301,13 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     setState(() => _isFeedsLoading = true);
     try {
       final client = SupabaseService.instance.client;
+      final thirtyDaysAgoIso = DateTime.now().subtract(const Duration(days: 30)).toUtc().toIso8601String();
       final staffResponse = await client
           .from('listings')
-          .select('*, profiles:seller_id(username, avatar_url)')
+          .select('*, profiles!inner(username, avatar_url, last_seen_at)')
           .eq('is_sold', false)
           .eq('is_staff_pick', true)
+          .gte('profiles.last_seen_at', thirtyDaysAgoIso)
           .order('created_at', ascending: false)
           .limit(10);
       
@@ -347,18 +351,14 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
       final int startRange = _page * _pageSize;
       final int endRange = startRange + _pageSize - 1;
       
-      // Fetch only unsold listings (reserved items stay visible for waitlist feature)
-      var query = client
-          .from('listings')
-          .select('*, profiles:seller_id(username, avatar_url)')
-          .eq('is_sold', false);
-
-      if (_selectedMediaType != 'All') {
-        query = query.eq('media_type', _selectedMediaType);
-      }
-
-      final response = await query
-          .order('created_at', ascending: false)
+      final response = await client
+          .rpc(
+            'get_personalized_feed',
+            params: {
+              'filter_media_type': _selectedMediaType,
+            },
+          )
+          .select('*, profiles!inner(username, avatar_url, last_seen_at)')
           .range(startRange, endRange);
           
       final fetchedListings = List<Map<String, dynamic>>.from(response);
@@ -609,16 +609,16 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                 ),
               ],
 
-              // Fresh Arrivals Section Title
+              // Personalized Feed Section Title
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.disc, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
+                      Icon(LucideIcons.sparkles, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
                       const SizedBox(width: 8),
                       const Text(
-                        'FRESH ARRIVALS',
+                        'FOR YOU',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
                       ),
                     ],
@@ -633,8 +633,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 48.0),
                     child: EmptyStateView(
-                      title: 'No new drops yet',
-                      message: 'Check back later or adjust your filters.',
+                      title: 'Your feed is empty',
+                      message: 'Try following some sellers or adjusting your filters.',
                     ),
                   ),
                 )

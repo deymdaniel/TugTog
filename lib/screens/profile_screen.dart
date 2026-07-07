@@ -131,6 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
         if (mounted) {
           setState(() {});
+          _updateTabControllerIfNeeded();
           if (data.session != null) {
             _fetchProfileData();
           } else {
@@ -147,6 +148,29 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     _fetchProfileData();
     _setupListingUpdatesSubscription();
     _setupNavigationSubscription();
+  }
+
+  void _updateTabControllerIfNeeded() {
+    final expectedLength = _isSelf ? 3 : 2;
+    if (_tabController.length != expectedLength) {
+      _tabController.dispose();
+      _tabController = TabController(length: expectedLength, vsync: this, initialIndex: 0);
+      _tabController.addListener(() {
+        if (!_tabController.indexIsChanging && mounted) {
+          setState(() {});
+          _fetchActiveTabIfNeeded();
+        }
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.userId != oldWidget.userId || widget.currentUserIdOverride != oldWidget.currentUserIdOverride) {
+      _updateTabControllerIfNeeded();
+      _fetchProfileData();
+    }
   }
 
   @override
@@ -340,8 +364,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     final client = SupabaseService.instance.client;
     final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
-    if (currentUserId == null) return;
     final targetUserId = widget.userId ?? currentUserId;
+    if (targetUserId == null) return;
     
     final start = _activePage * 20;
     final end = start + 19;
@@ -394,8 +418,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     final client = SupabaseService.instance.client;
     final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
-    if (currentUserId == null) return;
     final targetUserId = widget.userId ?? currentUserId;
+    if (targetUserId == null) return;
     
     final start = _soldPage * 20;
     final end = start + 19;
@@ -571,7 +595,12 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
-    if (currentUserId == null) return;
+    if (currentUserId == null) {
+      AuthBottomSheet.show(context, onSuccess: () {
+        _fetchProfileData();
+      });
+      return;
+    }
 
     if (sellerId != null && sellerId == currentUserId) {
       AppSnackBar.show(
@@ -666,9 +695,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   Future<void> _fetchProfileData() async {
     final client = SupabaseService.instance.client;
     final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
-    if (currentUserId == null) return;
-
     final targetUserId = widget.userId ?? currentUserId;
+    if (targetUserId == null) return;
 
     if (mounted && !_hasFetched) {
       setState(() {
@@ -708,7 +736,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     } catch (_) {}
 
     // Check if following target user
-    if (!_isSelf) {
+    if (!_isSelf && currentUserId != null) {
       try {
         final bool isFollowing;
         if (widget.followCheckOverride != null) {
@@ -791,7 +819,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   Future<void> _toggleFollow() async {
     final client = SupabaseService.instance.client;
     final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
-    if (currentUserId == null || _isSelf) return;
+    if (_isSelf) return;
+
+    if (currentUserId == null) {
+      AuthBottomSheet.show(context, onSuccess: () {
+        _fetchProfileData();
+      });
+      return;
+    }
 
     final targetUserId = widget.userId!;
     final wasFollowing = _isFollowing;
@@ -891,6 +926,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                   ? CachedNetworkImage(
                       imageUrl: avatarUrl,
                       fit: BoxFit.cover,
+                      memCacheWidth: 120,
+                      memCacheHeight: 120,
                       placeholder: (context, url) => const CircularProgressIndicator(),
                       errorWidget: (context, url, err) => _buildInitialsLabel(username),
                     )
@@ -1020,9 +1057,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    final targetUserId = widget.userId ?? currentUserId;
 
-    if (currentUserId != null) {
-      final targetUserId = widget.userId ?? currentUserId;
+    if (targetUserId != null) {
       final String username = _targetUsername ?? 'Collector';
       final String bio = _targetBio ?? 'Avid music collector and TugTog member.';
       final String? avatarUrl = _targetAvatarUrl;
@@ -1043,7 +1080,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             onPressed: () => Navigator.of(context).pop(),
           ) : null,
           title: Text(
-            _isSelf ? 'Profile' : '${username.toUpperCase()}\'S PROFILE', 
+            _isSelf ? 'Profile' : "$username's Profile", 
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
           ),
           actions: _isSelf ? [
@@ -1237,8 +1274,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text(
-          'PROFILE',
-          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+          'Profile',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
         ),
       ),
       body: Center(
@@ -1451,6 +1488,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                   imageUrl: resolvedCover,
                                   httpHeaders: imageHeaders,
                                   fit: BoxFit.cover,
+                                  memCacheWidth: 150,
+                                  memCacheHeight: 150,
                                   errorWidget: (context, url, err) => SvgPicture.asset(
                                     mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
                                     width: 30,

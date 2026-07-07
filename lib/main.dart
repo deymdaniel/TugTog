@@ -30,10 +30,11 @@ void main() async {
     ScanDraftsService.instance.initialize(),
   ]);
 
-  // Sync subscription status on launch
-  try {
-    await RevenueCatService.instance.checkAndSyncProStatus();
-  } catch (_) {}
+  // Sync subscription status on launch asynchronously to avoid blocking the main thread
+  unawaited(RevenueCatService.instance.checkAndSyncProStatus().catchError((e) {
+    debugPrint('Background subscription sync failed: $e');
+    return false;
+  }));
 
   // Pre-cache core SVG assets
   try {

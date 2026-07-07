@@ -70,9 +70,13 @@ class OrderSummaryPanel extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                           image: coverUrl != null
                               ? DecorationImage(
-                                  image: CachedNetworkImageProvider(
-                                    coverUrl,
-                                    headers: SupabaseService.instance.authHeaders,
+                                  image: ResizeImage(
+                                    CachedNetworkImageProvider(
+                                      coverUrl,
+                                      headers: SupabaseService.instance.authHeaders,
+                                    ),
+                                    width: 96,
+                                    height: 96,
                                   ),
                                   fit: BoxFit.cover,
                                 )

@@ -66,7 +66,11 @@ class MetadataEngineService {
   Future<void> initialize() async {
     if (isInitialized) return;
 
-    _queueBox = await Hive.openBox<String>('metadata_queue');
+    if (Hive.isBoxOpen('metadata_queue')) {
+      _queueBox = Hive.box<String>('metadata_queue');
+    } else {
+      _queueBox = await Hive.openBox<String>('metadata_queue');
+    }
     _receivePort = ReceivePort();
     final completer = Completer<void>();
 

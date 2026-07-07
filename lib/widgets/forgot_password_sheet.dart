@@ -38,6 +38,8 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
   bool _isVerifyingOtp = false;
   bool _otpSent = false;
   String? _errorMessage;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   @override
   void initState() {
@@ -150,10 +152,11 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
             child: Form(
               key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   Center(
                     child: Container(
                       width: 40,
@@ -200,6 +203,11 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       style: const TextStyle(fontSize: 14),
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      onFieldSubmitted: (_) {
+                        _handleRequestOtp();
+                      },
                       decoration: InputDecoration(
                         labelText: 'EMAIL ADDRESS',
                         labelStyle: TextStyle(
@@ -238,6 +246,8 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                       keyboardType: TextInputType.number,
                       style: const TextStyle(fontSize: 14, letterSpacing: 4.0),
                       maxLength: 6,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.oneTimeCode],
                       decoration: InputDecoration(
                         labelText: '6-DIGIT CODE',
                         labelStyle: TextStyle(
@@ -274,8 +284,10 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _newPasswordController,
-                      obscureText: true,
+                      obscureText: _obscurePassword,
                       style: const TextStyle(fontSize: 14),
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.newPassword],
                       decoration: InputDecoration(
                         labelText: 'NEW PASSWORD',
                         labelStyle: TextStyle(
@@ -284,6 +296,18 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                           fontSize: 12,
                         ),
                         prefixIcon: const Icon(LucideIcons.lock, size: 18),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
+                            size: 18,
+                            color: isDark ? Colors.white54 : Colors.black54,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
@@ -301,13 +325,26 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
-                      validator: (val) => val == null || val.length < 8 ? 'Password must be at least 8 characters' : null,
+                      validator: (val) {
+                        if (val == null || val.length < 8) {
+                          return 'Password must be at least 8 characters';
+                        }
+                        if (!RegExp(r'[a-zA-Z]').hasMatch(val) || !RegExp(r'[0-9]').hasMatch(val)) {
+                          return 'Password must contain both letters and numbers';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _confirmNewPasswordController,
-                      obscureText: true,
+                      obscureText: _obscureConfirmPassword,
                       style: const TextStyle(fontSize: 14),
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.newPassword],
+                      onFieldSubmitted: (_) {
+                        _handleVerifyAndReset();
+                      },
                       decoration: InputDecoration(
                         labelText: 'CONFIRM NEW PASSWORD',
                         labelStyle: TextStyle(
@@ -316,6 +353,18 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                           fontSize: 12,
                         ),
                         prefixIcon: const Icon(LucideIcons.lock, size: 18),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureConfirmPassword ? LucideIcons.eyeOff : LucideIcons.eye,
+                            size: 18,
+                            color: isDark ? Colors.white54 : Colors.black54,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscureConfirmPassword = !_obscureConfirmPassword;
+                            });
+                          },
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
@@ -395,6 +444,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 ],
               ),
             ),
+          ),
           ),
         ),
       ),

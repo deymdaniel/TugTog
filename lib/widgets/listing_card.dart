@@ -52,24 +52,11 @@ class ListingCard extends StatelessWidget {
     if (grade.contains('(') && grade.contains(')')) {
       grade = grade.split('(').last.replaceAll(')', '').trim();
     }
-    final gradingMethod = listing['grading_method'] as String?;
-    final doesSkip = listing['does_skip'] as bool?;
     
     final profiles = listing['profiles'] as Map?;
     final sellerName = profiles != null ? (profiles['username'] as String? ?? 'seller') : 'seller';
     
     final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
-
-    if (coverUrl != null && !isSold) {
-      precacheImage(
-        CachedNetworkImageProvider(
-          coverUrl,
-          headers: imageHeaders,
-          cacheKey: coverUrl,
-        ),
-        context,
-      );
-    }
 
     return InteractiveCard(
       onTap: onTap,
@@ -243,14 +230,15 @@ class ListingCard extends StatelessWidget {
                     Row(
                       children: [
                         _buildMicroBadge(grade, isDark, primary: true),
-                        if (gradingMethod == 'Visual Grade Only' || (gradingMethod == 'Play-Tested' && doesSkip == null)) ...[
-                          const SizedBox(width: 4),
-                          _buildMicroBadge(gradingMethod == 'Play-Tested' ? 'Play-Tested' : 'Visual Grade', isDark, primary: false),
-                        ],
-                        if (doesSkip != null) ...[
-                          const SizedBox(width: 4),
-                          _buildMicroBadge(doesSkip ? 'Skips' : 'No Skips', isDark, color: doesSkip ? Colors.redAccent : Colors.green),
-                        ],
+                        const SizedBox(width: 6),
+                        Text(
+                          _formatListingAge(listing['created_at']),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -311,6 +299,31 @@ class ListingCard extends StatelessWidget {
         style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
       ),
     );
+  }
+
+  String _formatListingAge(String? createdAtStr) {
+    if (createdAtStr == null) return 'Recently';
+    try {
+      final createdAt = DateTime.parse(createdAtStr).toLocal();
+      final difference = DateTime.now().difference(createdAt);
+      if (difference.inDays >= 365) {
+        final years = (difference.inDays / 365).floor();
+        return '${years}y ago';
+      } else if (difference.inDays >= 30) {
+        final months = (difference.inDays / 30).floor();
+        return '${months}mo ago';
+      } else if (difference.inDays >= 1) {
+        return '${difference.inDays}d ago';
+      } else if (difference.inHours >= 1) {
+        return '${difference.inHours}h ago';
+      } else if (difference.inMinutes >= 1) {
+        return '${difference.inMinutes}m ago';
+      } else {
+        return 'Just now';
+      }
+    } catch (_) {
+      return 'Recently';
+    }
   }
 }
 

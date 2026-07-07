@@ -61,6 +61,34 @@ class SupabaseService {
       url: resolvedUrl,
       anonKey: envAnonKey,
     );
+
+    // Update last_seen_at when the app launches if a session exists
+    if (client.auth.currentSession != null) {
+      unawaited(updateLastSeen());
+    }
+
+    // Update last_seen_at on auth state transitions
+    client.auth.onAuthStateChange.listen((data) {
+      final event = data.event;
+      if (event == AuthChangeEvent.signedIn ||
+          event == AuthChangeEvent.tokenRefreshed ||
+          event == AuthChangeEvent.initialSession) {
+        unawaited(updateLastSeen());
+      }
+    });
+  }
+
+  Future<void> updateLastSeen() async {
+    final currentUserId = client.auth.currentUser?.id;
+    if (currentUserId == null) return;
+    try {
+      await client
+          .from('profiles')
+          .update({'last_seen_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('id', currentUserId);
+    } catch (e) {
+      debugPrint('Failed to update last_seen_at: $e');
+    }
   }
 
   /// Formats image URLs. Routes Discogs images through our secure edge function proxy.

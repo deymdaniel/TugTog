@@ -232,8 +232,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           title: const Text(
-            'INBOX',
-            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+            'Inbox',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
           ),
         ),
         body: Center(
@@ -360,7 +360,11 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                     ),
                                     image: coverUrl != null 
                                       ? DecorationImage(
-                                          image: CachedNetworkImageProvider(coverUrl),
+                                          image: ResizeImage(
+                                            CachedNetworkImageProvider(coverUrl),
+                                            width: 112,
+                                            height: 112,
+                                          ),
                                           fit: BoxFit.cover,
                                         )
                                       : null,
@@ -382,7 +386,11 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                       radius: 14,
                                       backgroundColor: isDark ? Colors.white24 : Colors.black26,
                                       backgroundImage: avatarUrl != null 
-                                          ? CachedNetworkImageProvider(avatarUrl) 
+                                          ? ResizeImage(
+                                              CachedNetworkImageProvider(avatarUrl),
+                                              width: 56,
+                                              height: 56,
+                                            )
                                           : null,
                                       child: avatarUrl == null 
                                           ? const Icon(LucideIcons.user, size: 14, color: Colors.white) 

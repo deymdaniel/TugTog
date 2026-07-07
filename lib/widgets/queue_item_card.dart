@@ -43,7 +43,8 @@ class QueueItemCard extends StatefulWidget {
 }
 
 class _QueueItemCardState extends State<QueueItemCard> {
-  double _swipeProgress = 0.0;
+  double _dismissProgress = 0.0;
+  bool _dismissThresholdReached = false;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +76,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
 
     final coverUrl = result['cover_image'] as String?;
 
-    final String rawCondition = widget.item['condition'] ?? 'No Cond';
+    final String rawCondition = widget.item['condition'] ?? 'Grade';
     final String compactCondition = rawCondition.contains('(')
         ? rawCondition.split('(').last.replaceAll(')', '').trim()
         : rawCondition;
@@ -101,7 +102,12 @@ class _QueueItemCardState extends State<QueueItemCard> {
         padding: EdgeInsets.all(widget.isSelected ? 11 : 12),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            bottomLeft: const Radius.circular(16),
+            topRight: Radius.circular((16.0 * (1.0 - _dismissProgress * 20)).clamp(0.0, 16.0)),
+            bottomRight: Radius.circular((16.0 * (1.0 - _dismissProgress * 20)).clamp(0.0, 16.0)),
+          ),
           border: Border.all(color: borderColor, width: widget.isSelected ? 2 : 1),
         ),
         child: Row(
@@ -147,6 +153,8 @@ class _QueueItemCardState extends State<QueueItemCard> {
                               File(widget.item['custom_image']),
                               width: 60,
                               height: 60,
+                              cacheWidth: 120,
+                              cacheHeight: 120,
                               fit: BoxFit.cover,
                             )
                           : (coverUrl != null
@@ -155,6 +163,8 @@ class _QueueItemCardState extends State<QueueItemCard> {
                                   headers: SupabaseService.instance.authHeaders,
                                   width: 60,
                                   height: 60,
+                                  cacheWidth: 120,
+                                  cacheHeight: 120,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Container(
                                     width: 60,
@@ -291,7 +301,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    widget.item['price'] != null ? '₱${widget.item['price']}' : 'No Price',
+                                    widget.item['price'] != null ? '₱${widget.item['price']}' : 'Price',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: widget.item['price'] != null
@@ -332,7 +342,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    widget.item['condition'] != null ? compactCondition : 'No Cond',
+                                    widget.item['condition'] != null ? compactCondition : 'Grade',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: widget.item['condition'] != null
@@ -423,53 +433,64 @@ class _QueueItemCardState extends State<QueueItemCard> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final cardWidth = constraints.maxWidth;
-          final cardRight = cardWidth * (1.0 - _swipeProgress);
-
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: ClipPath(
-                  clipper: SwipeBackgroundClipper(cardRight: cardRight),
-                  child: Container(
-                    padding: const EdgeInsets.only(right: 24),
-                    alignment: Alignment.centerRight,
-                    decoration: const BoxDecoration(
-                      color: Colors.redAccent,
-                      borderRadius: BorderRadius.only(
-                        topRight: Radius.circular(16),
-                        bottomRight: Radius.circular(16),
-                      ),
-                    ),
-                    child: const Icon(
-                      LucideIcons.trash2,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ),
-              Dismissible(
-                key: Key(widget.item['id']?.toString() ?? UniqueKey().toString()),
-                direction: DismissDirection.endToStart,
-                background: const SizedBox.shrink(),
-                onUpdate: (details) {
-                  setState(() {
-                    _swipeProgress = details.progress;
-                  });
-                },
-                onDismissed: (_) {
-                  HapticFeedback.mediumImpact();
-                  widget.onDelete();
-                },
-                child: cardWidget,
-              ),
-            ],
-          );
+      child: Dismissible(
+        key: Key(widget.item['id']?.toString() ?? UniqueKey().toString()),
+        direction: DismissDirection.endToStart,
+        background: const SizedBox.shrink(),
+        onUpdate: (details) {
+          if (details.reached != _dismissThresholdReached) {
+            setState(() {
+              _dismissThresholdReached = details.reached;
+            });
+            if (details.reached) {
+              HapticFeedback.mediumImpact();
+            } else {
+              HapticFeedback.lightImpact();
+            }
+          }
+          setState(() {
+            _dismissProgress = details.progress;
+          });
         },
+        secondaryBackground: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 24),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.redAccent.withValues(alpha: 0.4),
+                Colors.redAccent.withValues(alpha: 0.95),
+              ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Colors.redAccent.withValues(alpha: 0.3),
+              width: 1,
+            ),
+          ),
+          child: AnimatedScale(
+            scale: _dismissThresholdReached ? 1.25 : 1.0,
+            duration: const Duration(milliseconds: 150),
+            child: AnimatedRotation(
+              turns: _dismissThresholdReached ? -0.05 : 0.0,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(
+                LucideIcons.trash2,
+                color: _dismissThresholdReached ? Colors.white : Colors.white.withValues(alpha: 0.7),
+                size: 24,
+              ),
+            ),
+          ),
+        ),
+        onDismissed: (_) {
+          widget.onDelete();
+        },
+        child: Opacity(
+          opacity: (1.0 - _dismissProgress).clamp(0.1, 1.0),
+          child: cardWidget,
+        ),
       ),
     );
   }
@@ -620,38 +641,3 @@ class FailedPlaceholder extends StatelessWidget {
   }
 }
 
-class SwipeBackgroundClipper extends CustomClipper<Path> {
-  final double cardRight;
-  final double borderRadius;
-  SwipeBackgroundClipper({required this.cardRight, this.borderRadius = 16.0});
-
-  @override
-  Path getClip(Size size) {
-    final path = Path();
-    final r = borderRadius;
-    if (cardRight >= size.width) {
-      return path;
-    }
-
-    path.moveTo(cardRight, r);
-    path.arcToPoint(
-      Offset(cardRight - r, 0),
-      radius: Radius.circular(r),
-      clockwise: false,
-    );
-    path.lineTo(size.width, 0);
-    path.lineTo(size.width, size.height);
-    path.lineTo(cardRight - r, size.height);
-    path.arcToPoint(
-      Offset(cardRight, size.height - r),
-      radius: Radius.circular(r),
-      clockwise: false,
-    );
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant SwipeBackgroundClipper oldClipper) =>
-      oldClipper.cardRight != cardRight || oldClipper.borderRadius != borderRadius;
-}

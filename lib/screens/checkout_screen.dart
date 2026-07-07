@@ -9,6 +9,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
@@ -568,10 +569,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: coverUrl != null
-                            ? Image.network(
-                                coverUrl,
+                            ? CachedNetworkImage(
+                                imageUrl: coverUrl,
+                                httpHeaders: SupabaseService.instance.authHeaders,
                                 fit: BoxFit.cover,
-                                errorBuilder: (c, e, s) => SvgPicture.asset(
+                                memCacheWidth: 150,
+                                memCacheHeight: 150,
+                                placeholder: (c, u) => Container(
+                                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.5,
+                                        color: isDark ? Colors.white24 : Colors.black12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                errorWidget: (c, u, e) => SvgPicture.asset(
                                   _listingData['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
                                   width: 32,
                                   height: 32,

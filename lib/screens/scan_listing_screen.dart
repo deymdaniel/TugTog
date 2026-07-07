@@ -39,14 +39,14 @@ class ScanListingScreen extends StatefulWidget {
       if (customImages != null && customImages.isNotEmpty) {
         final path = customImages.first as String;
         img = path.startsWith('http')
-            ? Image.network(path, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover)
-            : Image.file(File(path), fit: BoxFit.cover);
+            ? Image.network(path, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100)
+            : Image.file(File(path), fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100);
       } else if (customImage != null) {
         img = customImage.startsWith('http')
-            ? Image.network(customImage, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover)
-            : Image.file(File(customImage), fit: BoxFit.cover);
+            ? Image.network(customImage, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100)
+            : Image.file(File(customImage), fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100);
       } else if (coverUrl != null && coverUrl.isNotEmpty) {
-        img = Image.network(coverUrl, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover);
+        img = Image.network(coverUrl, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100);
       } else {
         img = Container(
           color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
@@ -149,10 +149,12 @@ class ScanListingScreen extends StatefulWidget {
   }
 }
 
-class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin {
+class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final MobileScannerController _scannerController = MobileScannerController(
+    formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA, BarcodeFormat.upcE],
     detectionSpeed: DetectionSpeed.normal,
-    detectionTimeoutMs: 150,
+    detectionTimeoutMs: 250,
+    cameraResolution: const Size(1280, 720),
   );
   final TextEditingController _manualController = TextEditingController();
   final DraggableScrollableController _sheetController =
@@ -173,6 +175,40 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   String? _pendingBarcode;
   int _pendingCount = 0;
 
+  bool _isScannerRunning = true;
+
+  Future<void> _startScanner() async {
+    if (_isScannerRunning) return;
+    try {
+      _isScannerRunning = true;
+      _startLaser();
+      await _scannerController.start();
+    } catch (e) {
+      debugPrint('Error starting scanner: $e');
+    }
+  }
+
+  Future<void> _stopScanner() async {
+    if (!_isScannerRunning) return;
+    try {
+      _isScannerRunning = false;
+      _stopLaser();
+      await _scannerController.stop();
+    } catch (e) {
+      debugPrint('Error stopping scanner: $e');
+    }
+  }
+
+  void _startLaser() {
+    if (!_laserController.isAnimating) {
+      _laserController.repeat(reverse: true);
+    }
+  }
+
+  void _stopLaser() {
+    _laserController.stop();
+  }
+
   ScanDefaults? _scanDefaults;
   final Set<int> _selectedIndexes = {};
 
@@ -184,6 +220,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   bool _isPro = false;
   bool _isDirty = false;
+  bool _allowPop = false;
 
   int get totalItems => _queuedItems.length + _manualItems.length;
 
@@ -209,7 +246,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   void initState() {
     super.initState();
     _checkProStatus();
-    _scannerController.start();
+    _startScanner();
     _resultsSubscription = MetadataEngineService.instance.results.listen(
       _handleSearchResult,
     );
@@ -217,7 +254,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     _laserController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
+    );
+    _startLaser();
+    WidgetsBinding.instance.addObserver(this);
 
     // Crash recovery check: if session exists, migrate it to drafts immediately
     final active = ScanDraftsService.instance.loadActiveSession();
@@ -247,10 +286,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     _isDirty = false;
   }
 
-  void _autoSave() {
+  void _autoSave({bool markDirty = true}) {
     if (totalItems == 0) {
       _activeDraftId = null;
       _activeDraftName = null;
+    }
+    if (markDirty) {
+      _isDirty = true;
     }
     ScanDraftsService.instance.saveActiveSession(
       _queuedItems,
@@ -282,6 +324,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   Future<void> _showPaywall() async {
     HapticFeedback.heavyImpact();
+    _stopScanner();
     final result = await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const PremiumPaywallScreen()),
@@ -289,10 +332,23 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     if (result == true) {
       _checkProStatus();
     }
+    _startScanner();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _stopScanner();
+    } else if (state == AppLifecycleState.resumed) {
+      if (_sheetController.isAttached && _sheetController.size <= 0.55 && !_isScannerPaused) {
+        _startScanner();
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _resultsSubscription?.cancel();
     _scannerController.dispose();
     _manualController.dispose();
@@ -305,8 +361,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   void _onSheetScroll() {
     if (_sheetController.size > 0.55 && !_isScannerPaused) {
       _isScannerPaused = true;
+      _stopScanner();
     } else if (_sheetController.size <= 0.55 && _isScannerPaused) {
       _isScannerPaused = false;
+      _startScanner();
     }
   }
 
@@ -618,14 +676,14 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       return;
     }
     HapticFeedback.selectionClick();
-    _scannerController.stop();
+    _stopScanner();
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const InAppCameraScreen(maxPhotos: 1),
       ),
     );
-    _scannerController.start();
+    _startScanner();
 
     if (result != null && result is List<XFile> && result.isNotEmpty) {
       setState(() {
@@ -926,12 +984,119 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     return true;
   }
 
+  Future<bool> _handleExitWarning() async {
+    final hasUnsavedSession = _activeDraftId == null && totalItems > 0;
+    final hasModifiedDraft = _activeDraftId != null && _isDirty;
+
+    if (!hasUnsavedSession && !hasModifiedDraft) {
+      return true; // Safe to exit
+    }
+
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            hasModifiedDraft ? 'Unsaved Changes' : 'Unsaved Queue',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+          ),
+          content: Text(
+            hasModifiedDraft
+                ? 'Would you like to save changes to "${_activeDraftName}" before leaving?'
+                : 'Would you like to save this scanning queue as a draft before leaving?',
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white60 : Colors.black54,
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'cancel'),
+              style: TextButton.styleFrom(
+                foregroundColor: isDark ? Colors.white54 : Colors.black54,
+              ),
+              child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'discard'),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+              ),
+              child: const Text('DISCARD', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'save'),
+              style: TextButton.styleFrom(
+                foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+              ),
+              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result == 'save') {
+      setState(() => _isLoading = true);
+      if (hasModifiedDraft) {
+        await ScanDraftsService.instance.updateDraft(_activeDraftId!, _queuedItems, _manualItems);
+      } else {
+        final nextName = _generateNextDraftName();
+        await ScanDraftsService.instance.saveDraft(nextName, _queuedItems, _manualItems);
+      }
+      await ScanDraftsService.instance.clearActiveSession();
+      setState(() {
+        _queuedItems.clear();
+        _manualItems.clear();
+        _activeDraftId = null;
+        _activeDraftName = null;
+        _isDirty = false;
+        _isLoading = false;
+      });
+      return true;
+    } else if (result == 'discard') {
+      await ScanDraftsService.instance.clearActiveSession();
+      setState(() {
+        _queuedItems.clear();
+        _manualItems.clear();
+        _activeDraftId = null;
+        _activeDraftName = null;
+        _isDirty = false;
+      });
+      return true;
+    }
+
+    return false; // Do not exit (Cancel tapped)
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _handleExitWarning();
+        if (shouldPop && context.mounted) {
+          setState(() {
+            _allowPop = true;
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) {
+              Navigator.of(context).pop();
+            }
+          });
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.black, // Dark behind camera
       body: Stack(
         children: [
@@ -1177,7 +1342,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     child: GestureDetector(
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        Navigator.pop(context);
+                        Navigator.maybePop(context);
                       },
                       child: Container(
                         padding: const EdgeInsets.all(10),
@@ -1215,9 +1380,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                     child: GestureDetector(
-                      onTap: () {
+                      onTap: () async {
                         HapticFeedback.lightImpact();
-                        _showDraftsSheet();
+                        _stopScanner();
+                        await _showDraftsSheet();
+                        if (_sheetController.isAttached && _sheetController.size <= 0.55) {
+                          _startScanner();
+                        }
                       },
                       child: Container(
                         padding: const EdgeInsets.all(10),
@@ -1249,7 +1418,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           _showPaywall();
                           return;
                         }
-                        _scannerController.stop();
+                        _stopScanner();
                         final result = await showModalBottomSheet<ScanDefaults>(
                           context: context,
                           isScrollControlled: true,
@@ -1258,7 +1427,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             initialDefaults: _scanDefaults,
                           ),
                         );
-                        _scannerController.start();
+                        _startScanner();
                         if (result != null) {
                           setState(() {
                             _scanDefaults = result;
@@ -1332,43 +1501,46 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                         ),
                       ],
                     ),
-                child: ListView(
+                child: CustomScrollView(
                   controller: scrollController,
                   physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.only(top: 12, bottom: 40),
-                  children: [
-                    // Drag Handle
-                    GestureDetector(
-                      onTap: () {
-                        if (_sheetController.isAttached) {
-                          if (_sheetController.size < 0.88) {
-                            _sheetController.animateTo(0.88, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
-                          } else {
-                            _collapseSheet();
-                          }
-                        }
-                      },
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.only(top: 8, bottom: 24),
-                        child: Center(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: GestureDetector(
+                          onTap: () {
+                            if (_sheetController.isAttached) {
+                              if (_sheetController.size < 0.88) {
+                                _sheetController.animateTo(0.88, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+                              } else {
+                                _collapseSheet();
+                              }
+                            }
+                          },
+                          behavior: HitTestBehavior.opaque,
                           child: Container(
-                            width: 40,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white30 : Colors.black26,
-                              borderRadius: BorderRadius.circular(10),
+                            padding: const EdgeInsets.only(top: 8, bottom: 24),
+                            child: Center(
+                              child: Container(
+                                width: 40,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.white30 : Colors.black26,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                           // Manual Add Section
                           const Text(
                             'MANUAL ADD',
@@ -1445,7 +1617,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 height: 52,
                                 child: BouncingButton(
                                   onPressed: () {
-                                    _scannerController.stop();
+                                    _stopScanner();
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
@@ -1477,7 +1649,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           _autoSave();
                                         });
                                       }
-                                      _scannerController.start();
+                                      _startScanner();
                                     });
                                   },
                                   backgroundColor: isDark
@@ -1523,10 +1695,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             ],
                           ),
                           const SizedBox(height: 8),
+                          ],
+                        ),
+                      ),
+                    ),
 
-                          if (_queuedItems.isEmpty)
-                            Center(
-                              child: Padding(
+                    if (_queuedItems.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Center(
+                            child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 40,
                                 ),
@@ -1551,14 +1730,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   ],
                                 ),
                               ),
-                            )
-                          else
-                            ListView.builder(
-                              padding: EdgeInsets.zero,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _queuedItems.length,
-                              itemBuilder: (context, index) {
+                            ),
+                          ),
+                        )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        sliver: SliverList.builder(
+                          itemCount: _queuedItems.length,
+                          itemBuilder: (context, index) {
                                 final item = _queuedItems[index];
                                 final data = item['data'] ?? {};
 
@@ -1602,15 +1782,38 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   onConditionTapped: () => _editCondition(index, item['condition']),
                                   onPhotoTapped: () => _editPhoto(index),
                                   onDelete: () {
+                                    final deletedItem = _queuedItems[index];
+                                    final wasSelected = _selectedIndexes.contains(index);
+                                    final title = deletedItem['title'] ?? (deletedItem['data']?['results']?.isNotEmpty == true 
+                                        ? deletedItem['data']['results'][0]['title'] 
+                                        : 'Album');
+                                    
                                     setState(() {
                                       _queuedItems.removeAt(index);
                                       _selectedIndexes.remove(index);
                                       _autoSave();
                                     });
+
+                                    bool undone = false;
+                                    AppSnackBar.show(
+                                      context,
+                                      message: 'Deleted "$title"',
+                                      actionLabel: 'Undo',
+                                      onActionPressed: () {
+                                        if (undone) return;
+                                        undone = true;
+                                        setState(() {
+                                          _queuedItems.insert(index, deletedItem);
+                                          if (wasSelected) {
+                                            _selectedIndexes.add(index);
+                                          }
+                                          _autoSave();
+                                        });
+                                      },
+                                    );
                                   },
                                   onTap: () {
-                                    // Complete listing process
-                                    _scannerController.stop();
+                                    _stopScanner();
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
@@ -1657,17 +1860,24 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                         }
                                       }
                                       if (_sheetController.size <= 0.55) {
-                                        _scannerController.start();
+                                        _startScanner();
                                       }
                                     });
                                   },
                                 );
                               },
                             ),
+                      ),
 
-                          const SizedBox(height: 32),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 32),
 
-                          // Manually Added Queue Section
+                            // Manually Added Queue Section
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -1692,10 +1902,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             ],
                           ),
                           const SizedBox(height: 8),
+                          ],
+                        ),
+                      ),
+                    ),
 
-                          if (_manualItems.isEmpty)
-                            Center(
-                              child: Padding(
+                    if (_manualItems.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Center(
+                            child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 20,
                                 ),
@@ -1708,14 +1925,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   ),
                                 ),
                               ),
-                            )
-                          else
-                            ListView.builder(
-                              padding: EdgeInsets.zero,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _manualItems.length,
-                              itemBuilder: (context, index) {
+                            ),
+                          ),
+                        )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        sliver: SliverList.builder(
+                          itemCount: _manualItems.length,
+                          itemBuilder: (context, index) {
                                 final item = _manualItems[index];
                                 final bool isInvalid =
                                     _showValidationErrors &&
@@ -1726,7 +1944,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: InteractiveCard(
                                     onTap: () {
-                                      _scannerController.stop();
+                                      _stopScanner();
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
@@ -1771,7 +1989,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           }
                                         }
                                         if (_sheetController.size <= 0.55) {
-                                          _scannerController.start();
+                                          _startScanner();
                                         }
                                       });
                                     },
@@ -1877,10 +2095,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 );
                               },
                             ),
+                      ),
 
-                          const SizedBox(height: 20),
-                          if (_queuedItems.isNotEmpty ||
-                              _manualItems.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 20),
+                            if (_queuedItems.isNotEmpty ||
+                                _manualItems.isNotEmpty)
                             BouncingButton(
                               onPressed: _isLoading
                                   ? null
@@ -1938,6 +2163,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                         ],
                       ),
                     ),
+                  ),
                   ],
                 ),
               ),
@@ -1955,6 +2181,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             onDelete: _batchDelete,
           ),
         ],
+      ),
       ),
     );
   }
@@ -2091,8 +2318,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     }
   }
 
-  void _showDraftsSheet() {
-    showModalBottomSheet(
+  Future<void> _showDraftsSheet() {
+    return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -2405,92 +2632,21 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
 
   void _loadDraft(Map<String, dynamic> draft) {
-    final draftQueued = (draft['queued_items'] as List?)?.cast<Map>() ?? [];
-    final draftManual = (draft['manual_items'] as List?)?.cast<Map>() ?? [];
-
-    final parsedQueued = draftQueued.map((e) => Map<String, dynamic>.from(e)).toList();
-    final parsedManual = draftManual.map((e) => Map<String, dynamic>.from(e)).toList();
-
-    if (totalItems > 0) {
-      showDialog(
-        context: context,
-        builder: (context) {
-          final theme = Theme.of(context);
-          final isDark = theme.brightness == Brightness.dark;
-          return AlertDialog(
-            backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text(
-              'Load Draft Batch', 
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-            ),
-            content: Text(
-              'Your scanning queue is not empty. Would you like to merge this draft into your current queue, or overwrite it? (Overwriting discards current items).',
-              style: TextStyle(
-                fontSize: 14, 
-                color: isDark ? Colors.white70 : Colors.black87,
-                height: 1.4,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: isDark ? Colors.white54 : Colors.black54,
-                ),
-                child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'overwrite'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.redAccent,
-                ),
-                child: const Text('OVERWRITE', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'merge'),
-                style: TextButton.styleFrom(
-                  foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                ),
-                child: const Text('MERGE', style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            ],
-          );
-        },
-      ).then((action) {
-        if (!mounted) return;
-        if (action == 'merge') {
-          setState(() {
-            _queuedItems.addAll(parsedQueued);
-            _manualItems.addAll(parsedManual);
-            _activeDraftId ??= draft['id'];
-            _activeDraftName ??= draft['name'];
-            _autoSave();
-          });
-          _checkStaleDraft(draft);
-        } else if (action == 'overwrite') {
-          setState(() {
-            _queuedItems.clear();
-            _manualItems.clear();
-            _queuedItems.addAll(parsedQueued);
-            _manualItems.addAll(parsedManual);
-            _activeDraftId = draft['id'];
-            _activeDraftName = draft['name'];
-            _autoSave();
-          });
-          _checkStaleDraft(draft);
-        }
-      });
-    } else {
-      setState(() {
-        _queuedItems.addAll(parsedQueued);
-        _manualItems.addAll(parsedManual);
-        _activeDraftId = draft['id'];
-        _activeDraftName = draft['name'];
-        _autoSave();
-      });
-      _checkStaleDraft(draft);
-    }
+    setState(() {
+      _queuedItems.clear();
+      _queuedItems.addAll(
+        ((draft['queued_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? []),
+      );
+      _manualItems.clear();
+      _manualItems.addAll(
+        ((draft['manual_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? []),
+      );
+      _activeDraftId = draft['id'];
+      _activeDraftName = draft['name'];
+      _isDirty = false;
+    });
+    _autoSave(markDirty: false);
+    _checkStaleDraft(draft);
   }
 
   void _checkStaleDraft(Map<String, dynamic> draft) {

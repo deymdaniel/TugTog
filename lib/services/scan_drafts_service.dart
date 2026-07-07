@@ -11,7 +11,11 @@ class ScanDraftsService {
   late Box _box;
 
   Future<void> initialize() async {
-    _box = await Hive.openBox('scan_drafts');
+    if (Hive.isBoxOpen('scan_drafts')) {
+      _box = Hive.box('scan_drafts');
+    } else {
+      _box = await Hive.openBox('scan_drafts');
+    }
   }
 
   Future<String> persistDraftImage(String tempPath) async {

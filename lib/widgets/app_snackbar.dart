@@ -9,6 +9,8 @@ class AppSnackBar {
     required String message,
     bool isError = false,
     IconData? icon,
+    String? actionLabel,
+    VoidCallback? onActionPressed,
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -37,7 +39,7 @@ class AppSnackBar {
         backgroundColor: Colors.transparent,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         padding: EdgeInsets.zero,
-        duration: const Duration(seconds: 3),
+        duration: const Duration(seconds: 4), // slightly longer to allow action interaction
         content: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: BackdropFilter(
@@ -77,6 +79,23 @@ class AppSnackBar {
                       ),
                     ),
                   ),
+                  if (actionLabel != null && onActionPressed != null) ...[
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () {
+                        onActionPressed();
+                        ScaffoldMessenger.of(context).clearSnackBars();
+                      },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 0.5),
+                      ),
+                      child: Text(actionLabel.toUpperCase()),
+                    ),
+                  ],
                 ],
               ),
             ),

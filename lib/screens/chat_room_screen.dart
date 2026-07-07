@@ -184,6 +184,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                             width: 40,
                             height: 40,
                             fit: BoxFit.cover,
+                            memCacheWidth: 100,
+                            memCacheHeight: 100,
                             placeholder: (context, url) => Container(
                               width: 40,
                               height: 40,
