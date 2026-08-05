@@ -42,8 +42,8 @@ class SupabaseService {
     } else if (Platform.isAndroid) {
       return 'http://10.0.2.2:54321'; // Android emulator gateway
     } else {
-      // Fallback to host Mac IP/hostname for physical iOS devices
-      return 'http://Daniels-MacBook-Air.local:54321';
+      // Fallback to local gateway for physical iOS/Mac devices
+      return 'http://127.0.0.1:54321';
     }
   }
 

@@ -2,7 +2,7 @@
 # A custom xcrun shim to bypass the arm64e libxcrun.dylib loading issue on macOS Tahoe
 
 # Log the arguments
-echo "xcrun called with: $@" >> /Users/danielbiacan/Desktop/TugTog/xcrun_calls.log
+echo "xcrun called with: $@" >> /tmp/xcrun_calls.log
 
 SDK=""
 SHOW_SDK_PATH=false
@@ -50,7 +50,7 @@ if [ "$SHOW_SDK_PATH" = true ]; then
   if [ -z "$SDK" ]; then
     SDK="macosx"
   fi
-  echo "=> Running xcodebuild -sdk $SDK -version Path" >> /Users/danielbiacan/Desktop/TugTog/xcrun_calls.log
+  echo "=> Running xcodebuild -sdk $SDK -version Path" >> /tmp/xcrun_calls.log
   exec /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk "$SDK" -version Path
 fi
 
@@ -59,7 +59,7 @@ if [ "$SHOW_SDK_VERSION" = true ]; then
   if [ -z "$SDK" ]; then
     SDK="macosx"
   fi
-  echo "=> Running xcodebuild -sdk $SDK -version SDKVersion" >> /Users/danielbiacan/Desktop/TugTog/xcrun_calls.log
+  echo "=> Running xcodebuild -sdk $SDK -version SDKVersion" >> /tmp/xcrun_calls.log
   exec /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk "$SDK" -version SDKVersion
 fi
 
@@ -68,13 +68,13 @@ if [ "$SHOW_SDK_PLATFORM_VERSION" = true ]; then
   if [ -z "$SDK" ]; then
     SDK="macosx"
   fi
-  echo "=> Running xcodebuild -sdk $SDK -version PlatformVersion" >> /Users/danielbiacan/Desktop/TugTog/xcrun_calls.log
+  echo "=> Running xcodebuild -sdk $SDK -version PlatformVersion" >> /tmp/xcrun_calls.log
   exec /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk "$SDK" -version PlatformVersion
 fi
 
 # 4. Handle -find / find
 if [ -n "$FIND_TOOL" ]; then
-  echo "=> Finding tool: $FIND_TOOL" >> /Users/danielbiacan/Desktop/TugTog/xcrun_calls.log
+  echo "=> Finding tool: $FIND_TOOL" >> /tmp/xcrun_calls.log
   TOOL_PATH="/Applications/Xcode.app/Contents/Developer/usr/bin/$FIND_TOOL"
   if [ -f "$TOOL_PATH" ]; then
     echo "$TOOL_PATH"
@@ -110,7 +110,7 @@ if [ -z "$CMD" ]; then
   exit 1
 fi
 
-echo "=> Running command: $CMD with args: ${args[*]}" >> /Users/danielbiacan/Desktop/TugTog/xcrun_calls.log
+echo "=> Running command: $CMD with args: ${args[*]}" >> /tmp/xcrun_calls.log
 
 # Resolve the tool's path
 TOOL_PATH=""

@@ -51,11 +51,14 @@ class ScanDraftsService {
     return list.map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
+  bool get isInitialized => Hive.isBoxOpen('scan_drafts');
+
   Future<void> saveActiveSession(
     List<Map<String, dynamic>> queued, 
     List<Map<String, dynamic>> manual, 
     {String? activeDraftId, String? activeDraftName}
   ) async {
+    if (!isInitialized) return;
     await _box.put('active_session', {
       'queued_items': _deepClone(queued),
       'manual_items': _deepClone(manual),

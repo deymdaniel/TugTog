@@ -92,4 +92,14 @@ Once the changes have been fully tested and you are satisfied with the state of 
    ```
    *(Once the app launches on your screen, you can stop the command in the terminal and unplug the cable. The app will continue running standalone).*
 
+---
 
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (uses `gh` CLI for `deymdaniel/TugTog`). See [`docs/agents/issue-tracker.md`](file:///Users/danielbiacan/Desktop/TugTog/docs/agents/issue-tracker.md).
+
+### Domain docs
+
+Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See [`docs/agents/domain.md`](file:///Users/danielbiacan/Desktop/TugTog/docs/agents/domain.md).

@@ -57,6 +57,7 @@ dependencies:
   app_links: ^6.1.1
   purchases_ui_flutter: ^8.11.0
   path: ^1.9.1
+  marionette_flutter: ^0.6.0
 
 dev_dependencies:
   flutter_test:

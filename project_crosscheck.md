@@ -61,6 +61,8 @@ This checklist tracks the implementation status of features and systems defined 
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [listing_quantity_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/listing_quantity_test.dart)
 - `[x]` **Spotify-Style Collage Previews**: Replaced static folder icon in Saved Drafts sheet with a dynamic collage showing up to 4 most recently scanned cover arts or custom images.
   - *Location*: [scan_listing_screen.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/screens/scan_listing_screen.dart), [collage_preview_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/collage_preview_test.dart)
+- `[x]` **Deepened Scan Queue Engine Module**: Extracted queue state, barcode debouncing, multi-copy auto-grouping/splitting, atomic batch mutations, and transparent auto-persistence into a deep `ScanQueueEngine` module and strongly-typed `ScanQueueItem` domain model.
+  - *Location*: [scan_queue_engine.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/services/scan_queue_engine.dart), [scan_queue_item.dart](file:///Users/danielbiacan/Desktop/TugTog/lib/models/scan_queue_item.dart), [scan_queue_engine_test.dart](file:///Users/danielbiacan/Desktop/TugTog/test/scan_queue_engine_test.dart)
 
 ---
 
