@@ -1,0 +1,11 @@
+# Default repository owner
+* @deymdaniel
+
+# Security-critical, CI/CD, signing, and backend paths
+/.github/ @deymdaniel
+/scripts/ci/ @deymdaniel
+/supabase/ @deymdaniel
+/android/ @deymdaniel
+/ios/ @deymdaniel
+/lib/core/config/ @deymdaniel
+/lib/core/storage/ @deymdaniel

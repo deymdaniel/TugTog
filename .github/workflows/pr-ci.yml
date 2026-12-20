@@ -1,0 +1,211 @@
+name: PR CI
+
+on:
+  pull_request:
+    branches: [develop, staging, main]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Strictly read-only: PR jobs never access deployment secrets or environments.
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION || '3.50.3' }}
+  JAVA_VERSION: '17'
+
+jobs:
+  secret-scan:
+    name: Secret & Hygiene Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks (OSS CLI)
+        env:
+          GITLEAKS_VERSION: 8.24.2
+        run: |
+          set -euo pipefail
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --verbose --redact
+          rm -f /tmp/gitleaks /tmp/gitleaks.tar.gz
+
+      - name: Verify no secrets or flavor configs are tracked
+        run: |
+          set -euo pipefail
+          FORBIDDEN=$(git ls-files \
+            'config/dev.json' \
+            'config/staging.json' \
+            'config/prod.json' \
+            'android/key.properties' \
+            '*.jks' \
+            '*.keystore' \
+            '*.p12' \
+            '*.mobileprovision' || true)
+          if [[ -n "$FORBIDDEN" ]]; then
+            echo "ERROR: Forbidden secret/config files are tracked in git:" >&2
+            echo "$FORBIDDEN" >&2
+            exit 1
+          fi
+
+      - name: Verify pubspec.yaml does not bundle .env or config assets
+        run: |
+          set -euo pipefail
+          if awk '/^  assets:/,/^  [a-z]/' pubspec.yaml | grep -E '(\.env|config/)'; then
+            echo "ERROR: pubspec.yaml assets must never bundle .env or config/ files." >&2
+            exit 1
+          fi
+
+  quality-and-tests:
+    name: Format, Analyze & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies and verify lockfile
+        run: |
+          set -euo pipefail
+          flutter pub get
+          git diff --exit-code pubspec.lock
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test scripts
+
+      - name: Run strict static analysis
+        run: flutter analyze --fatal-infos
+
+      - name: Enforce architecture & EnvConfig centralization
+        run: |
+          set -euo pipefail
+          if grep -rnE "import ['\"]\.\.?/" lib/; then
+            echo "ERROR: Relative imports are forbidden in lib/. Use package:tugtog/... imports." >&2
+            exit 1
+          fi
+          ENV_REFS=$(grep -rl "String.fromEnvironment" lib/ || true)
+          if [[ "$ENV_REFS" != "lib/core/config/env_config.dart" ]]; then
+            echo "ERROR: String.fromEnvironment must only exist in lib/core/config/env_config.dart. Found:" >&2
+            echo "$ENV_REFS" >&2
+            exit 1
+          fi
+
+      - name: Run tests with coverage
+        run: flutter test --coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          retention-days: 7
+
+  edge-functions-check:
+    name: Edge Functions Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check shared helpers and all Edge Functions
+        run: |
+          set -euo pipefail
+          deno check --no-lock supabase/functions/_shared/security.ts
+          for fn in supabase/functions/*/index.ts; do
+            echo "Checking $fn..."
+            deno check --no-lock "$fn"
+          done
+
+  build-android-debug:
+    name: Android Debug Build (dev)
+    runs-on: ubuntu-latest
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Fetch dependencies
+        run: flutter pub get
+
+      - name: Build Android dev debug APK
+        run: |
+          flutter build apk --debug \
+            --flavor dev \
+            -t lib/main_dev.dart \
+            --dart-define=APP_ENV=dev \
+            --dart-define=SUPABASE_URL=http://10.0.2.2:54321 \
+            --dart-define=SUPABASE_ANON_KEY=ci-placeholder-anon-key
+
+  build-ios-debug:
+    name: iOS Debug Build (dev)
+    runs-on: macos-15
+    needs: quality-and-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - name: Fetch dependencies and install Pods
+        run: |
+          set -euo pipefail
+          flutter pub get
+          (cd ios && pod install)
+
+      - name: Build iOS dev debug app (no codesign)
+        run: |
+          flutter build ios --debug --no-codesign \
+            --flavor dev \
+            -t lib/main_dev.dart \
+            --dart-define=APP_ENV=dev \
+            --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
+            --dart-define=SUPABASE_ANON_KEY=ci-placeholder-anon-key

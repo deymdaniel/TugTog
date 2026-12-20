@@ -1,0 +1,377 @@
+name: Production CD
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Semantic version tag matching pubspec.yaml (e.g. v1.0.0)'
+        required: true
+        type: string
+      android_rollout_fraction:
+        description: 'Google Play Production rollout fraction'
+        required: true
+        default: '0.10'
+        type: choice
+        options:
+          - '0.10'
+          - '0.25'
+          - '0.50'
+          - '1.0'
+      confirm_prod:
+        description: 'Type DEPLOY-PROD to confirm production release'
+        required: true
+        type: string
+
+concurrency:
+  group: cd-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION || '3.50.3' }}
+  JAVA_VERSION: '17'
+
+jobs:
+  preflight-gate:
+    name: Production Preflight & Verification Gate
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      build_number: ${{ steps.meta.outputs.build_number }}
+      android_rollout_fraction: ${{ steps.meta.outputs.android_rollout_fraction }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release tag, branch ancestry, and pubspec version
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF: ${{ github.ref }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_CONFIRM: ${{ inputs.confirm_prod }}
+          INPUT_ROLLOUT: ${{ inputs.android_rollout_fraction }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "ERROR: Manual production dispatch is allowed ONLY from main." >&2
+              exit 1
+            fi
+            if [[ "$INPUT_CONFIRM" != "DEPLOY-PROD" ]]; then
+              echo "ERROR: Confirmation input must equal DEPLOY-PROD." >&2
+              exit 1
+            fi
+            RELEASE_TAG="$INPUT_TAG"
+            ROLLOUT="$INPUT_ROLLOUT"
+          else
+            RELEASE_TAG="$GITHUB_REF_NAME"
+            ROLLOUT="0.10"
+          fi
+
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Release tag '$RELEASE_TAG' does not match vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+
+          git fetch origin main --depth=100
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "ERROR: Release commit is not contained in origin/main." >&2
+            exit 1
+          fi
+
+          VERSION_NAME="${RELEASE_TAG#v}"
+          PUBSPEC_VERSION=$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d'+' -f1)
+          if [[ "$PUBSPEC_VERSION" != "$VERSION_NAME" ]]; then
+            echo "ERROR: pubspec.yaml version ($PUBSPEC_VERSION) does not match tag ($VERSION_NAME)." >&2
+            exit 1
+          fi
+
+          BUILD_NUMBER=$((10000 + GITHUB_RUN_NUMBER))
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "android_rollout_fraction=$ROLLOUT" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Run quality gate
+        run: |
+          set -euo pipefail
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib test scripts
+          flutter analyze --fatal-infos
+          flutter test
+
+  release-android-prod:
+    name: Build & Rollout Android Production
+    runs-on: ubuntu-latest
+    needs: preflight-gate
+    # Enforces manual human approval via GitHub Environment protection rules.
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Validate & materialize production config
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          REVENUECAT_API_KEY_IOS: ${{ secrets.REVENUECAT_API_KEY_IOS }}
+          REVENUECAT_API_KEY_ANDROID: ${{ secrets.REVENUECAT_API_KEY_ANDROID }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          FORBIDDEN_SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+        run: ./scripts/ci/verify-env-config.sh prod config/prod.json
+
+      - name: Decode production keystore & build obfuscated AAB
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_NAME: ${{ needs.preflight-gate.outputs.version_name }}
+          BUILD_NUMBER: ${{ needs.preflight-gate.outputs.build_number }}
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          echo -n "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/prod-keystore.jks"
+          export ANDROID_KEYSTORE_PATH="${RUNNER_TEMP}/prod-keystore.jks"
+          flutter pub get
+          flutter build appbundle --release \
+            --flavor prod \
+            -t lib/main_prod.dart \
+            --build-name="$VERSION_NAME" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define-from-file=config/prod.json \
+            --obfuscate \
+            --split-debug-info=build/symbols/android-prod
+          sha256sum build/app/outputs/bundle/prodRelease/app-prod-release.aab > android-sha256.txt
+
+      - name: Upload Dart debug symbols to Sentry
+        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          set -euo pipefail
+          curl -sL https://sentry.io/get-cli/ | bash
+          sentry-cli debug-files upload build/symbols/android-prod
+
+      - name: Determine Google Play release status
+        id: play_status
+        env:
+          ROLLOUT: ${{ needs.preflight-gate.outputs.android_rollout_fraction }}
+        run: |
+          if [[ "$ROLLOUT" == "1.0" ]]; then
+            echo "status=completed" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=inProgress" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare Play Store service account
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          : "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:?Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON}"
+          echo -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "${RUNNER_TEMP}/play-service-account.json"
+
+      - name: Deploy to Google Play Production (Staged Rollout)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ runner.temp }}/play-service-account.json
+          packageName: com.tugtog.tugtog
+          releaseFiles: build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          track: production
+          status: ${{ steps.play_status.outputs.status }}
+          userFraction: ${{ needs.preflight-gate.outputs.android_rollout_fraction }}
+          inAppUpdatePriority: 2
+
+      - name: Upload Android checksum & symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-android-metadata-${{ needs.preflight-gate.outputs.release_tag }}
+          path: |
+            android-sha256.txt
+            build/symbols/android-prod
+          retention-days: 30
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: |
+          rm -f config/prod.json \
+            "${RUNNER_TEMP}/prod-keystore.jks" \
+            "${RUNNER_TEMP}/play-service-account.json"
+
+  release-ios-prod:
+    name: Build & Upload iOS Production (App Store Connect)
+    runs-on: macos-15
+    needs: preflight-gate
+    # Enforces manual human approval via GitHub Environment protection rules.
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - name: Validate & materialize production config
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          REVENUECAT_API_KEY_IOS: ${{ secrets.REVENUECAT_API_KEY_IOS }}
+          REVENUECAT_API_KEY_ANDROID: ${{ secrets.REVENUECAT_API_KEY_ANDROID }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          FORBIDDEN_SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+        run: ./scripts/ci/verify-env-config.sh prod config/prod.json
+
+      - name: Setup iOS signing & build obfuscated IPA
+        env:
+          IOS_BUILD_CERTIFICATE_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || 'S7728ZJ3CZ' }}
+          VERSION_NAME: ${{ needs.preflight-gate.outputs.version_name }}
+          BUILD_NUMBER: ${{ needs.preflight-gate.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          ./scripts/ci/setup-ios-signing.sh com.tugtog.tugtog ios/ExportOptions-prod.plist app-store-connect
+          flutter pub get
+          (cd ios && pod install)
+          flutter build ipa --release \
+            --flavor prod \
+            -t lib/main_prod.dart \
+            --build-name="$VERSION_NAME" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define-from-file=config/prod.json \
+            --obfuscate \
+            --split-debug-info=build/symbols/ios-prod \
+            --export-options-plist=ios/ExportOptions-prod.plist
+          shasum -a 256 build/ios/ipa/*.ipa > ios-sha256.txt
+
+      - name: Upload dSYMs & Dart debug symbols to Sentry
+        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          set -euo pipefail
+          curl -sL https://sentry.io/get-cli/ | bash
+          sentry-cli debug-files upload build/symbols/ios-prod build/ios/archive/Runner.xcarchive/dSYMs
+
+      - name: Upload IPA to App Store Connect (Phased Release ready)
+        env:
+          APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          : "${APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64:?Missing APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64}"
+          mkdir -p "${HOME}/.appstoreconnect/private_keys"
+          KEY_PATH="${HOME}/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
+          echo -n "$APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          IPA_PATH=$(ls build/ios/ipa/*.ipa | head -n 1)
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_PATH" \
+            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
+            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Upload iOS checksum & symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-ios-metadata-${{ needs.preflight-gate.outputs.release_tag }}
+          path: |
+            ios-sha256.txt
+            build/symbols/ios-prod
+          retention-days: 30
+
+      - name: Cleanup sensitive files and keychain
+        if: always()
+        run: |
+          ./scripts/ci/cleanup-ios-signing.sh
+          rm -f config/prod.json
+
+  github-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: [preflight-gate, release-android-prod, release-ios-prod]
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download checksum artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: prod-*-metadata-${{ needs.preflight-gate.outputs.release_tag }}
+          merge-multiple: true
+          path: release-meta
+
+      - name: Publish GitHub Release with changelog and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.preflight-gate.outputs.release_tag }}
+          BUILD_NUMBER: ${{ needs.preflight-gate.outputs.build_number }}
+          ROLLOUT: ${{ needs.preflight-gate.outputs.android_rollout_fraction }}
+        run: |
+          set -euo pipefail
+          cat release-meta/android-sha256.txt release-meta/ios-sha256.txt > SHA256SUMS.txt
+          gh release create "$RELEASE_TAG" SHA256SUMS.txt \
+            --title "TugTog $RELEASE_TAG (build $BUILD_NUMBER)" \
+            --generate-notes \
+            --notes "### Rollout Configuration
+          - **Android (Google Play Production):** Staged rollout at \`${ROLLOUT}\` (${ROLLOUT} fraction)
+          - **iOS (App Store Connect):** Uploaded for **Phased Release for Automatic Updates** (7-day gradual rollout)
+
+          Verify binary integrity using the attached \`SHA256SUMS.txt\`."
