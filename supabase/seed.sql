@@ -17,8 +17,15 @@ INSERT INTO auth.users (
   ('66666666-6666-6666-6666-666666666666', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'testbuyer@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"test_buyer","full_name":"Test Buyer","avatar_url":"https://i.pravatar.cc/150?u=6666"}', now(), now(), false, '', '', '', '', '', '', '', ''),
   ('77777777-7777-7777-7777-777777777777', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'testseller@test.com', crypt('password123', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"username":"test_seller","full_name":"Test Seller","avatar_url":"https://i.pravatar.cc/150?u=7777"}', now(), now(), false, '', '', '', '', '', '', '', '');
 
--- Set Pro Roles
-UPDATE public.profiles SET role = 'seller_pro' WHERE id IN ('11111111-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555');
+-- Set Pro Roles & Default Seller Shipping Addresses
+UPDATE public.profiles SET 
+  role = 'seller_pro',
+  shipping_address = '{"street": "123 Taft Ave", "city": "Manila", "province": "Metro Manila", "postal_code": "1000", "region": "NCR", "latitude": 14.5995, "longitude": 120.9842}'::jsonb
+WHERE id IN ('11111111-1111-1111-1111-111111111111', '55555555-5555-5555-5555-555555555555');
+
+UPDATE public.profiles SET 
+  shipping_address = '{"street": "456 Katipunan Ave", "city": "Quezon City", "province": "Metro Manila", "postal_code": "1108", "region": "NCR", "latitude": 14.6488, "longitude": 121.0743}'::jsonb
+WHERE id IN ('22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333', '44444444-4444-4444-4444-444444444444', '66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777');
 
 -- ==========================================
 -- 2. Seed Listings (Active & Sold)

@@ -54,3 +54,11 @@ graphify-out/
 .superpowers/
 xcrun_calls.log
 *.pdf
+
+# Web workspace (Next.js)
+web/waitlist/node_modules/
+web/waitlist/.next/
+web/waitlist/out/
+node_modules/
+.next/
+

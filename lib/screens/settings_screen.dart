@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import 'package:tugtog/screens/edit_profile_screen.dart';
 import 'package:tugtog/services/supabase_service.dart';

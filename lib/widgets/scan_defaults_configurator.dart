@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ScanDefaultsConfigurator extends StatefulWidget {
   final ScanDefaults? initialDefaults;

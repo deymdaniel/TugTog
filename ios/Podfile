@@ -44,4 +44,21 @@ post_install do |installer|
       config.build_settings["EXCLUDED_ARCHS[sdk=iphonesimulator*]"] = "arm64"
     end
   end
+
+  # Workaround for RevenueCat 5.32.0 + Xcode 27 / Swift 6.3 synthesized memberwise init collision in PaywallColor.swift
+  paywall_color_path = File.join(__dir__, 'Pods', 'RevenueCat', 'Sources', 'Paywalls', 'PaywallColor.swift')
+  if File.exist?(paywall_color_path)
+    content = File.read(paywall_color_path)
+    if content.include?("    private init(stringRepresentation: String, underlyingColor: (any Sendable)?) {\n")
+      patched = content.sub(
+        "    // Only available from iOS 13\n    fileprivate var _underlyingColor: (any Sendable)?\n\n}",
+        "    // Only available from iOS 13\n    fileprivate var _underlyingColor: (any Sendable)?\n\n    /// \"Designated\" initializer\n    fileprivate init(stringRepresentation: String, underlyingColor: (any Sendable)?) {\n        self.stringRepresentation = stringRepresentation\n        self._underlyingColor = underlyingColor\n    }\n\n}"
+      ).sub(
+        "    /// \"Designated\" initializer\n    private init(stringRepresentation: String, underlyingColor: (any Sendable)?) {\n        self.stringRepresentation = stringRepresentation\n        self._underlyingColor = underlyingColor\n    }\n\n",
+        ""
+      )
+      File.chmod(0644, paywall_color_path)
+      File.write(paywall_color_path, patched)
+    end
+  end
 end

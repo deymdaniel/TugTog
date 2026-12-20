@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/models/chat_message.dart';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/services/supabase_service.dart';
