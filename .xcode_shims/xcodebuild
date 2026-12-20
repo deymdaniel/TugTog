@@ -1,2 +1,0 @@
-#!/bin/bash
-exec /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild "$@"
