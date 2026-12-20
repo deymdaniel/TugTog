@@ -230,69 +230,83 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       barrierDismissible: false,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.black.withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.75),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: isDark ? Colors.white24 : Colors.black12, width: 0.5),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 32, color: iconColor),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    message,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                      height: 1.4,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: BouncingButton(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      borderRadius: 16,
-                      backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                      onPressed: onOkay ?? () => Navigator.pop(context),
-                      child: const Text('Okay', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
-                    ),
-                  ),
-                ],
-              ),
+      builder: (context) {
+        final highContrast = MediaQuery.highContrastOf(context);
+        final dialogContainer = Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: highContrast
+                ? (isDark ? AppColors.darkSurface : Colors.white)
+                : (isDark ? Colors.black.withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.75)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: highContrast
+                  ? (isDark ? Colors.white38 : Colors.black38)
+                  : (isDark ? Colors.white24 : Colors.black12),
+              width: highContrast ? 1.0 : 0.5,
             ),
           ),
-        ),
-      ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 32, color: iconColor),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: BouncingButton(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  borderRadius: 16,
+                  backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                  onPressed: onOkay ?? () => Navigator.pop(context),
+                  child: const Text('Okay', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: highContrast
+                ? dialogContainer
+                : BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+                    child: dialogContainer,
+                  ),
+          ),
+        );
+      },
     );
   }
 
@@ -552,9 +566,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
               // Product Detail Row
               Card(
                 child: Padding(
@@ -631,7 +648,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             const SizedBox(height: 4),
                             Text(
                               'Media Type: ${_listingData['media_type']}',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -655,22 +672,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04),
+                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: (isDark ? AppColors.darkBorder : AppColors.border).withOpacity(0.3),
+                    color: (isDark ? AppColors.darkBorder : AppColors.border).withValues(alpha: 0.3),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(LucideIcons.zap, color: Colors.orange, size: 24),
-                    SizedBox(width: 12),
+                    const Icon(LucideIcons.zap, color: Colors.orange, size: 24),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Lalamove Delivery', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          Text('Same-day delivery (Shipping fee included in checkout)', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          const Text('Lalamove Delivery', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          Text(
+                            'Same-day delivery (Shipping fee included in checkout)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -865,10 +888,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkPrimary.withOpacity(0.1) : AppColors.primary.withOpacity(0.1),
+                  color: isDark ? AppColors.darkPrimary.withValues(alpha: 0.1) : AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isDark ? AppColors.darkPrimary.withOpacity(0.3) : AppColors.primary.withOpacity(0.3),
+                    color: isDark ? AppColors.darkPrimary.withValues(alpha: 0.3) : AppColors.primary.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -920,6 +943,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ),
             ],
+              ),
+            ),
           ),
         ),
       ),

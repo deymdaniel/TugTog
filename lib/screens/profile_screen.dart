@@ -779,7 +779,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     try {
       // Fetch stats
-      final statsResponse;
+      final dynamic statsResponse;
       if (widget.fetchStatsOverride != null) {
         statsResponse = await widget.fetchStatsOverride!(targetUserId);
       } else {
@@ -875,74 +875,78 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   }
 
   Widget _buildVinylAvatar(String? avatarUrl, String username, bool isDark) {
-    return Container(
-      width: 84,
-      height: 84,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: const Color(0xFF111111),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          ...List.generate(4, (index) {
-            final double size = 84.0 - (index * 12);
-            return Container(
-              width: size,
-              height: size,
+    return Semantics(
+      label: '$username profile avatar',
+      image: true,
+      child: Container(
+        width: 84,
+        height: 84,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFF111111),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 12,
+              offset: const Offset(0, 6),
+            ),
+          ],
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ...List.generate(4, (index) {
+              final double size = 84.0 - (index * 12);
+              return Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.05 + (index * 0.02)),
+                    width: 0.5,
+                  ),
+                ),
+              );
+            }),
+            Container(
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.05 + (index * 0.02)),
-                  width: 0.5,
-                ),
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                border: Border.all(color: Colors.black, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 4,
+                  ),
+                ],
               ),
-            );
-          }),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-              border: Border.all(color: Colors.black, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 4,
-                ),
-              ],
+              child: ClipOval(
+                child: avatarUrl != null && avatarUrl.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: avatarUrl,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 120,
+                        memCacheHeight: 120,
+                        placeholder: (context, url) => const CircularProgressIndicator(),
+                        errorWidget: (context, url, err) => _buildInitialsLabel(username),
+                      )
+                    : _buildInitialsLabel(username),
+              ),
             ),
-            child: ClipOval(
-              child: avatarUrl != null && avatarUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: avatarUrl,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 120,
-                      memCacheHeight: 120,
-                      placeholder: (context, url) => const CircularProgressIndicator(),
-                      errorWidget: (context, url, err) => _buildInitialsLabel(username),
-                    )
-                  : _buildInitialsLabel(username),
+            Container(
+              width: 4,
+              height: 4,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.black,
+              ),
             ),
-          ),
-          Container(
-            width: 4,
-            height: 4,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.black,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1010,7 +1014,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         label,
         style: TextStyle(
           color: color,
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -1077,24 +1081,45 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           scrolledUnderElevation: 0,
           leading: !_isSelf ? IconButton(
             icon: const Icon(LucideIcons.arrowLeft, size: 24),
+            tooltip: 'Back',
             onPressed: () => Navigator.of(context).pop(),
           ) : null,
           title: Text(
             _isSelf ? 'Profile' : "$username's Profile", 
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
           ),
-          actions: _isSelf ? [
-            IconButton(
-              icon: const Icon(LucideIcons.settings, size: 24),
-              onPressed: () async {
-                final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-                if (result == true) {
-                  _fetchProfileData();
-                }
-              },
+          actions: [
+            Semantics(
+              button: true,
+              label: 'Share profile',
+              child: IconButton(
+                icon: const Icon(LucideIcons.share2, size: 22),
+                tooltip: 'Share profile',
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: 'https://tugtog.app/u/$username'));
+                  if (context.mounted) {
+                    AppSnackBar.show(context, message: 'Profile link copied to clipboard.');
+                  }
+                },
+              ),
             ),
+            if (_isSelf)
+              Semantics(
+                button: true,
+                label: 'Settings',
+                child: IconButton(
+                  icon: const Icon(LucideIcons.settings, size: 24),
+                  tooltip: 'Settings',
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                    if (result == true) {
+                      _fetchProfileData();
+                    }
+                  },
+                ),
+              ),
             const SizedBox(width: 8),
-          ] : null,
+          ],
         ),
         body: RefreshIndicator(
           color: AppColors.primary,
@@ -1112,9 +1137,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildVinylAvatar(avatarUrl, username, isDark)
-                              .animate()
-                              .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
+                          MediaQuery.disableAnimationsOf(context)
+                              ? _buildVinylAvatar(avatarUrl, username, isDark)
+                              : _buildVinylAvatar(avatarUrl, username, isDark)
+                                  .animate()
+                                  .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -1137,27 +1164,31 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                             ),
                                           ),
                                           const SizedBox(height: 2),
-                                          GestureDetector(
-                                            onTap: () {
-                                              Navigator.of(context).push(MaterialPageRoute(
-                                                builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
-                                              ));
-                                            },
-                                            behavior: HitTestBehavior.opaque,
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                _buildStarRating(rating),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  '($_reviewsCount reviews)',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                          Semantics(
+                                            button: true,
+                                            label: 'View $_reviewsCount reviews',
+                                            child: GestureDetector(
+                                              onTap: () {
+                                                Navigator.of(context).push(MaterialPageRoute(
+                                                  builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
+                                                ));
+                                              },
+                                              behavior: HitTestBehavior.opaque,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  _buildStarRating(rating),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    '($_reviewsCount reviews)',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                    ),
                                                   ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -1299,11 +1330,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       mainAxisSize: MainAxisSize.min,
       children: List.generate(5, (index) {
         if (index < rating.floor()) {
-          return const Icon(Icons.star, color: Colors.amber, size: 10);
+          return const Icon(Icons.star, color: Colors.amber, size: 12);
         } else if (index < rating && (rating - index) >= 0.5) {
-          return const Icon(Icons.star_half, color: Colors.amber, size: 10);
+          return const Icon(Icons.star_half, color: Colors.amber, size: 12);
         } else {
-          return const Icon(Icons.star_border, color: Colors.amber, size: 10);
+          return const Icon(Icons.star_border, color: Colors.amber, size: 12);
         }
       }),
     );
@@ -1375,11 +1406,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       );
     }
     
+    final width = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+
     return SliverPadding(
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
           childAspectRatio: 0.62,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
@@ -1545,7 +1579,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                   child: Text(
                                     mediaType,
                                     style: TextStyle(
-                                      fontSize: 9,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                                     ),
@@ -1572,8 +1606,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                           Text(
                             '#${order['id'].toString().substring(0, 6).toUpperCase()}',
                             style: TextStyle(
-                              fontSize: 9,
-                              color: isDark ? Colors.white30 : Colors.black38,
+                              fontSize: 11,
+                              color: isDark ? Colors.white60 : Colors.black54,
                             ),
                           ),
                         ],
@@ -1696,28 +1730,33 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                   children: List.generate(widget.tabs.length, (index) {
                     final isSelected = selectedIndex == index;
                     return Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (_) => setState(() => _isPressed = true),
-                        onTapUp: (_) => setState(() => _isPressed = false),
-                        onTapCancel: () => setState(() => _isPressed = false),
-                        onTap: () {
-                          if (!isSelected) {
-                            HapticFeedback.selectionClick();
-                            widget.controller.animateTo(index);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          alignment: Alignment.center,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              widget.tabs[index],
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: widget.tabs[index],
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (_) => setState(() => _isPressed = true),
+                          onTapUp: (_) => setState(() => _isPressed = false),
+                          onTapCancel: () => setState(() => _isPressed = false),
+                          onTap: () {
+                            if (!isSelected) {
+                              HapticFeedback.selectionClick();
+                              widget.controller.animateTo(index);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            alignment: Alignment.center,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                widget.tabs[index],
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                  color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                                ),
                               ),
                             ),
                           ),

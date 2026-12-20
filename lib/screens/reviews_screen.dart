@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/widgets/empty_state_view.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class ReviewsScreen extends StatefulWidget {
@@ -64,13 +65,24 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text('Error loading reviews: $_error'))
+              ? EmptyStateView(
+                  icon: LucideIcons.alertCircle,
+                  title: 'Unable to Load Reviews',
+                  message: 'We could not load collector reviews right now. Please try again.',
+                  buttonText: 'Retry',
+                  onButtonPressed: () {
+                    setState(() {
+                      _isLoading = true;
+                      _error = null;
+                    });
+                    _fetchReviews();
+                  },
+                )
               : _reviews.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No reviews yet.',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                  ? const EmptyStateView(
+                      icon: LucideIcons.star,
+                      title: 'No Reviews Yet',
+                      message: 'Completed collector transactions and ratings will appear here.',
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.all(16.0),
@@ -102,7 +114,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                                       radius: 16,
                                       backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
                                       child: Text(
-                                        reviewerName.substring(0, 1).toUpperCase(),
+                                        reviewerName.isNotEmpty ? reviewerName.substring(0, 1).toUpperCase() : 'U',
                                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                                       ),
                                     ),
@@ -119,7 +131,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                                             Text(
                                               timeago.format(createdAt),
                                               style: TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                                               ),
                                             ),
@@ -151,7 +163,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                                       Text(
                                         'Grading Accuracy: $gradingAccuracy/5',
                                         style: TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                           color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                                         ),

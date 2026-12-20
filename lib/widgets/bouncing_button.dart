@@ -50,42 +50,51 @@ class _BouncingButtonState extends State<BouncingButton> {
   @override
   Widget build(BuildContext context) {
     final bool isDisabled = widget.onPressed == null;
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
     final bgColor = widget.backgroundColor ?? AppColors.primary;
-    
-    return GestureDetector(
-      onTapDown: _handleTapDown,
-      onTapUp: _handleTapUp,
-      onTapCancel: _handleTapCancel,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedScale(
-        scale: _isPressed ? 0.95 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-        child: AnimatedOpacity(
-          opacity: isDisabled ? 0.5 : 1.0,
-          duration: const Duration(milliseconds: 200),
-          child: Container(
-            padding: widget.padding,
-            decoration: BoxDecoration(
-              color: bgColor,
-              border: widget.border,
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-              boxShadow: [
-                if (!isDisabled && bgColor.opacity == 1.0)
-                  BoxShadow(
-                    color: bgColor.withValues(alpha: 0.3),
-                    blurRadius: _isPressed ? 4 : 12,
-                    offset: _isPressed ? const Offset(0, 2) : const Offset(0, 6),
-                  ),
-              ],
-            ),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(
-                color: widget.foregroundColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+
+    return Semantics(
+      button: true,
+      enabled: !isDisabled,
+      child: GestureDetector(
+        onTapDown: _handleTapDown,
+        onTapUp: _handleTapUp,
+        onTapCancel: _handleTapCancel,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedScale(
+          scale: disableAnimations ? 1.0 : (_isPressed ? 0.95 : 1.0),
+          duration: disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: isDisabled ? 0.5 : 1.0,
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            child: Container(
+              padding: widget.padding,
+              decoration: BoxDecoration(
+                color: bgColor,
+                border: widget.border,
+                borderRadius: BorderRadius.circular(widget.borderRadius),
+                boxShadow: [
+                  if (!isDisabled && bgColor.a >= 1.0)
+                    BoxShadow(
+                      color: bgColor.withValues(alpha: 0.3),
+                      blurRadius: _isPressed ? 4 : 12,
+                      offset: _isPressed ? const Offset(0, 2) : const Offset(0, 6),
+                    ),
+                ],
               ),
-              child: Center(child: widget.child),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: widget.foregroundColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+                child: Center(child: widget.child),
+              ),
             ),
           ),
         ),

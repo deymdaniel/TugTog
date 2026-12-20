@@ -36,14 +36,18 @@ class _InteractiveCardState extends State<InteractiveCard> {
 
   @override
   Widget build(BuildContext context) {
+    final bool disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     return GestureDetector(
       onTapDown: _handleTapDown,
       onTapUp: _handleTapUp,
       onTapCancel: _handleTapCancel,
       behavior: HitTestBehavior.opaque,
       child: AnimatedScale(
-        scale: _isPressed ? widget.scaleDownTo : 1.0,
-        duration: const Duration(milliseconds: 100),
+        scale: disableAnimations ? 1.0 : (_isPressed ? widget.scaleDownTo : 1.0),
+        duration: disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 100),
         curve: Curves.easeOutCubic,
         child: widget.child,
       ),

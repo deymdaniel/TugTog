@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 
 class PhaseTerminal extends StatelessWidget {
@@ -15,6 +16,7 @@ class PhaseTerminal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = order['status'] as String;
+    final secondaryColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
 
     switch (status) {
       case 'completed':
@@ -27,10 +29,10 @@ class PhaseTerminal extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Escrow funds released to the seller. Thank you for using TugTog!',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+              style: TextStyle(color: secondaryColor, fontSize: 13),
             ),
           ],
         );
@@ -44,10 +46,10 @@ class PhaseTerminal extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Funds are held in escrow pending mediation. Please check dispute logs.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+              style: TextStyle(color: secondaryColor, fontSize: 13),
             ),
           ],
         );
@@ -61,10 +63,10 @@ class PhaseTerminal extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Funds have been returned to your original payment method.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+              style: TextStyle(color: secondaryColor, fontSize: 13),
             ),
           ],
         );
@@ -78,10 +80,10 @@ class PhaseTerminal extends StatelessWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'The checkout timeframe has expired or was cancelled early. This order has been abandoned.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+              style: TextStyle(color: secondaryColor, fontSize: 13),
             ),
             const SizedBox(height: 24),
             SizedBox(

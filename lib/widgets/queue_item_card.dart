@@ -85,14 +85,14 @@ class _QueueItemCardState extends State<QueueItemCard> {
     Color borderColor;
 
     if (widget.isSelected) {
-      backgroundColor = AppColors.primary.withOpacity(0.15);
+      backgroundColor = AppColors.primary.withValues(alpha: 0.15);
       borderColor = AppColors.primary;
     } else if (widget.isInvalid) {
-      backgroundColor = Colors.redAccent.withOpacity(0.05);
+      backgroundColor = Colors.redAccent.withValues(alpha: 0.05);
       borderColor = Colors.redAccent;
     } else {
-      backgroundColor = isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03);
-      borderColor = isDark ? Colors.white10 : Colors.black.withOpacity(0.05);
+      backgroundColor = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03);
+      borderColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
     }
 
     final cardWidget = GestureDetector(
@@ -187,7 +187,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
                           child: Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(8),
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.black.withValues(alpha: 0.3),
                             ),
                             child: const Icon(
                               LucideIcons.camera,
@@ -217,7 +217,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
                             child: Text(
                               '$quantity',
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
                                 height: 1.0,
@@ -504,8 +504,8 @@ class ShimmerPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
-      highlightColor: isDark ? Colors.white.withOpacity(0.15) : Colors.black.withOpacity(0.15),
+      baseColor: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
+      highlightColor: isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.15),
       child: Row(
         children: [
           Container(
@@ -583,10 +583,10 @@ class FailedPlaceholder extends StatelessWidget {
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: Colors.redAccent.withOpacity(0.1),
+            color: Colors.redAccent.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: Colors.redAccent.withOpacity(0.2),
+              color: Colors.redAccent.withValues(alpha: 0.2),
             ),
           ),
           child: const Center(
@@ -627,8 +627,8 @@ class FailedPlaceholder extends StatelessWidget {
               Text(
                 errorMessage,
                 style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.redAccent.withOpacity(0.8),
+                  fontSize: 11,
+                  color: Colors.redAccent.withValues(alpha: 0.8),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/screens/main_navigation_screen.dart';
 
@@ -53,7 +54,10 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
               ? 'The buyer has secured ₱${price.toStringAsFixed(2)} in escrow. You may now pack the item and dispatch it via Lalamove.'
               : '₱${price.toStringAsFixed(2)} is locked in escrow. The seller has been notified to dispatch the item.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(
+            color: widget.isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 24),
         if (widget.isSeller)

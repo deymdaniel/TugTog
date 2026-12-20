@@ -200,6 +200,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   }
 
   void _startLaser() {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) {
+      _laserController.stop();
+      return;
+    }
     if (!_laserController.isAnimating) {
       _laserController.repeat(reverse: true);
     }
@@ -255,7 +259,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       vsync: this,
       duration: const Duration(seconds: 2),
     );
-    _startLaser();
     WidgetsBinding.instance.addObserver(this);
 
     // Crash recovery check: if session exists, migrate it to drafts immediately
@@ -333,6 +336,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       _checkProStatus();
     }
     _startScanner();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _stopLaser();
+    } else if (_isScannerRunning) {
+      _startLaser();
+    }
   }
 
   @override
@@ -546,8 +559,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     prefixText: '₱ ',
                     filled: true,
                     fillColor: isDark
-                        ? Colors.white.withOpacity(0.05)
-                        : Colors.black.withOpacity(0.03),
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : Colors.black.withValues(alpha: 0.03),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
@@ -636,8 +649,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           color: isSelected
                               ? AppColors.primary
                               : (isDark
-                                  ? Colors.white.withOpacity(0.05)
-                                  : Colors.black.withOpacity(0.03)),
+                                  ? Colors.white.withValues(alpha: 0.05)
+                                  : Colors.black.withValues(alpha: 0.03)),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -733,8 +746,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     prefixText: '₱ ',
                     filled: true,
                     fillColor: isDark
-                        ? Colors.white.withOpacity(0.05)
-                        : Colors.black.withOpacity(0.03),
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : Colors.black.withValues(alpha: 0.03),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
@@ -824,8 +837,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                         ),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? Colors.white.withOpacity(0.05)
-                              : Colors.black.withOpacity(0.03),
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.03),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -1079,6 +1092,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
 
     return PopScope(
       canPop: _allowPop,
@@ -1181,38 +1196,67 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             ),
                             child: Stack(
                               children: [
-                                AnimatedBuilder(
-                                  animation: _laserController,
-                                  builder: (context, child) {
-                                    return Positioned(
-                                      top: _laserController.value * 115,
-                                      left: 0,
-                                      right: 0,
-                                      child: Container(
-                                        height: 3,
-                                        decoration: BoxDecoration(
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                                  .withValues(alpha: 0.8),
-                                              blurRadius: 8,
-                                              spreadRadius: 2,
-                                            ),
-                                          ],
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                                  .withValues(alpha: 0.1),
-                                              isDark ? AppColors.darkPrimary : AppColors.primary,
-                                              (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                                  .withValues(alpha: 0.1),
-                                            ],
+                                if (disableAnimations)
+                                  Positioned(
+                                    top: 58,
+                                    left: 0,
+                                    right: 0,
+                                    child: Container(
+                                      height: 3,
+                                      decoration: BoxDecoration(
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                .withValues(alpha: 0.8),
+                                            blurRadius: 8,
+                                            spreadRadius: 2,
                                           ),
+                                        ],
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                .withValues(alpha: 0.1),
+                                            isDark ? AppColors.darkPrimary : AppColors.primary,
+                                            (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                .withValues(alpha: 0.1),
+                                          ],
                                         ),
                                       ),
-                                    );
-                                  },
-                                ),
+                                    ),
+                                  )
+                                else
+                                  AnimatedBuilder(
+                                    animation: _laserController,
+                                    builder: (context, child) {
+                                      return Positioned(
+                                        top: _laserController.value * 115,
+                                        left: 0,
+                                        right: 0,
+                                        child: Container(
+                                          height: 3,
+                                          decoration: BoxDecoration(
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                    .withValues(alpha: 0.8),
+                                                blurRadius: 8,
+                                                spreadRadius: 2,
+                                              ),
+                                            ],
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                    .withValues(alpha: 0.1),
+                                                isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                (isDark ? AppColors.darkPrimary : AppColors.primary)
+                                                    .withValues(alpha: 0.1),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                               ],
                             ),
                           ),
@@ -1222,39 +1266,45 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                       Positioned(
                         top: MediaQuery.of(context).padding.top + 72,
                         right: 16,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(100),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                            child: ValueListenableBuilder<MobileScannerState>(
-                              valueListenable: _scannerController,
-                              builder: (context, state, child) {
-                                final isTorchOn = state.torchState == TorchState.on;
-                                return GestureDetector(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    _scannerController.toggleTorch();
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: isTorchOn
-                                          ? AppColors.primary.withValues(alpha: 0.8)
-                                          : Colors.black.withValues(alpha: 0.4),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.15),
-                                        width: 0.5,
+                        child: Semantics(
+                          button: true,
+                          label: 'Toggle flashlight',
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(100),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                              child: ValueListenableBuilder<MobileScannerState>(
+                                valueListenable: _scannerController,
+                                builder: (context, state, child) {
+                                  final isTorchOn = state.torchState == TorchState.on;
+                                  return GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      _scannerController.toggleTorch();
+                                    },
+                                    child: Container(
+                                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: isTorchOn
+                                            ? AppColors.primary.withValues(alpha: 0.8)
+                                            : Colors.black.withValues(alpha: 0.4),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.15),
+                                          width: 0.5,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
+                                        color: Colors.white,
+                                        size: 20,
                                       ),
                                     ),
-                                    child: Icon(
-                                      isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -1293,7 +1343,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.redAccent.withOpacity(0.9),
+                              color: Colors.redAccent.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -1335,29 +1385,35 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             right: 16,
             child: Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.maybePop(context);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 0.5,
+                Semantics(
+                  button: true,
+                  label: 'Back',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.maybePop(context);
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                              width: 0.5,
+                            ),
                           ),
-                        ),
-                        child: const Icon(
-                          LucideIcons.arrowLeft,
-                          color: Colors.white,
-                          size: 24,
+                          child: const Icon(
+                            LucideIcons.arrowLeft,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
@@ -1375,83 +1431,95 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     ),
                   ),
                 ),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: GestureDetector(
-                      onTap: () async {
-                        HapticFeedback.lightImpact();
-                        _stopScanner();
-                        await _showDraftsSheet();
-                        if (_sheetController.isAttached && _sheetController.size <= 0.55) {
-                          _startScanner();
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 0.5,
+                Semantics(
+                  button: true,
+                  label: 'Saved draft batches',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
+                          _stopScanner();
+                          await _showDraftsSheet();
+                          if (_sheetController.isAttached && _sheetController.size <= 0.55) {
+                            _startScanner();
+                          }
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                              width: 0.5,
+                            ),
                           ),
-                        ),
-                        child: const Icon(
-                          LucideIcons.folderClosed,
-                          color: Colors.white,
-                          size: 24,
+                          child: const Icon(
+                            LucideIcons.folderClosed,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: GestureDetector(
-                      onTap: () async {
-                        if (!_isPro) {
-                          _showPaywall();
-                          return;
-                        }
-                        _stopScanner();
-                        final result = await showModalBottomSheet<ScanDefaults>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) => ScanDefaultsConfigurator(
-                            initialDefaults: _scanDefaults,
-                          ),
-                        );
-                        _startScanner();
-                        if (result != null) {
-                          setState(() {
-                            _scanDefaults = result;
-                          });
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
-                              ? AppColors.primary.withValues(alpha: 0.85)
-                              : Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
-                          border: Border.all(
+                Semantics(
+                  button: true,
+                  label: 'Pre-scan defaults',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () async {
+                          if (!_isPro) {
+                            _showPaywall();
+                            return;
+                          }
+                          _stopScanner();
+                          final result = await showModalBottomSheet<ScanDefaults>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => ScanDefaultsConfigurator(
+                              initialDefaults: _scanDefaults,
+                            ),
+                          );
+                          _startScanner();
+                          if (result != null) {
+                            setState(() {
+                              _scanDefaults = result;
+                            });
+                          }
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
                             color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
-                                ? Colors.white.withValues(alpha: 0.24)
-                                : Colors.white.withValues(alpha: 0.15),
-                            width: 0.5,
+                                ? AppColors.primary.withValues(alpha: 0.85)
+                                : Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
+                                  ? Colors.white.withValues(alpha: 0.24)
+                                  : Colors.white.withValues(alpha: 0.15),
+                              width: 0.5,
+                            ),
                           ),
-                        ),
-                        child: const Icon(
-                          LucideIcons.settings2,
-                          color: Colors.white,
-                          size: 24,
+                          child: const Icon(
+                            LucideIcons.settings2,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
@@ -1471,36 +1539,32 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             snapSizes: const [0.5, 0.88],
             builder: (context, scrollController) {
               _listScrollController = scrollController;
-              return ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isDark
+              final sheetContainer = Container(
+                decoration: BoxDecoration(
+                  color: highContrast
+                      ? (isDark ? AppColors.darkSurface : Colors.white)
+                      : (isDark
                           ? AppColors.darkSurface.withValues(alpha: 0.85)
-                          : Colors.white.withValues(alpha: 0.85),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      border: Border(
-                        top: BorderSide(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.15)
-                              : Colors.black.withValues(alpha: 0.08),
-                          width: 1.0,
-                        ),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 10,
-                          offset: const Offset(0, -4),
-                        ),
-                      ],
+                          : Colors.white.withValues(alpha: 0.85)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : Colors.black.withValues(alpha: 0.08),
+                      width: 1.0,
                     ),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 10,
+                      offset: const Offset(0, -4),
+                    ),
+                  ],
+                ),
                 child: CustomScrollView(
                   controller: scrollController,
                   physics: const ClampingScrollPhysics(),
@@ -2166,10 +2230,19 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                   ),
                   ],
                 ),
-              ),
-            ),
-          );
-        },
+              );
+              return ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                child: highContrast
+                    ? sheetContainer
+                    : BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                        child: sheetContainer,
+                      ),
+              );
+            },
       ),
           BatchActionBar(
             selectedCount: _selectedIndexes.length,
@@ -2328,30 +2401,29 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           builder: (context, setSheetState) {
             final theme = Theme.of(context);
             final isDark = theme.brightness == Brightness.dark;
+            final highContrast = MediaQuery.highContrastOf(context);
             final drafts = ScanDraftsService.instance.getDrafts();
 
-            return ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom,
-                    left: 20,
-                    right: 20,
-                    top: 10, // Reduced from 24 to accommodate handle space nicely
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark 
-                        ? const Color(0xFF18181B).withValues(alpha: 0.85) 
-                        : Colors.white.withValues(alpha: 0.85),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                    border: Border.all(
-                      color: isDark ? Colors.white10 : Colors.black12,
-                      width: 0.5,
-                    ),
-                  ),
-                  child: SafeArea(
+            final sheetBody = Container(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                left: 20,
+                right: 20,
+                top: 10, // Reduced from 24 to accommodate handle space nicely
+              ),
+              decoration: BoxDecoration(
+                color: highContrast
+                    ? (isDark ? const Color(0xFF18181B) : Colors.white)
+                    : (isDark
+                        ? const Color(0xFF18181B).withValues(alpha: 0.85)
+                        : Colors.white.withValues(alpha: 0.85)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                border: Border.all(
+                  color: isDark ? Colors.white10 : Colors.black12,
+                  width: 0.5,
+                ),
+              ),
+              child: SafeArea(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2612,8 +2684,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                       ],
                     ),
                   ),
-                ),
-              ),
+                );
+            return ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: highContrast
+                  ? sheetBody
+                  : BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: sheetBody,
+                    ),
             );
           },
         );

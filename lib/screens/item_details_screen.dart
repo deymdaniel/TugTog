@@ -362,6 +362,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
     final isSold = _listingData['is_sold'] as bool? ?? false;
     
     final String? lockedUntilStr = _listingData['locked_until'] as String?;
@@ -411,12 +412,17 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     ),
                   ),
                 )
-              : IconButton(
-                  icon: Icon(
-                    _isFavorited ? Icons.favorite : Icons.favorite_border,
-                    color: _isFavorited ? Colors.redAccent : null,
+              : Semantics(
+                  button: true,
+                  label: _isFavorited ? 'Remove from likes' : 'Add to likes',
+                  child: IconButton(
+                    tooltip: _isFavorited ? 'Remove from likes' : 'Add to likes',
+                    icon: Icon(
+                      _isFavorited ? Icons.favorite : Icons.favorite_border,
+                      color: _isFavorited ? Colors.redAccent : null,
+                    ),
+                    onPressed: (isSold || _isSelfSeller) ? null : _toggleFavorite,
                   ),
-                  onPressed: (isSold || _isSelfSeller) ? null : _toggleFavorite,
                 ),
         ],
       ),
@@ -425,17 +431,20 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                   if (isHighlyInactiveSeller && !_isSelfSeller)
                     Container(
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(isDark ? 0.15 : 0.08),
+                        color: Colors.red.withValues(alpha: isDark ? 0.15 : 0.08),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.red.withOpacity(0.3)),
+                        border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -466,9 +475,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       margin: const EdgeInsets.only(bottom: 16),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(isDark ? 0.15 : 0.08),
+                        color: Colors.amber.withValues(alpha: isDark ? 0.15 : 0.08),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                        border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,7 +511,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.5),
+                      color: Colors.black.withValues(alpha: 0.5),
                       blurRadius: 30,
                       offset: const Offset(0, 15),
                     ),
@@ -512,9 +521,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                   aspectRatio: 1.0,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                      color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: _carouselImages.isEmpty 
@@ -571,10 +580,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                           shape: BoxShape.circle,
                                           color: _currentImageIndex == index
                                               ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                              : Colors.white.withOpacity(0.5),
+                                              : Colors.white.withValues(alpha: 0.5),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.2),
+                                              color: Colors.black.withValues(alpha: 0.2),
                                               blurRadius: 2,
                                               offset: const Offset(0, 1),
                                             ),
@@ -635,7 +644,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                   Icon(
                     LucideIcons.calendar,
                     size: 14,
-                    color: isDark ? Colors.white30 : Colors.black38,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -643,7 +652,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white60 : Colors.black54,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -686,7 +695,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                           const SizedBox(height: 2),
                           Text(
                             'Method: $method',
-                            style: TextStyle(fontSize: 13, color: isDark ? Colors.white60 : Colors.black54),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -741,7 +753,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               },
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withOpacity(0.03) : Colors.black.withOpacity(0.02),
+                  color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.black.withValues(alpha: 0.02),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
                 ),
@@ -833,7 +845,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     text: 'Data provided by ',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? Colors.white54 : Colors.black54,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                     ),
                     children: [
                       TextSpan(
@@ -851,20 +863,65 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             ),
             const SizedBox(height: 16),
 
-          ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Sticky Bottom Bar
+        _buildStickyBottomBar(
+          context: context,
+          isDark: isDark,
+          highContrast: highContrast,
+          price: price,
+          isSold: isSold,
+          isReserved: isReserved,
+          isHighlyInactiveSeller: isHighlyInactiveSeller,
+          isInactiveSeller: isInactiveSeller,
+          inactiveDays: inactiveDays,
+        ),
+      ],
+    ),
+    );
+  }
+
+  Widget _buildStickyBottomBar({
+    required BuildContext context,
+    required bool isDark,
+    required bool highContrast,
+    required double price,
+    required bool isSold,
+    required bool isReserved,
+    required bool isHighlyInactiveSeller,
+    required bool isInactiveSeller,
+    required int inactiveDays,
+  }) {
+    final ctaLabel = isSold
+        ? 'Sold out'
+        : isReserved && !_isSelfSeller
+            ? 'Join waitlist'
+            : isHighlyInactiveSeller && !_isSelfSeller
+                ? 'Inactive seller'
+                : (_isSelfSeller ? 'Edit listing' : 'Buy now');
+
+    final barContainer = Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      decoration: BoxDecoration(
+        color: highContrast
+            ? (isDark ? AppColors.darkSurface : Colors.white)
+            : (isDark ? AppColors.darkSurface : Colors.white).withValues(alpha: 0.85),
+        border: Border(
+          top: BorderSide(
+            color: highContrast
+                ? (isDark ? Colors.white38 : Colors.black38)
+                : (isDark ? Colors.white10 : Colors.black12),
+          ),
         ),
       ),
-    ),
-    // Sticky Bottom Bar
-    ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          decoration: BoxDecoration(
-            color: (isDark ? AppColors.darkSurface : Colors.white).withOpacity(0.85),
-            border: Border(top: BorderSide(color: isDark ? Colors.white10 : Colors.black12)),
-          ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
           child: Row(
             children: [
               Column(
@@ -884,251 +941,261 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
               ),
               const SizedBox(width: 24),
               Expanded(
-                child: BouncingButton(
-                  onPressed: isSold || (isHighlyInactiveSeller && !_isSelfSeller)
-                      ? null
-                      : isReserved && !_isSelfSeller
-                          ? _joinWaitlist
-                          : () async {
-                              if (_isSelfSeller) {
-                            final result = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ListingFormScreen(
-                                  barcode: _listingData['barcode'] ?? '',
-                                  discogsData: const {},
-                                  initialPrice: ((_listingData['price_cents'] ?? 0) / 100).toStringAsFixed(0),
-                                  initialCondition: _listingData['condition_grade'],
-                                  initialGradingMethod: _listingData['grading_method'],
-                                  initialDoesSkip: _listingData['does_skip'],
-                                  initialNotes: _listingData['notes'],
-                                  initialGenres: _listingData['genre'] != null ? List<String>.from(_listingData['genre']) : null,
-                                  initialTitle: _listingData['title'],
-                                  initialArtist: _listingData['artist'],
-                                  initialCustomImages: _listingData['image_urls'] != null ? List<String>.from(_listingData['image_urls']) : null,
-                                ),
-                              ),
-                            );
-
-                            if (result != null && mounted) {
-                              showDialog(
-                                context: context,
-                                barrierDismissible: false,
-                                builder: (context) => const Center(child: CircularProgressIndicator()),
-                              );
-
-                              try {
-                                await SupabaseService.instance.updateListing(
-                                  _listingData['id'],
-                                  result,
-                                  _listingData['image_urls'] != null ? List<String>.from(_listingData['image_urls']) : null,
-                                );
-                                if (mounted) {
-                                  Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Listing updated successfully')),
-                                  );
-                                  // Update local state so UI reflects changes
-                                  // This will also be picked up by the real-time stream subscription
-                                  setState(() {
-                                    _listingData['price_cents'] = (double.parse(result['price'].toString()) * 100).toInt();
-                                    _listingData['condition_grade'] = result['condition'];
-                                    _listingData['grading_method'] = result['grading_method'];
-                                    _listingData['does_skip'] = result['does_skip'];
-                                    _listingData['notes'] = result['notes'];
-                                    _listingData['title'] = result['title'];
-                                    _listingData['artist'] = result['artist'];
-                                    _listingData['media_type'] = result['media_type'];
-                                    if (result['genres'] != null) {
-                                      _listingData['genre'] = SupabaseService.instance.normalizeGenres(List<dynamic>.from(result['genres']));
-                                    }
-                                    if (result['custom_images'] != null) {
-                                      // Note: we can't easily set imageUrls to the new network URLs here without querying DB,
-                                      // but the user will see it update when they refresh. We can leave image_urls alone 
-                                      // locally for now, since it requires downloading the public URLs.
-                                    }
-                                  });
-                                }
-                              } catch (e) {
-                                if (mounted) {
-                                  Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Failed to update: $e')),
-                                  );
-                                }
-                              }
-                            }
-                            return;
-                          }
-
-                          final user = SupabaseService.instance.client.auth.currentUser;
-                          
-                          void navigateToCheckout() {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => CheckoutScreen(listing: _listingData),
-                              ),
-                            );
-                          }
-
-                          // Prompt warning dialog for 14-29 days inactive sellers
-                          if (isInactiveSeller) {
-                            final proceed = await showDialog<bool>(
-                              context: context,
-                              builder: (context) => Dialog(
-                                backgroundColor: Colors.transparent,
-                                insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: BackdropFilter(
-                                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(24),
-                                      decoration: BoxDecoration(
-                                        color: isDark 
-                                            ? AppColors.darkSurface.withValues(alpha: 0.85) 
-                                            : Colors.white.withValues(alpha: 0.9),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05), 
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(10),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.amber.withValues(alpha: 0.15),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: const Icon(
-                                                  LucideIcons.alertTriangle, 
-                                                  color: Colors.amber, 
-                                                  size: 24,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 16),
-                                              Expanded(
-                                                child: Text(
-                                                  'Seller Unresponsive',
-                                                  style: TextStyle(
-                                                    fontWeight: FontWeight.w900,
-                                                    fontSize: 18,
-                                                    color: isDark ? Colors.white : Colors.black87,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Text(
-                                            'This seller has not been active recently (last seen $inactiveDays days ago).\n\nIf they do not ship within 72 hours of payment, your order will be cancelled and refunded automatically. We recommend messaging them first.',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              height: 1.5,
-                                              color: isDark ? Colors.white70 : Colors.black87,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 24),
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.end,
-                                            children: [
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(context, false),
-                                                style: TextButton.styleFrom(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                                  foregroundColor: isDark ? Colors.white70 : Colors.black87,
-                                                ),
-                                                child: const Text(
-                                                  'Message Seller',
-                                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              ElevatedButton(
-                                                onPressed: () => Navigator.pop(context, true),
-                                                style: ElevatedButton.styleFrom(
-                                                  backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                                  foregroundColor: Colors.white,
-                                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius: BorderRadius.circular(12),
-                                                  ),
-                                                  elevation: 0,
-                                                ),
-                                                child: const Text(
-                                                  'Buy Anyway',
-                                                  style: TextStyle(fontWeight: FontWeight.w900),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
+                child: Semantics(
+                  button: true,
+                  label: ctaLabel,
+                  child: BouncingButton(
+                    onPressed: isSold || (isHighlyInactiveSeller && !_isSelfSeller)
+                        ? null
+                        : isReserved && !_isSelfSeller
+                            ? _joinWaitlist
+                            : () async {
+                                if (_isSelfSeller) {
+                                  final result = await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => ListingFormScreen(
+                                        barcode: _listingData['barcode'] ?? '',
+                                        discogsData: const {},
+                                        initialPrice: ((_listingData['price_cents'] ?? 0) / 100).toStringAsFixed(0),
+                                        initialCondition: _listingData['condition_grade'],
+                                        initialGradingMethod: _listingData['grading_method'],
+                                        initialDoesSkip: _listingData['does_skip'],
+                                        initialNotes: _listingData['notes'],
+                                        initialGenres: _listingData['genre'] != null ? List<String>.from(_listingData['genre']) : null,
+                                        initialTitle: _listingData['title'],
+                                        initialArtist: _listingData['artist'],
+                                        initialCustomImages: _listingData['image_urls'] != null ? List<String>.from(_listingData['image_urls']) : null,
                                       ),
                                     ),
-                                  ),
-                                ),
-                              ),
-                            );
-                            if (proceed == false) {
-                              // Open Chat Room
-                              final sellerId = _listingData['seller_id'] as String?;
-                              final listingId = _listingData['id'] as String?;
-                              if (sellerId != null && listingId != null) {
-                                try {
-                                  final room = await SupabaseService.instance.getOrCreateChatRoom(listingId, sellerId);
-                                  if (mounted) {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => ChatRoomScreen(room: room),
-                                      ),
-                                    );
-                                  }
-                                } catch (_) {}
-                              }
-                              return;
-                            } else if (proceed != true) {
-                              return; // User cancelled or dismissed the dialog
-                            }
-                          }
+                                  );
 
-                          if (user == null) {
-                            AuthBottomSheet.show(context, isSignUp: true, onSuccess: navigateToCheckout);
-                            return;
-                          }
-                          
-                          navigateToCheckout();
-                        },
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  borderRadius: 100,
-                  backgroundColor: isSold || (isHighlyInactiveSeller && !_isSelfSeller)
-                      ? (isDark ? Colors.white10 : Colors.black12) 
-                      : isReserved && !_isSelfSeller
-                          ? (isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7))
-                          : (isDark ? AppColors.darkPrimary : AppColors.primary),
-                  foregroundColor: isSold || (isHighlyInactiveSeller && !_isSelfSeller)
-                      ? (isDark ? Colors.white38 : Colors.black38) 
-                      : isReserved && !_isSelfSeller
-                          ? (isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9))
-                          : Colors.white,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      isSold 
-                          ? 'SOLD OUT' 
-                          : isReserved && !_isSelfSeller
-                              ? 'WAITLIST'
-                              : isHighlyInactiveSeller && !_isSelfSeller
-                                  ? 'INACTIVE SELLER'
-                                  : (_isSelfSeller ? 'EDIT LISTING' : 'BUY NOW'), 
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0),
+                                  if (result != null && mounted) {
+                                    showDialog(
+                                      context: context,
+                                      barrierDismissible: false,
+                                      builder: (context) => const Center(child: CircularProgressIndicator()),
+                                    );
+
+                                    try {
+                                      await SupabaseService.instance.updateListing(
+                                        _listingData['id'],
+                                        result,
+                                        _listingData['image_urls'] != null ? List<String>.from(_listingData['image_urls']) : null,
+                                      );
+                                      if (mounted) {
+                                        Navigator.pop(context);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Listing updated successfully')),
+                                        );
+                                        // Update local state so UI reflects changes
+                                        // This will also be picked up by the real-time stream subscription
+                                        setState(() {
+                                          _listingData['price_cents'] = (double.parse(result['price'].toString()) * 100).toInt();
+                                          _listingData['condition_grade'] = result['condition'];
+                                          _listingData['grading_method'] = result['grading_method'];
+                                          _listingData['does_skip'] = result['does_skip'];
+                                          _listingData['notes'] = result['notes'];
+                                          _listingData['title'] = result['title'];
+                                          _listingData['artist'] = result['artist'];
+                                          _listingData['media_type'] = result['media_type'];
+                                          if (result['genres'] != null) {
+                                            _listingData['genre'] = SupabaseService.instance.normalizeGenres(List<dynamic>.from(result['genres']));
+                                          }
+                                        });
+                                      }
+                                    } catch (e) {
+                                      if (mounted) {
+                                        Navigator.pop(context);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Failed to update: $e')),
+                                        );
+                                      }
+                                    }
+                                  }
+                                  return;
+                                }
+
+                                final user = SupabaseService.instance.client.auth.currentUser;
+
+                                void navigateToCheckout() {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => CheckoutScreen(listing: _listingData),
+                                    ),
+                                  );
+                                }
+
+                                // Prompt warning dialog for 14-29 days inactive sellers
+                                if (isInactiveSeller) {
+                                  final proceed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) {
+                                      final dialogHighContrast = MediaQuery.highContrastOf(context);
+                                      final dialogCard = Container(
+                                        padding: const EdgeInsets.all(24),
+                                        decoration: BoxDecoration(
+                                          color: dialogHighContrast
+                                              ? (isDark ? AppColors.darkSurface : Colors.white)
+                                              : (isDark
+                                                  ? AppColors.darkSurface.withValues(alpha: 0.85)
+                                                  : Colors.white.withValues(alpha: 0.9)),
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: dialogHighContrast
+                                                ? (isDark ? Colors.white38 : Colors.black38)
+                                                : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.all(10),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.amber.withValues(alpha: 0.15),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: const Icon(
+                                                    LucideIcons.alertTriangle,
+                                                    color: Colors.amber,
+                                                    size: 24,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 16),
+                                                Expanded(
+                                                  child: Text(
+                                                    'Seller Unresponsive',
+                                                    style: TextStyle(
+                                                      fontWeight: FontWeight.w900,
+                                                      fontSize: 18,
+                                                      color: isDark ? Colors.white : Colors.black87,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 16),
+                                            Text(
+                                              'This seller has not been active recently (last seen $inactiveDays days ago).\n\nIf they do not ship within 72 hours of payment, your order will be cancelled and refunded automatically. We recommend messaging them first.',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                height: 1.5,
+                                                color: isDark ? Colors.white70 : Colors.black87,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 24),
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.end,
+                                              children: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.pop(context, false),
+                                                  style: TextButton.styleFrom(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                                    foregroundColor: isDark ? Colors.white70 : Colors.black87,
+                                                  ),
+                                                  child: const Text(
+                                                    'Message Seller',
+                                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                ElevatedButton(
+                                                  onPressed: () => Navigator.pop(context, true),
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                    foregroundColor: Colors.white,
+                                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius: BorderRadius.circular(12),
+                                                    ),
+                                                    elevation: 0,
+                                                  ),
+                                                  child: const Text(
+                                                    'Buy Anyway',
+                                                    style: TextStyle(fontWeight: FontWeight.w900),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      );
+
+                                      return Dialog(
+                                        backgroundColor: Colors.transparent,
+                                        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(20),
+                                          child: dialogHighContrast
+                                              ? dialogCard
+                                              : BackdropFilter(
+                                                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                                  child: dialogCard,
+                                                ),
+                                        ),
+                                      );
+                                    },
+                                  );
+                                  if (proceed == false) {
+                                    // Open Chat Room
+                                    final sellerId = _listingData['seller_id'] as String?;
+                                    final listingId = _listingData['id'] as String?;
+                                    if (sellerId != null && listingId != null) {
+                                      try {
+                                        final room = await SupabaseService.instance.getOrCreateChatRoom(listingId, sellerId);
+                                        if (mounted) {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) => ChatRoomScreen(room: room),
+                                            ),
+                                          );
+                                        }
+                                      } catch (_) {}
+                                    }
+                                    return;
+                                  } else if (proceed != true) {
+                                    return; // User cancelled or dismissed the dialog
+                                  }
+                                }
+
+                                if (user == null) {
+                                  AuthBottomSheet.show(context, isSignUp: true, onSuccess: navigateToCheckout);
+                                  return;
+                                }
+
+                                navigateToCheckout();
+                              },
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    borderRadius: 100,
+                    backgroundColor: isSold || (isHighlyInactiveSeller && !_isSelfSeller)
+                        ? (isDark ? Colors.white10 : Colors.black12)
+                        : isReserved && !_isSelfSeller
+                            ? (isDark ? const Color(0xFF3F3F46) : const Color(0xFFE4E4E7))
+                            : (isDark ? AppColors.darkPrimary : AppColors.primary),
+                    foregroundColor: isSold || (isHighlyInactiveSeller && !_isSelfSeller)
+                        ? (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary)
+                        : isReserved && !_isSelfSeller
+                            ? (isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9))
+                            : Colors.white,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isSold
+                            ? 'SOLD OUT'
+                            : isReserved && !_isSelfSeller
+                                ? 'WAITLIST'
+                                : isHighlyInactiveSeller && !_isSelfSeller
+                                    ? 'INACTIVE SELLER'
+                                    : (_isSelfSeller ? 'EDIT LISTING' : 'BUY NOW'),
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.0),
+                      ),
                     ),
                   ),
                 ),
@@ -1140,45 +1207,56 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
                     shape: BoxShape.circle,
                   ),
-                  child: IconButton(
-                    onPressed: () async {
-                      final user = SupabaseService.instance.client.auth.currentUser;
-                      if (user == null) {
-                        AuthBottomSheet.show(context, isSignUp: true);
-                        return;
-                      }
-
-                      final sellerId = _listingData['seller_id'] as String?;
-                      final listingId = _listingData['id'] as String?;
-                      if (sellerId == null || listingId == null) return;
-
-                      try {
-                        final room = await SupabaseService.instance.getOrCreateChatRoom(listingId, sellerId);
-                        if (mounted) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ChatRoomScreen(room: room),
-                            ),
-                          );
+                  child: Semantics(
+                    button: true,
+                    label: 'Message seller',
+                    child: IconButton(
+                      tooltip: 'Message seller',
+                      onPressed: () async {
+                        final user = SupabaseService.instance.client.auth.currentUser;
+                        if (user == null) {
+                          AuthBottomSheet.show(context, isSignUp: true);
+                          return;
                         }
-                      } catch (e) {
-                        if (mounted) {
-                          AppSnackBar.show(context, message: 'Failed to start chat: $e', isError: true);
+
+                        final sellerId = _listingData['seller_id'] as String?;
+                        final listingId = _listingData['id'] as String?;
+                        if (sellerId == null || listingId == null) return;
+
+                        try {
+                          final room = await SupabaseService.instance.getOrCreateChatRoom(listingId, sellerId);
+                          if (mounted) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ChatRoomScreen(room: room),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            AppSnackBar.show(context, message: 'Failed to start chat: $e', isError: true);
+                          }
                         }
-                      }
-                    },
-                    padding: const EdgeInsets.all(16),
-                    icon: const Icon(LucideIcons.messageCircle),
+                      },
+                      padding: const EdgeInsets.all(16),
+                      icon: const Icon(LucideIcons.messageCircle),
+                    ),
                   ),
                 ),
             ],
           ),
         ),
       ),
-    ),
-  ],
-),
+    );
+
+    return ClipRect(
+      child: highContrast
+          ? barContainer
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: barContainer,
+            ),
     );
   }
 
@@ -1187,10 +1265,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: primary 
-            ? (isDark ? AppColors.darkPrimary.withOpacity(0.15) : AppColors.primary.withOpacity(0.1))
-            : (isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05)),
+            ? (isDark ? AppColors.darkPrimary.withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.1))
+            : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05)),
         borderRadius: BorderRadius.circular(100),
-        border: primary ? Border.all(color: isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.5), width: 1) : null,
+        border: primary ? Border.all(color: isDark ? AppColors.darkPrimary.withValues(alpha: 0.5) : AppColors.primary.withValues(alpha: 0.5), width: 1) : null,
       ),
       child: Text(
         text,

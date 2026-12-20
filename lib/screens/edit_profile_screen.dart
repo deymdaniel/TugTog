@@ -90,7 +90,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             .select('full_name, bio, phone, shipping_address')
             .eq('id', userId)
             .single();
-        data = response as Map<String, dynamic>;
+        data = response;
       }
 
       _fullNameController.text = data['full_name'] as String? ?? '';
@@ -399,9 +399,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                     TextFormField(
                       controller: _fullNameController,
                       decoration: _buildInputDecoration(
@@ -602,6 +605,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ),
                           ),
                   ],
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/theme/app_theme.dart';
 
 class OrderSummaryPanel extends StatelessWidget {
   final Map<String, dynamic> order;
@@ -32,9 +33,9 @@ class OrderSummaryPanel extends StatelessWidget {
           'ITEMS',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 10,
+            fontSize: 11,
             letterSpacing: 1.0,
-            color: isDark ? Colors.white54 : Colors.black54,
+            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: 16),
@@ -50,7 +51,10 @@ class OrderSummaryPanel extends StatelessWidget {
 
             final listings = snapshot.data!;
             if (listings.isEmpty) {
-              return const Text('No items found.', style: TextStyle(color: Colors.grey));
+              return Text(
+                'No items found.',
+                style: TextStyle(color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+              );
             }
 
               return Column(
@@ -83,7 +87,10 @@ class OrderSummaryPanel extends StatelessWidget {
                               : null,
                         ),
                         child: coverUrl == null
-                            ? const Icon(Icons.album, color: Colors.grey)
+                            ? Icon(
+                                Icons.album,
+                                color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                              )
                             : null,
                       ),
                       const SizedBox(width: 12),
@@ -132,9 +139,9 @@ class OrderSummaryPanel extends StatelessWidget {
           'ORDER DETAILS',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 10,
+            fontSize: 11,
             letterSpacing: 1.0,
-            color: isDark ? Colors.white54 : Colors.black54,
+            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: 16),
@@ -149,9 +156,9 @@ class OrderSummaryPanel extends StatelessWidget {
           'PAYMENT BREAKDOWN',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 10,
+            fontSize: 11,
             letterSpacing: 1.0,
-            color: isDark ? Colors.white54 : Colors.black54,
+            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
           ),
         ),
         const SizedBox(height: 16),
@@ -190,7 +197,13 @@ class OrderSummaryPanel extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+        Text(
+          label,
+          style: TextStyle(
+            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+            fontSize: 13,
+          ),
+        ),
         const SizedBox(width: 16),
         Expanded(
           child: Text(
@@ -212,7 +225,13 @@ class OrderSummaryPanel extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+        Text(
+          label,
+          style: TextStyle(
+            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+            fontSize: 13,
+          ),
+        ),
         Text(
           '₱${(cents / 100).toStringAsFixed(2)}',
           style: TextStyle(

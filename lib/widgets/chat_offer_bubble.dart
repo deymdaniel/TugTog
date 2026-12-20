@@ -152,7 +152,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
     // Conforming to DESIGN.md concentric corner scale (parent = 16.0, child = 8.0)
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
-      constraints: const BoxConstraints(maxWidth: 300),
+      constraints: const BoxConstraints(maxWidth: 316),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
         borderRadius: BorderRadius.circular(16.0),
@@ -175,16 +175,20 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                   size: 16,
                   color: isDark ? AppColors.darkPrimary : AppColors.primary,
                 ),
-                const SizedBox(width: 8),
-                const Text(
-                  'SPECIAL OFFER',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 11,
-                    letterSpacing: 0.5,
+                const SizedBox(width: 6),
+                const Expanded(
+                  child: Text(
+                    'SPECIAL OFFER',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 _buildStatusBadge(status, isDark),
               ],
             ),
@@ -331,8 +335,8 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
               child: Text(
                 _formatTimestamp(widget.message.createdAt),
                 style: TextStyle(
-                  fontSize: 8,
-                  color: isDark ? Colors.white30 : Colors.black38,
+                  fontSize: 11,
+                  color: isDark ? Colors.white60 : Colors.black54,
                 ),
               ),
             ),
@@ -359,27 +363,27 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
     switch (status) {
       case 'pending':
         bgColor = Colors.amber.withValues(alpha: 0.15);
-        textColor = Colors.amber.shade700;
+        textColor = isDark ? Colors.amber.shade300 : Colors.amber.shade800;
         break;
       case 'accepted':
         bgColor = Colors.green.withValues(alpha: 0.15);
-        textColor = Colors.green.shade700;
+        textColor = isDark ? Colors.green.shade300 : Colors.green.shade800;
         break;
       case 'declined':
         bgColor = Colors.red.withValues(alpha: 0.15);
-        textColor = Colors.red.shade700;
+        textColor = isDark ? Colors.red.shade300 : Colors.red.shade700;
         break;
       case 'expired':
         bgColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
-        textColor = isDark ? Colors.white38 : Colors.black38;
+        textColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
         break;
       case 'retracted':
         bgColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
-        textColor = isDark ? Colors.white38 : Colors.black38;
+        textColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
         break;
       default:
         bgColor = Colors.transparent;
-        textColor = isDark ? Colors.white38 : Colors.black38;
+        textColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
     }
 
     return Container(
@@ -393,7 +397,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
         style: TextStyle(
           color: textColor,
           fontWeight: FontWeight.bold,
-          fontSize: 9,
+          fontSize: 11,
           letterSpacing: 0.5,
         ),
       ),

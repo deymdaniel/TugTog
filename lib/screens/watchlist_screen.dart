@@ -3,7 +3,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:tugtog/models/saved_search.dart';
@@ -276,11 +275,14 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
     }
   }
 
+  int _gridCrossAxisCount(double width) => width >= 900 ? 4 : width >= 600 ? 3 : 2;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
+    final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
 
     return Scaffold(
       appBar: AppBar(
@@ -289,7 +291,8 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft),
+          icon: Icon(isIOS ? Icons.arrow_back_ios_new_rounded : Icons.arrow_back_rounded),
+          tooltip: 'Back',
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
@@ -301,24 +304,24 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
         onRefresh: _fetchWatchlist,
         color: isDark ? AppColors.darkPrimary : AppColors.primary,
         child: _isLoading
-            ? _buildShimmerLoader(isDark)
+            ? _buildShimmerLoader(isDark, gridColumns)
             : _errorMessage != null
                 ? _buildErrorView()
                 : _listings.isEmpty
                     ? _buildEmptyState()
-                    : _buildGrid(isIOS),
+                    : _buildGrid(isIOS, gridColumns),
       ),
     );
   }
 
-  Widget _buildShimmerLoader(bool isDark) {
+  Widget _buildShimmerLoader(bool isDark, int gridColumns) {
     return Shimmer.fromColors(
       baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
       highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
       child: GridView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: gridColumns,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
           childAspectRatio: 0.68,
@@ -338,19 +341,15 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        SizedBox(height: MediaQuery.of(context).size.height * 0.25),
-        Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+        SizedBox(height: MediaQuery.of(context).size.height * 0.15),
+        Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: EmptyStateView(
+            icon: LucideIcons.alertCircle,
+            title: 'Could not load watchlist',
+            message: _errorMessage!,
+            buttonText: 'Try Again',
+            onButtonPressed: _fetchWatchlist,
           ),
         ),
       ],
@@ -376,11 +375,11 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
     );
   }
 
-  Widget _buildGrid(bool isIOS) {
+  Widget _buildGrid(bool isIOS, int gridColumns) {
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: gridColumns,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
         childAspectRatio: 0.68,

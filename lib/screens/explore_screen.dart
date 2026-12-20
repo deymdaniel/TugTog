@@ -21,11 +21,9 @@ import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
 import 'package:tugtog/utils/device_performance.dart';
 import 'profile_screen.dart';
-import 'notifications_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -762,12 +760,15 @@ class ExploreScreenState extends State<ExploreScreen>
     }
   }
 
+  int _gridCrossAxisCount(double width) => width >= 900 ? 4 : width >= 600 ? 3 : 2;
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
+    final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
     final showHomepage =
         _searchController.text.isEmpty &&
         !_isBrowsingGenre;
@@ -787,6 +788,7 @@ class ExploreScreenState extends State<ExploreScreen>
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.heart, size: 24),
+            tooltip: 'Likes',
             onPressed: () {
               Navigator.pushNamed(context, '/likes');
             },
@@ -826,25 +828,25 @@ class ExploreScreenState extends State<ExploreScreen>
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.fromLTRB(
-                                      8,
-                                      4,
-                                      6,
-                                      4,
+                                      10,
+                                      0,
+                                      2,
+                                      0,
                                     ),
                                     decoration: BoxDecoration(
                                       color: isDark
-                                          ? AppColors.darkPrimary.withOpacity(
-                                              0.15,
+                                          ? AppColors.darkPrimary.withValues(
+                                              alpha: 0.15,
                                             )
-                                          : AppColors.primary.withOpacity(0.1),
+                                          : AppColors.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: isDark
-                                            ? AppColors.darkPrimary.withOpacity(
-                                                0.3,
+                                            ? AppColors.darkPrimary.withValues(
+                                                alpha: 0.3,
                                               )
-                                            : AppColors.primary.withOpacity(
-                                                0.2,
+                                            : AppColors.primary.withValues(
+                                                alpha: 0.2,
                                               ),
                                         width: 0.5,
                                       ),
@@ -861,21 +863,34 @@ class ExploreScreenState extends State<ExploreScreen>
                                                 : AppColors.primary,
                                           ),
                                         ),
-                                        const SizedBox(width: 4),
-                                        GestureDetector(
-                                          onTap: () {
-                                            setState(() {
-                                              _selectedGenre = null;
-                                              _isBrowsingGenre = false;
-                                            });
-                                            _fetchListings();
-                                          },
-                                          child: Icon(
-                                            LucideIcons.x,
-                                            size: 12,
-                                            color: isDark
-                                                ? AppColors.darkPrimary
-                                                : AppColors.primary,
+                                        const SizedBox(width: 2),
+                                        Semantics(
+                                          button: true,
+                                          label: 'Clear genre filter',
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () {
+                                              setState(() {
+                                                _selectedGenre = null;
+                                                _isBrowsingGenre = false;
+                                              });
+                                              _fetchListings();
+                                            },
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              child: Center(
+                                                child: Icon(
+                                                  LucideIcons.x,
+                                                  size: 12,
+                                                  color: isDark
+                                                      ? AppColors.darkPrimary
+                                                      : AppColors.primary,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -897,7 +912,7 @@ class ExploreScreenState extends State<ExploreScreen>
                       filled: true,
                       fillColor: isDark
                           ? Colors.white10
-                          : Colors.black.withOpacity(0.04),
+                          : Colors.black.withValues(alpha: 0.04),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(30),
                         borderSide: BorderSide.none,
@@ -907,26 +922,30 @@ class ExploreScreenState extends State<ExploreScreen>
                   ),
                 ),
                 const SizedBox(width: 8),
-                InteractiveCard(
-                  onTap: _showFilterBottomSheet,
-                  scaleDownTo: 0.9,
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white10
-                          : Colors.black.withOpacity(0.04),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      LucideIcons.sliders,
-                      size: 20,
-                      color:
-                          _selectedGenre != null ||
-                              _includeSold ||
-                              _selectedMediaType != 'All'
-                          ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                          : (isDark ? Colors.white70 : Colors.black87),
+                Semantics(
+                  button: true,
+                  label: 'Filter listings',
+                  child: InteractiveCard(
+                    onTap: _showFilterBottomSheet,
+                    scaleDownTo: 0.9,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white10
+                            : Colors.black.withValues(alpha: 0.04),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.sliders,
+                        size: 20,
+                        color:
+                            _selectedGenre != null ||
+                                _includeSold ||
+                                _selectedMediaType != 'All'
+                            ? (isDark ? AppColors.darkPrimary : AppColors.primary)
+                            : (isDark ? Colors.white70 : Colors.black87),
+                      ),
                     ),
                   ),
                 ),
@@ -974,8 +993,8 @@ class ExploreScreenState extends State<ExploreScreen>
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: gridColumns,
                                         crossAxisSpacing: 12,
                                         mainAxisSpacing: 12,
                                         childAspectRatio: 0.68,
@@ -1028,8 +1047,8 @@ class ExploreScreenState extends State<ExploreScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             sliver: SliverGrid(
                               gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: gridColumns,
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
                                     childAspectRatio: 0.68,
@@ -1226,8 +1245,8 @@ class ExploreScreenState extends State<ExploreScreen>
         border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
         gradient: LinearGradient(
           colors: isDark
-              ? [AppColors.darkPrimary.withOpacity(0.1), Colors.transparent]
-              : [AppColors.primary.withOpacity(0.05), Colors.transparent],
+              ? [AppColors.darkPrimary.withValues(alpha: 0.1), Colors.transparent]
+              : [AppColors.primary.withValues(alpha: 0.05), Colors.transparent],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -1729,7 +1748,7 @@ class ExploreScreenState extends State<ExploreScreen>
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
                   ),
                 ),
                 child: Container(
@@ -1759,7 +1778,7 @@ class ExploreScreenState extends State<ExploreScreen>
                             // Centered Avatar
                             CircleAvatar(
                               radius: 24,
-                              backgroundColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                              backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                               backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
                                   ? CachedNetworkImageProvider(avatarUrl)
                                   : null,
@@ -1798,8 +1817,8 @@ class ExploreScreenState extends State<ExploreScreen>
                                 Text(
                                   'Active recently',
                                   style: TextStyle(
-                                    fontSize: 10,
-                                    color: isDark ? Colors.white60 : Colors.black54,
+                                    fontSize: 11,
+                                    color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -1820,16 +1839,16 @@ class ExploreScreenState extends State<ExploreScreen>
                               height: 46,
                               margin: const EdgeInsets.symmetric(horizontal: 3),
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.02),
+                                color: isDark ? Colors.white.withValues(alpha: 0.02) : Colors.black.withValues(alpha: 0.02),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                                 ),
                               ),
                               child: Icon(
                                 LucideIcons.music,
                                 size: 14,
-                                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.1),
+                                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.1),
                               ),
                             );
                           }
@@ -1873,7 +1892,7 @@ class ExploreScreenState extends State<ExploreScreen>
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                                 ),
                               ),
                               child: ClipRRect(
@@ -1885,7 +1904,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                         fit: BoxFit.cover,
                                       )
                                     : Container(
-                                        color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                        color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
                                         child: Icon(
                                           listing['media_type'] == 'Vinyl' ? LucideIcons.disc : LucideIcons.music,
                                           size: 16,
@@ -1919,8 +1938,8 @@ class ExploreScreenState extends State<ExploreScreen>
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           decoration: BoxDecoration(
                             color: isDark 
-                                ? AppColors.darkPrimary.withOpacity(0.1) 
-                                : AppColors.primary.withOpacity(0.08),
+                                ? AppColors.darkPrimary.withValues(alpha: 0.1) 
+                                : AppColors.primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(100),
                           ),
                           child: Center(
@@ -2167,7 +2186,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                                   ? 'Genre Search'
                                                   : 'Keyword Search',
                                               style: TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 11,
                                                 color: isDark
                                                     ? AppColors
                                                           .darkTextSecondary
@@ -2592,7 +2611,7 @@ class ExploreScreenState extends State<ExploreScreen>
                               ),
                               Switch(
                                 value: _includeSold,
-                                activeColor: isDark
+                                activeThumbColor: isDark
                                     ? AppColors.darkPrimary
                                     : AppColors.primary,
                                 onChanged: (val) {

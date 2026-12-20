@@ -434,18 +434,29 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 ),
               ),
               Positioned(
-                top: 4,
-                right: 4,
-                child: InteractiveCard(
-                  scaleDownTo: 0.8,
-                  onTap: () => _removeImage(slotIndex),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.redAccent,
-                      shape: BoxShape.circle,
+                top: 0,
+                right: 0,
+                child: Semantics(
+                  button: true,
+                  label: 'Remove photo',
+                  child: InteractiveCard(
+                    scaleDownTo: 0.8,
+                    onTap: () => _removeImage(slotIndex),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: Colors.redAccent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.close, size: 16, color: Colors.white),
+                        ),
+                      ),
                     ),
-                    child: const Icon(Icons.close, size: 16, color: Colors.white),
                   ),
                 ),
               ),
@@ -479,7 +490,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         behavior: HitTestBehavior.opaque,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.grey.withOpacity(0.15),
+            color: Colors.grey.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(12),
           ),
           child: DottedBorder(
@@ -621,9 +632,93 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
 
     // Discogs token/headers setup for authenticated network images
     final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
+
+    final Widget stickyActionContent = Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        color: highContrast
+            ? (isDark ? const Color(0xFF18181B) : Colors.white)
+            : (isDark
+                ? const Color(0xFF18181B).withValues(alpha: 0.82)
+                : Colors.white.withValues(alpha: 0.88)),
+        border: Border(
+          top: BorderSide(
+            color: isDark ? Colors.white12 : Colors.black12,
+            width: 0.5,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_successMessage != null)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade600,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border, width: 2),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline, color: Colors.white),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _successMessage!,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_errorMessage != null)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border, width: 2),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: Colors.white),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                BouncingButton(
+                  onPressed: _saveListing,
+                  child: const Text(
+                    'SAVE DETAILS',
+                    style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
 
     return PopScope(
       canPop: false,
@@ -643,26 +738,29 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         });
       },
       child: Scaffold(
+        extendBody: true,
         appBar: AppBar(
           title: const Text('LISTING DETAILS'),
         ),
-        body: Stack(
-          children: [
-            // Glassmorphism layer to catch and blur the ink splashes, recreating the bottom sheet glow
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  color: isDark
-                      ? const Color(0xFF18181B).withOpacity(0.8)
-                      : Colors.white.withOpacity(0.85),
+        bottomNavigationBar: ClipRect(
+          child: highContrast
+              ? stickyActionContent
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: stickyActionContent,
                 ),
-              ),
-            ),
-            // Main Content
-            SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.all(16.0),
+        ),
+        body: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(
+            16.0,
+            16.0,
+            16.0,
+            108.0 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -726,7 +824,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                           const Text(
                             'BARCODE IDENTIFIED',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: AppColors.primary,
                             ),
@@ -817,7 +915,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                       children: [
                         ..._genres.map((tag) {
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.only(left: 4, right: 10, top: 2, bottom: 2),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(20),
@@ -826,14 +924,25 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    _removeTag(tag);
-                                  },
-                                  child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                Semantics(
+                                  button: true,
+                                  label: 'Remove tag $tag',
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      _removeTag(tag);
+                                    },
+                                    child: const SizedBox(
+                                      width: 28,
+                                      height: 28,
+                                      child: Center(
+                                        child: Icon(Icons.close, size: 14, color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 2),
                                 Text(
                                   tag,
                                   style: const TextStyle(
@@ -932,8 +1041,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                               color: isSelected
                                   ? AppColors.primary
                                   : (isDark
-                                      ? Colors.white.withOpacity(0.05)
-                                      : Colors.black.withOpacity(0.03)),
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.03)),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: isSelected
@@ -1146,67 +1255,12 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                   maxLines: 4,
                   hintText: 'Any other details about the condition, sleeve, or inclusions...',
                 ),
-                const SizedBox(height: 32),
-
-                // Success Banner
-                if (_successMessage != null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade600,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border, width: 2),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline, color: Colors.white),
-                        const SizedBox(width: 12),
-                        Text(
-                          _successMessage!,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Error Banner
-                if (_errorMessage != null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border, width: 2),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline, color: Colors.white),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Submit Button
-                BouncingButton(
-                  onPressed: _saveListing,
-                  child: const Text(
-                    'SAVE DETAILS',
-                    style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.5),
-                  ),
-                ),
+                const SizedBox(height: 16),
               ],
             ),
           ),
         ),
-      ],
+      ),
     ),
   ),
 );

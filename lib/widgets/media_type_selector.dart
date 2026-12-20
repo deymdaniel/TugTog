@@ -24,6 +24,7 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -57,15 +58,15 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
             child: Stack(
               children: [
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 300),
+                  duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
                   left: selectedIndex * itemWidth,
                   top: 0,
                   bottom: 0,
                   width: itemWidth,
                   child: AnimatedScale(
-                    scale: _isPressed ? 0.90 : 1.0,
-                    duration: const Duration(milliseconds: 200),
+                    scale: (disableAnimations || !_isPressed) ? 1.0 : 0.90,
+                    duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 200),
                     curve: Curves.easeOutBack,
                     child: Container(
                       decoration: BoxDecoration(
@@ -86,26 +87,31 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
                   children: types.map((type) {
                     final isSelected = widget.selectedType == type;
                     return Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (_) => setState(() => _isPressed = true),
-                        onTapUp: (_) => setState(() => _isPressed = false),
-                        onTapCancel: () => setState(() => _isPressed = false),
-                        onTap: () {
-                          if (!isSelected) {
-                            HapticFeedback.selectionClick();
-                            widget.onChanged(type);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          alignment: Alignment.center,
-                          child: Text(
-                            type == 'All' ? 'All' : '${type}s',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: '$type format filter',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (_) => setState(() => _isPressed = true),
+                          onTapUp: (_) => setState(() => _isPressed = false),
+                          onTapCancel: () => setState(() => _isPressed = false),
+                          onTap: () {
+                            if (!isSelected) {
+                              HapticFeedback.selectionClick();
+                              widget.onChanged(type);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            alignment: Alignment.center,
+                            child: Text(
+                              type == 'All' ? 'All' : '${type}s',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                color: isSelected ? Colors.white : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                              ),
                             ),
                           ),
                         ),

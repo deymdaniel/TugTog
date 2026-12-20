@@ -290,7 +290,19 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
             )
           else if (_error != null)
             SliverFillRemaining(
-              child: Center(child: Text('Error: $_error')),
+              child: EmptyStateView(
+                icon: LucideIcons.alertCircle,
+                title: 'Unable to Load Inbox',
+                message: _error ?? 'Something went wrong while loading your conversations.',
+                buttonText: 'Try Again',
+                onButtonPressed: () {
+                  setState(() {
+                    _isLoading = true;
+                    _error = null;
+                  });
+                  _loadRooms();
+                },
+              ),
             )
           else if (filteredRooms.isEmpty)
             SliverFillRemaining(
@@ -467,7 +479,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                           style: TextStyle(
                                             color: isUnread 
                                                 ? (isDark ? Colors.white70 : Colors.black87)
-                                                : (isDark ? Colors.white38 : Colors.black45),
+                                                : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
                                             fontWeight: FontWeight.normal,
                                             fontSize: 12,
                                           ),
@@ -480,12 +492,24 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                             ),
                             if (isUnread) ...[
                               const SizedBox(width: 12),
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                  shape: BoxShape.circle,
+                              Semantics(
+                                label: '${room.unreadCount} unread messages',
+                                child: Container(
+                                  constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                    borderRadius: BorderRadius.circular(100),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    room.unreadCount > 99 ? '99+' : '${room.unreadCount}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],

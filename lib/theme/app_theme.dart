@@ -24,12 +24,62 @@ class AppColors {
   static const Color darkSurface = Color(0xFF27272A); 
   static const Color darkForeground = Color(0xFFFAFAFA); 
   static const Color darkTextSecondary = Color(0xFFA1A1AA);
-  static const Color darkBorder = Colors.transparent; 
+  static const Color darkMuted = Color(0xFF3F3F46);
+  static const Color darkBorder = Colors.transparent;
+
+  /// Returns an adaptive Liquid Glass fill color that falls back to an opaque
+  /// surface when Increase Contrast (`highContrast`) is enabled.
+  static Color glassFill(BuildContext context, {double alpha = 0.78}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (MediaQuery.highContrastOf(context)) {
+      return isDark ? darkSurface : Colors.white;
+    }
+    return isDark
+        ? darkSurface.withValues(alpha: alpha)
+        : Colors.white.withValues(alpha: alpha);
+  }
+
+  /// Returns a crisp hairline border for Liquid Glass surfaces, strengthening
+  /// contrast when Increase Contrast (`highContrast`) is enabled.
+  static Color glassBorder(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (MediaQuery.highContrastOf(context)) {
+      return isDark ? Colors.white38 : Colors.black26;
+    }
+    return isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.08);
+  }
 }
 
 class AppTheme {
   static const double borderWidth = 0.0;
   static const double borderRadius = 20.0;
+
+  /// Minimum Apple HIG typography legibility floor (Caption 2 = 11pt).
+  static const double minLegibleFontSize = 11.0;
+
+  /// Apple HIG Caption 2 text style (11pt minimum legibility floor).
+  static TextStyle caption2(
+    BuildContext context, {
+    Color? color,
+    FontWeight fontWeight = FontWeight.w600,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: minLegibleFontSize,
+      fontWeight: fontWeight,
+      height: 1.2,
+      color: color ?? (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+    );
+  }
+
+  static const PageTransitionsTheme _pageTransitionsTheme = PageTransitionsTheme(
+    builders: {
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+    },
+  );
 
   static OutlineInputBorder _buildInputBorder(Color color) {
     return OutlineInputBorder(
@@ -105,12 +155,20 @@ class AppTheme {
         errorBorder: _buildInputBorder(AppColors.error),
         focusedErrorBorder: _buildInputBorder(AppColors.error),
       ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       textTheme: const TextTheme(
         headlineLarge: TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w800, fontSize: 32),
         headlineMedium: TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w700, fontSize: 24),
         titleLarge: TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w700, fontSize: 20),
         bodyLarge: TextStyle(color: AppColors.foreground, fontSize: 16, height: 1.4),
         bodyMedium: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.4),
+        bodySmall: TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.35),
+        labelSmall: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: minLegibleFontSize,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
+        ),
       ),
     );
   }
@@ -178,12 +236,20 @@ class AppTheme {
         errorBorder: _buildInputBorder(AppColors.error),
         focusedErrorBorder: _buildInputBorder(AppColors.error),
       ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       textTheme: const TextTheme(
         headlineLarge: TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w800, fontSize: 32),
         headlineMedium: TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w700, fontSize: 24),
         titleLarge: TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w700, fontSize: 20),
         bodyLarge: TextStyle(color: AppColors.darkForeground, fontSize: 16, height: 1.4),
         bodyMedium: TextStyle(color: AppColors.darkTextSecondary, fontSize: 14, height: 1.4),
+        bodySmall: TextStyle(color: AppColors.darkTextSecondary, fontSize: 12, height: 1.35),
+        labelSmall: TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: minLegibleFontSize,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
+        ),
       ),
     );
   }

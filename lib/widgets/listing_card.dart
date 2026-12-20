@@ -57,8 +57,11 @@ class ListingCard extends StatelessWidget {
     final sellerName = profiles != null ? (profiles['username'] as String? ?? 'seller') : 'seller';
     
     final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
+    final formattedPrice = '₱${price.toStringAsFixed(2)}';
 
-    return InteractiveCard(
+    return Semantics(
+      label: '$title by $artist, $formattedPrice, condition $grade',
+      child: InteractiveCard(
       onTap: onTap,
       scaleDownTo: isSold ? 1.0 : 0.96,
       child: Opacity(
@@ -165,32 +168,42 @@ class ListingCard extends StatelessWidget {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: InteractiveCard(
-                        scaleDownTo: 0.85,
-                        onTap: isSold ? () {} : onFavoriteTap,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white24, width: 0.5),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isFavorited ? Icons.favorite : Icons.favorite_border,
-                                color: isFavorited ? Colors.redAccent : Colors.white,
-                                size: 14,
-                              ),
-                              if (favoriteCount > 0) ...[
-                                const SizedBox(width: 4),
-                                Text(
-                                  '$favoriteCount',
-                                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      child: Semantics(
+                        button: true,
+                        label: isFavorited ? 'Remove from likes' : 'Add to likes',
+                        child: InteractiveCard(
+                          scaleDownTo: 0.85,
+                          onTap: isSold ? () {} : onFavoriteTap,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white24, width: 0.5),
                                 ),
-                              ]
-                            ],
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isFavorited ? Icons.favorite : Icons.favorite_border,
+                                      color: isFavorited ? Colors.redAccent : Colors.white,
+                                      size: 14,
+                                    ),
+                                    if (favoriteCount > 0) ...[
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '$favoriteCount',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                      ),
+                                    ]
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -231,12 +244,16 @@ class ListingCard extends StatelessWidget {
                       children: [
                         _buildMicroBadge(grade, isDark, primary: true),
                         const SizedBox(width: 6),
-                        Text(
-                          _formatListingAge(listing['created_at']),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                        Flexible(
+                          child: Text(
+                            _formatListingAge(listing['created_at']),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            ),
                           ),
                         ),
                       ],
@@ -246,7 +263,7 @@ class ListingCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '₱${price.toStringAsFixed(2)}',
+                          formattedPrice,
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 14,
@@ -259,7 +276,10 @@ class ListingCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
-                            style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            ),
                           ),
                         ),
                       ],
@@ -271,6 +291,7 @@ class ListingCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -296,7 +317,7 @@ class ListingCard extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
+        style: TextStyle(fontSize: 11, height: 1.1, fontWeight: FontWeight.bold, color: textColor),
       ),
     );
   }

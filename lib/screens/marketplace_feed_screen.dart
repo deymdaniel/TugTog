@@ -18,7 +18,6 @@ import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
 import 'package:tugtog/utils/device_performance.dart';
 import 'package:tugtog/services/feed_cache_service.dart';
-import 'notifications_screen.dart';
 import 'favorites_screen.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
@@ -404,12 +403,16 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     await _fetchListings(isRefresh: false);
   }
 
+  int _gridCrossAxisCount(double width) => width >= 900 ? 4 : width >= 600 ? 3 : 2;
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
+    final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     
     // Only display full-page skeletons on fresh load with empty lists
     final showInitialShimmer = (_isLoading || _isFeedsLoading) && _listings.isEmpty;
@@ -424,6 +427,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.heart, size: 24),
+            tooltip: 'Likes',
             onPressed: () {
               final user = SupabaseService.instance.client.auth.currentUser;
               if (user == null) {
@@ -512,8 +516,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: gridColumns,
                           childAspectRatio: 0.62,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
@@ -587,7 +591,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                               onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
                             );
 
-                            if (DevicePerformance.isLowPerformanceDevice) {
+                            if (DevicePerformance.isLowPerformanceDevice || disableAnimations) {
                               return Container(
                                 width: 170,
                                 margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -642,8 +646,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: gridColumns,
                       childAspectRatio: 0.62,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
@@ -672,8 +676,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                           onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
                         );
 
-                        // Disable entrance animations for low performance devices or items beyond the first screen to save resources
-                        if (DevicePerformance.isLowPerformanceDevice || index >= 10) {
+                        // Disable entrance animations for low performance devices, Reduce Motion, or items beyond the first screen to save resources
+                        if (DevicePerformance.isLowPerformanceDevice || disableAnimations || index >= 10) {
                           return card;
                         }
 

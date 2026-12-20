@@ -218,54 +218,58 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-        child: Container(
-          decoration: BoxDecoration(
-            color: (isDark ? AppColors.darkSurface : Colors.white).withValues(alpha: 0.85),
-            border: Border(
-              top: BorderSide(color: isDark ? Colors.white24 : Colors.black12, width: 0.5),
-            ),
+    final sheetBody = Container(
+      decoration: BoxDecoration(
+        color: highContrast
+            ? (isDark ? AppColors.darkSurface : Colors.white)
+            : (isDark ? AppColors.darkSurface : Colors.white).withValues(alpha: 0.85),
+        border: Border(
+          top: BorderSide(
+            color: highContrast
+                ? (isDark ? Colors.white54 : Colors.black54)
+                : (isDark ? Colors.white24 : Colors.black12),
+            width: highContrast ? 1.0 : 0.5,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-            child: Form(
-              key: _formKey,
-              child: AutofillGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white24 : Colors.black12,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+        child: Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  const SizedBox(height: 32),
-                  if (_showVerification) ...[
-                    // Verification Form
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: (isDark ? AppColors.darkPrimary : AppColors.primary).withOpacity(0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          LucideIcons.mailCheck, 
-                          size: 48, 
-                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                        ),
-                      ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
-                    ),
+                ),
+                const SizedBox(height: 32),
+                if (_showVerification) ...[
+                  // Verification Form
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: (isDark ? AppColors.darkPrimary : AppColors.primary).withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.mailCheck,
+                        size: 48,
+                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      ),
+                    ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
+                  ),
                     const SizedBox(height: 24),
                     const Text(
                       'Verify Your Email',
@@ -369,7 +373,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: (isDark ? AppColors.darkPrimary : AppColors.primary).withOpacity(0.1),
+                          color: (isDark ? AppColors.darkPrimary : AppColors.primary).withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -490,6 +494,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                         ),
                         prefixIcon: const Icon(LucideIcons.lock, size: 18),
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                           icon: Icon(
                             _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
                             size: 18,
@@ -570,6 +575,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                           ),
                           prefixIcon: const Icon(LucideIcons.lock, size: 18),
                           suffixIcon: IconButton(
+                            tooltip: _obscureConfirmPassword ? 'Show password' : 'Hide password',
                             icon: Icon(
                               _obscureConfirmPassword ? LucideIcons.eyeOff : LucideIcons.eye,
                               size: 18,
@@ -654,8 +660,16 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+      child: highContrast
+          ? sheetBody
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+              child: sheetBody,
+            ),
+    );
   }
 }
