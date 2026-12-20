@@ -7,7 +7,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
-import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
@@ -15,9 +14,9 @@ import 'package:tugtog/shared/widgets/listing_card.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
+import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/features/profile/presentation/screens/settings_screen.dart';
 import 'package:tugtog/features/profile/presentation/screens/reviews_screen.dart';
-// ignore: deprecated_member_use
 import 'package:flutter/services.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -230,9 +229,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           void updateInList(List<dynamic> list) {
             for (var i = 0; i < list.length; i++) {
               if (list[i]['id'] == listingId) {
-                final copy = Map<String, dynamic>.from(
-                  list[i] as Map<dynamic, dynamic>,
-                );
+                final copy = Map<String, dynamic>.from(list[i] as Map);
                 update.forEach((key, value) {
                   if (key != 'id' && key != 'is_favorited') {
                     copy[key] = value;
@@ -262,17 +259,13 @@ class _ProfileScreenState extends State<ProfileScreen>
               if (listingsList != null && listingsList.isNotEmpty) {
                 final listing = listingsList.first;
                 if (listing != null && listing['id'] == listingId) {
-                  final copyListing = Map<String, dynamic>.from(
-                    listing as Map<dynamic, dynamic>,
-                  );
+                  final copyListing = Map<String, dynamic>.from(listing as Map);
                   update.forEach((key, value) {
                     if (key != 'id' && key != 'is_favorited') {
                       copyListing[key] = value;
                     }
                   });
-                  final copyOrder = Map<String, dynamic>.from(
-                    order as Map<dynamic, dynamic>,
-                  );
+                  final copyOrder = Map<String, dynamic>.from(order as Map);
                   copyOrder['listings'] = [copyListing];
                   list[i] = copyOrder;
                   didChange = true;
@@ -975,79 +968,85 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Widget _buildVinylAvatar(String? avatarUrl, String username, bool isDark) {
-    return Container(
-      width: 84,
-      height: 84,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: const Color(0xFF111111),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
+    return Semantics(
+      label: '$username profile avatar',
+      image: true,
+      child: Container(
+        width: 84,
+        height: 84,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFF111111),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 12,
+              offset: const Offset(0, 6),
+            ),
+          ],
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.1),
+            width: 1,
           ),
-        ],
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
-          width: 1,
         ),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          ...List.generate(4, (index) {
-            final double size = 84.0 - (index * 12);
-            return Container(
-              width: size,
-              height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ...List.generate(4, (index) {
+              final double size = 84.0 - (index * 12);
+              return Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(
+                      alpha: 0.05 + (index * 0.02),
+                    ),
+                    width: 0.5,
+                  ),
+                ),
+              );
+            }),
+            Container(
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.05 + (index * 0.02)),
-                  width: 0.5,
-                ),
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                border: Border.all(color: Colors.black, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 4,
+                  ),
+                ],
               ),
-            );
-          }),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-              border: Border.all(color: Colors.black, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 4,
-                ),
-              ],
+              child: ClipOval(
+                child: avatarUrl != null && avatarUrl.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: avatarUrl,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 120,
+                        memCacheHeight: 120,
+                        placeholder: (context, url) =>
+                            const CircularProgressIndicator(),
+                        errorWidget: (context, url, err) =>
+                            _buildInitialsLabel(username),
+                      )
+                    : _buildInitialsLabel(username),
+              ),
             ),
-            child: ClipOval(
-              child: avatarUrl != null && avatarUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: avatarUrl,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 120,
-                      memCacheHeight: 120,
-                      placeholder: (context, url) =>
-                          const CircularProgressIndicator(),
-                      errorWidget: (context, url, err) =>
-                          _buildInitialsLabel(username),
-                    )
-                  : _buildInitialsLabel(username),
+            Container(
+              width: 4,
+              height: 4,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.black,
+              ),
             ),
-          ),
-          Container(
-            width: 4,
-            height: 4,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.black,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1113,7 +1112,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         label,
         style: TextStyle(
           color: color,
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -1190,6 +1189,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           leading: !_isSelf
               ? IconButton(
                   icon: const Icon(LucideIcons.arrowLeft, size: 24),
+                  tooltip: 'Back',
                   onPressed: () => Navigator.of(context).pop(),
                 )
               : null,
@@ -1197,24 +1197,47 @@ class _ProfileScreenState extends State<ProfileScreen>
             _isSelf ? 'Profile' : "$username's Profile",
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
           ),
-          actions: _isSelf
-              ? [
-                  IconButton(
-                    icon: const Icon(LucideIcons.settings, size: 24),
-                    onPressed: () async {
-                      final result = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute<bool>(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      );
-                      if (result == true) {
-                        _fetchProfileData();
-                      }
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                ]
-              : null,
+          actions: [
+            Semantics(
+              button: true,
+              label: 'Share profile',
+              child: IconButton(
+                icon: const Icon(LucideIcons.share2, size: 22),
+                tooltip: 'Share profile',
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: 'https://tugtog.app/u/$username'),
+                  );
+                  if (context.mounted) {
+                    AppSnackBar.show(
+                      context,
+                      message: 'Profile link copied to clipboard.',
+                    );
+                  }
+                },
+              ),
+            ),
+            if (_isSelf)
+              Semantics(
+                button: true,
+                label: 'Settings',
+                child: IconButton(
+                  icon: const Icon(LucideIcons.settings, size: 24),
+                  tooltip: 'Settings',
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute<bool>(
+                        builder: (_) => const SettingsScreen(),
+                      ),
+                    );
+                    if (result == true) {
+                      _fetchProfileData();
+                    }
+                  },
+                ),
+              ),
+            const SizedBox(width: 8),
+          ],
         ),
         body: RefreshIndicator(
           color: AppColors.primary,
@@ -1234,15 +1257,17 @@ class _ProfileScreenState extends State<ProfileScreen>
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildVinylAvatar(
-                            avatarUrl,
-                            username,
-                            isDark,
-                          ).animate().scale(
-                            delay: 100.ms,
-                            duration: 300.ms,
-                            curve: Curves.easeOutBack,
-                          ),
+                          MediaQuery.disableAnimationsOf(context)
+                              ? _buildVinylAvatar(avatarUrl, username, isDark)
+                              : _buildVinylAvatar(
+                                  avatarUrl,
+                                  username,
+                                  isDark,
+                                ).animate().scale(
+                                  delay: 100.ms,
+                                  duration: 300.ms,
+                                  curve: Curves.easeOutBack,
+                                ),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -1267,34 +1292,42 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                 ),
                                           ),
                                           const SizedBox(height: 2),
-                                          GestureDetector(
-                                            onTap: () {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute<void>(
-                                                  builder: (_) => ReviewsScreen(
-                                                    userId: targetUserId,
-                                                    username: username,
+                                          Semantics(
+                                            button: true,
+                                            label:
+                                                'View $_reviewsCount reviews',
+                                            child: GestureDetector(
+                                              onTap: () {
+                                                Navigator.of(context).push(
+                                                  MaterialPageRoute<void>(
+                                                    builder: (_) =>
+                                                        ReviewsScreen(
+                                                          userId: targetUserId,
+                                                          username: username,
+                                                        ),
                                                   ),
-                                                ),
-                                              );
-                                            },
-                                            behavior: HitTestBehavior.opaque,
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                _buildStarRating(rating),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  '($_reviewsCount reviews)',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: isDark
-                                                        ? AppColors.darkPrimary
-                                                        : AppColors.primary,
+                                                );
+                                              },
+                                              behavior: HitTestBehavior.opaque,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  _buildStarRating(rating),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    '($_reviewsCount reviews)',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: isDark
+                                                          ? AppColors
+                                                                .darkPrimary
+                                                          : AppColors.primary,
+                                                    ),
                                                   ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -1469,11 +1502,11 @@ class _ProfileScreenState extends State<ProfileScreen>
       mainAxisSize: MainAxisSize.min,
       children: List.generate(5, (index) {
         if (index < rating.floor()) {
-          return const Icon(Icons.star, color: Colors.amber, size: 10);
+          return const Icon(Icons.star, color: Colors.amber, size: 12);
         } else if (index < rating && (rating - index) >= 0.5) {
-          return const Icon(Icons.star_half, color: Colors.amber, size: 10);
+          return const Icon(Icons.star_half, color: Colors.amber, size: 12);
         } else {
-          return const Icon(Icons.star_border, color: Colors.amber, size: 10);
+          return const Icon(Icons.star_border, color: Colors.amber, size: 12);
         }
       }),
     );
@@ -1547,17 +1580,24 @@ class _ProfileScreenState extends State<ProfileScreen>
       );
     }
 
+    final width = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = width >= 900
+        ? 4
+        : width >= 600
+        ? 3
+        : 2;
+
     return SliverPadding(
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
           childAspectRatio: 0.62,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
         ),
         delegate: SliverChildBuilderDelegate((context, index) {
-          final item = listings[index] as Map<String, dynamic>;
+          final item = Map<String, dynamic>.from(listings[index] as Map);
           final listingId = item['id'] as String;
           final isFavorited = _favoritedIds.contains(listingId);
 
@@ -1741,7 +1781,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 child: Text(
                                   mediaType,
                                   style: TextStyle(
-                                    fontSize: 9,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color: isDark
                                         ? Colors.grey.shade300
@@ -1772,8 +1812,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                         Text(
                           '#${order['id'].toString().substring(0, 6).toUpperCase()}',
                           style: TextStyle(
-                            fontSize: 9,
-                            color: isDark ? Colors.white30 : Colors.black38,
+                            fontSize: 11,
+                            color: isDark ? Colors.white60 : Colors.black54,
                           ),
                         ),
                       ],
@@ -1905,34 +1945,39 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                   children: List.generate(widget.tabs.length, (index) {
                     final isSelected = selectedIndex == index;
                     return Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (_) => setState(() => _isPressed = true),
-                        onTapUp: (_) => setState(() => _isPressed = false),
-                        onTapCancel: () => setState(() => _isPressed = false),
-                        onTap: () {
-                          if (!isSelected) {
-                            HapticFeedback.selectionClick();
-                            widget.controller.animateTo(index);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          alignment: Alignment.center,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              widget.tabs[index],
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: isSelected
-                                    ? Colors.white
-                                    : (isDark
-                                          ? Colors.grey.shade400
-                                          : Colors.grey.shade600),
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: widget.tabs[index],
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (_) => setState(() => _isPressed = true),
+                          onTapUp: (_) => setState(() => _isPressed = false),
+                          onTapCancel: () => setState(() => _isPressed = false),
+                          onTap: () {
+                            if (!isSelected) {
+                              HapticFeedback.selectionClick();
+                              widget.controller.animateTo(index);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            alignment: Alignment.center,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                widget.tabs[index],
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600),
+                                ),
                               ),
                             ),
                           ),

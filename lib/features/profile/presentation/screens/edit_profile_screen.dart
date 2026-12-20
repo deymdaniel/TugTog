@@ -165,7 +165,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           setState(() {
             _suggestions = data
                 .map(
-                  (item) => <String, dynamic>{
+                  (item) => {
                     'display_name': item['display_name'] ?? '',
                     'lat': item['lat'] ?? '0',
                     'lon': item['lon'] ?? '0',
@@ -289,7 +289,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _longitude = double.tryParse(suggestion['lon'].toString()) ?? 0.0;
       _suggestions = [];
       _searchAddressController.text =
-          suggestion['display_name'] as String? ?? '';
+          (suggestion['display_name'] as String?) ?? '';
     });
   }
 
@@ -475,239 +475,250 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: _fullNameController,
-                      decoration: _buildInputDecoration(
-                        labelText: 'FULL NAME',
-                        isDark: isDark,
-                        theme: theme,
-                        prefixIcon: const Icon(LucideIcons.user, size: 18),
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty
-                          ? 'Full name is required'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _bioController,
-                      maxLines: 3,
-                      decoration: _buildInputDecoration(
-                        labelText: 'BIO',
-                        isDark: isDark,
-                        theme: theme,
-                        prefixIcon: const Padding(
-                          padding: EdgeInsets.only(bottom: 40),
-                          child: Icon(LucideIcons.text, size: 18),
-                        ),
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: _buildInputDecoration(
-                        labelText: 'MOBILE PHONE NUMBER',
-                        hintText: 'e.g. 09171234567',
-                        isDark: isDark,
-                        theme: theme,
-                        prefixIcon: const Icon(LucideIcons.phone, size: 18),
-                      ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Phone number is required for Lalamove';
-                        }
-                        final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
-                        if (!phoneRegex.hasMatch(val.trim())) {
-                          return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 32),
-                    Row(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(LucideIcons.mapPin, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          'SHIPPING & PICKUP ADDRESS',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Autocomplete Search Field
-                    TextFormField(
-                      controller: _searchAddressController,
-                      onChanged: _onAddressChanged,
-                      decoration: _buildInputDecoration(
-                        labelText: 'SEARCH ADDRESS',
-                        hintText:
-                            'Type your subdivision, building, or street...',
-                        isDark: isDark,
-                        theme: theme,
-                        prefixIcon: const Icon(LucideIcons.search, size: 18),
-                        suffixIcon: _isSearchingAddress
-                            ? const Padding(
-                                padding: EdgeInsets.all(12.0),
-                                child: SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                    ),
-
-                    // Address suggestions dropdown list
-                    if (_suggestions.isNotEmpty)
-                      Card(
-                        margin: const EdgeInsets.only(top: 4),
-                        elevation: 4,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(
-                            color: isDark ? Colors.white10 : Colors.black12,
-                            width: 0.5,
+                        TextFormField(
+                          controller: _fullNameController,
+                          decoration: _buildInputDecoration(
+                            labelText: 'FULL NAME',
+                            isDark: isDark,
+                            theme: theme,
+                            prefixIcon: const Icon(LucideIcons.user, size: 18),
                           ),
+                          validator: (val) => val == null || val.trim().isEmpty
+                              ? 'Full name is required'
+                              : null,
                         ),
-                        color: isDark
-                            ? AppColors.darkSurface
-                            : AppColors.surface,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 250),
-                          child: ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: _suggestions.length,
-                            separatorBuilder: (c, i) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, idx) {
-                              final suggestion = _suggestions[idx];
-                              return ListTile(
-                                leading: const Icon(
-                                  LucideIcons.mapPin,
-                                  size: 16,
-                                  color: AppColors.primary,
-                                ),
-                                title: Text(
-                                  suggestion['display_name'] as String? ?? '',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                onTap: () => _selectSuggestion(suggestion),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _streetController,
-                      decoration: _buildInputDecoration(
-                        labelText: 'STREET ADDRESS / HOUSE NO.',
-                        isDark: isDark,
-                        theme: theme,
-                        prefixIcon: const Icon(LucideIcons.home, size: 18),
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty
-                          ? 'Street address is required'
-                          : null,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _cityController,
-                            decoration: _buildInputDecoration(
-                              labelText: 'CITY',
-                              isDark: isDark,
-                              theme: theme,
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _bioController,
+                          maxLines: 3,
+                          decoration: _buildInputDecoration(
+                            labelText: 'BIO',
+                            isDark: isDark,
+                            theme: theme,
+                            prefixIcon: const Padding(
+                              padding: EdgeInsets.only(bottom: 40),
+                              child: Icon(LucideIcons.text, size: 18),
                             ),
-                            validator: (val) =>
-                                val == null || val.trim().isEmpty
-                                ? 'City is required'
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _phoneController,
+                          keyboardType: TextInputType.phone,
+                          decoration: _buildInputDecoration(
+                            labelText: 'MOBILE PHONE NUMBER',
+                            hintText: 'e.g. 09171234567',
+                            isDark: isDark,
+                            theme: theme,
+                            prefixIcon: const Icon(LucideIcons.phone, size: 18),
+                          ),
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return 'Phone number is required for Lalamove';
+                            }
+                            final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
+                            if (!phoneRegex.hasMatch(val.trim())) {
+                              return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 32),
+                        Row(
+                          children: [
+                            const Icon(LucideIcons.mapPin, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'SHIPPING & PICKUP ADDRESS',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Autocomplete Search Field
+                        TextFormField(
+                          controller: _searchAddressController,
+                          onChanged: _onAddressChanged,
+                          decoration: _buildInputDecoration(
+                            labelText: 'SEARCH ADDRESS',
+                            hintText:
+                                'Type your subdivision, building, or street...',
+                            isDark: isDark,
+                            theme: theme,
+                            prefixIcon: const Icon(
+                              LucideIcons.search,
+                              size: 18,
+                            ),
+                            suffixIcon: _isSearchingAddress
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12.0),
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
                                 : null,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _provinceController,
-                            decoration: _buildInputDecoration(
-                              labelText: 'PROVINCE',
-                              isDark: isDark,
-                              theme: theme,
-                            ),
-                            validator: (val) =>
-                                val == null || val.trim().isEmpty
-                                ? 'Province is required'
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _postalCodeController,
-                            keyboardType: TextInputType.number,
-                            decoration: _buildInputDecoration(
-                              labelText: 'ZIP CODE',
-                              isDark: isDark,
-                              theme: theme,
-                            ),
-                            validator: (val) =>
-                                val == null || val.trim().isEmpty
-                                ? 'ZIP Code is required'
-                                : null,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
 
-                    // Coordinates display (read-only verification helper)
-                    if (_latitude != 0.0 && _longitude != 0.0)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, top: 4),
-                        child: Text(
-                          'Location Pin Coordinates: ${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}',
-                          style: TextStyle(
-                            fontSize: 11,
+                        // Address suggestions dropdown list
+                        if (_suggestions.isNotEmpty)
+                          Card(
+                            margin: const EdgeInsets.only(top: 4),
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(
+                                color: isDark ? Colors.white10 : Colors.black12,
+                                width: 0.5,
+                              ),
+                            ),
                             color: isDark
-                                ? AppColors.darkTextSecondary
-                                : AppColors.textSecondary,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 40),
-
-                    _isSaving
-                        ? const Center(child: CircularProgressIndicator())
-                        : BouncingButton(
-                            onPressed: _saveProfile,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(LucideIcons.save, size: 20),
-                                SizedBox(width: 8),
-                                Text('SAVE PROFILE'),
-                              ],
+                                ? AppColors.darkSurface
+                                : AppColors.surface,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 250),
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: _suggestions.length,
+                                separatorBuilder: (c, i) =>
+                                    const Divider(height: 1),
+                                itemBuilder: (context, idx) {
+                                  final suggestion = _suggestions[idx];
+                                  return ListTile(
+                                    leading: const Icon(
+                                      LucideIcons.mapPin,
+                                      size: 16,
+                                      color: AppColors.primary,
+                                    ),
+                                    title: Text(
+                                      suggestion['display_name'] as String? ??
+                                          '',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    onTap: () => _selectSuggestion(suggestion),
+                                  );
+                                },
+                              ),
                             ),
                           ),
-                  ],
+
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _streetController,
+                          decoration: _buildInputDecoration(
+                            labelText: 'STREET ADDRESS / HOUSE NO.',
+                            isDark: isDark,
+                            theme: theme,
+                            prefixIcon: const Icon(LucideIcons.home, size: 18),
+                          ),
+                          validator: (val) => val == null || val.trim().isEmpty
+                              ? 'Street address is required'
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _cityController,
+                                decoration: _buildInputDecoration(
+                                  labelText: 'CITY',
+                                  isDark: isDark,
+                                  theme: theme,
+                                ),
+                                validator: (val) =>
+                                    val == null || val.trim().isEmpty
+                                    ? 'City is required'
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _provinceController,
+                                decoration: _buildInputDecoration(
+                                  labelText: 'PROVINCE',
+                                  isDark: isDark,
+                                  theme: theme,
+                                ),
+                                validator: (val) =>
+                                    val == null || val.trim().isEmpty
+                                    ? 'Province is required'
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _postalCodeController,
+                                keyboardType: TextInputType.number,
+                                decoration: _buildInputDecoration(
+                                  labelText: 'ZIP CODE',
+                                  isDark: isDark,
+                                  theme: theme,
+                                ),
+                                validator: (val) =>
+                                    val == null || val.trim().isEmpty
+                                    ? 'ZIP Code is required'
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Coordinates display (read-only verification helper)
+                        if (_latitude != 0.0 && _longitude != 0.0)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4, top: 4),
+                            child: Text(
+                              'Location Pin Coordinates: ${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 40),
+
+                        _isSaving
+                            ? const Center(child: CircularProgressIndicator())
+                            : BouncingButton(
+                                onPressed: _saveProfile,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(LucideIcons.save, size: 20),
+                                    SizedBox(width: 8),
+                                    Text('SAVE PROFILE'),
+                                  ],
+                                ),
+                              ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

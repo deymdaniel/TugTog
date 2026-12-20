@@ -116,6 +116,36 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _confirmClearAll() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear All Notifications?'),
+        content: const Text(
+          'This will permanently remove all notifications from your inbox.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text(
+              'Clear All',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _clearAllNotifications();
+    }
+  }
+
   Future<void> _clearAllNotifications() async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) return;
@@ -156,7 +186,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         actions: [
           if (_notifications.isNotEmpty)
             TextButton(
-              onPressed: _clearAllNotifications,
+              onPressed: _confirmClearAll,
+              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
               child: Text(
                 'Clear All',
                 style: TextStyle(
@@ -194,33 +225,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildEmptyState(bool isDark) {
+    final highContrast = MediaQuery.highContrastOf(context);
+    final iconBadge = Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: highContrast
+            ? (isDark ? AppColors.darkSurface : AppColors.surface)
+            : (isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : Colors.black.withValues(alpha: 0.05)),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: highContrast
+              ? (isDark ? Colors.white54 : Colors.black54)
+              : (isDark ? Colors.white24 : Colors.black12),
+          width: highContrast ? 1.0 : 0.5,
+        ),
+      ),
+      child: Icon(
+        LucideIcons.bellOff,
+        size: 48,
+        color: isDark ? Colors.white38 : Colors.black38,
+      ),
+    );
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(50),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.black.withValues(alpha: 0.05),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark ? Colors.white24 : Colors.black12,
-                    width: 0.5,
+            child: highContrast
+                ? iconBadge
+                : BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+                    child: iconBadge,
                   ),
-                ),
-                child: Icon(
-                  LucideIcons.bellOff,
-                  size: 48,
-                  color: isDark ? Colors.white38 : Colors.black38,
-                ),
-              ),
-            ),
           ),
           const SizedBox(height: 24),
           Text('All Caught Up!', style: Theme.of(context).textTheme.titleLarge),
@@ -394,7 +434,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         DateTime.parse(n['created_at'] as String).toLocal(),
                       ),
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: isDark ? Colors.white54 : Colors.black54,
                       ),

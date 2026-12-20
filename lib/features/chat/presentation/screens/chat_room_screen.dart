@@ -149,6 +149,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
     final currentUserId =
         widget.currentUserIdOverride ??
         SupabaseService.instance.client.auth.currentUser?.id ??
@@ -174,22 +175,26 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         children: [
           // Glassmorphic Listing Header Banner
           if (_listingData != null) ...[
-            ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-                child: Container(
+            Builder(
+              builder: (context) {
+                final bannerContent = Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.black : Colors.white).withValues(
-                      alpha: 0.65,
-                    ),
+                    color: highContrast
+                        ? (isDark ? AppColors.darkSurface : Colors.white)
+                        : (isDark ? Colors.black : Colors.white).withValues(
+                            alpha: 0.65,
+                          ),
                     border: Border(
                       bottom: BorderSide(
-                        color: (isDark ? Colors.white : Colors.black)
-                            .withValues(alpha: 0.08),
+                        color: highContrast
+                            ? (isDark ? Colors.white38 : Colors.black38)
+                            : (isDark ? Colors.white : Colors.black).withValues(
+                                alpha: 0.08,
+                              ),
                       ),
                     ),
                   ),
@@ -228,7 +233,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           child: Icon(
                             LucideIcons.music,
                             size: 16,
-                            color: isDark ? Colors.white30 : Colors.black26,
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -281,8 +288,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         ),
                     ],
                   ),
-                ),
-              ),
+                );
+
+                return ClipRect(
+                  child: highContrast
+                      ? bannerContent
+                      : BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+                          child: bannerContent,
+                        ),
+                );
+              },
             ),
           ],
 
@@ -346,7 +362,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     child: Text(
                       'Start conversation with $otherName',
                       style: TextStyle(
-                        color: isDark ? Colors.white30 : Colors.black26,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.textSecondary,
                       ),
                     ),
                   );
@@ -454,8 +472,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                             child: Text(
                               _formatTimestamp(message.createdAt),
                               style: TextStyle(
-                                fontSize: 9,
-                                color: isDark ? Colors.white30 : Colors.black38,
+                                fontSize: 11,
+                                color: isDark ? Colors.white60 : Colors.black54,
                               ),
                             ),
                           ),
@@ -470,93 +488,139 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           ),
 
           // Message Input bar
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Row(
-                children: [
-                  if (currentUserId == widget.room.buyerId &&
-                      _offerCount < 3) ...[
-                    BouncingButton(
-                      key: const Key('make_offer_button'),
-                      onPressed: () {
-                        final listing = _listingData;
-                        if (listing != null) {
-                          _showOfferDialog(
-                            context,
-                            (listing['price_cents'] as int?) ?? 0,
-                          );
-                        }
-                      },
-                      padding: const EdgeInsets.all(12),
-                      backgroundColor: isDark
-                          ? Colors.white10
-                          : Colors.black.withValues(alpha: 0.05),
-                      borderRadius: 24,
-                      child: Icon(
-                        LucideIcons.tag,
-                        size: 18,
-                        color: isDark
-                            ? AppColors.darkPrimary
-                            : AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: TextFormField(
-                      controller: _messageController,
-                      decoration: InputDecoration(
-                        hintText: 'Type message...',
-                        hintStyle: TextStyle(
-                          color: isDark ? Colors.white38 : Colors.black38,
-                          fontSize: 14,
-                        ),
-                        filled: true,
-                        fillColor: isDark
-                            ? const Color(0xFF27272A)
-                            : const Color(0xFFF4F4F5),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(
-                            color: isDark ? Colors.white12 : Colors.black12,
-                            width: 1,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(
-                            color: isDark ? Colors.white12 : Colors.black12,
-                            width: 1,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide(
-                            color: isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.primary,
-                            width: 1.5,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                      ),
+          Builder(
+            builder: (context) {
+              final inputBar = Container(
+                decoration: BoxDecoration(
+                  color: highContrast
+                      ? (isDark ? AppColors.darkSurface : Colors.white)
+                      : (isDark
+                                ? AppColors.darkBackground
+                                : AppColors.background)
+                            .withValues(alpha: 0.85),
+                  border: Border(
+                    top: BorderSide(
+                      color: highContrast
+                          ? (isDark ? Colors.white38 : Colors.black38)
+                          : (isDark ? Colors.white : Colors.black).withValues(
+                              alpha: 0.08,
+                            ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  BouncingButton(
-                    onPressed: _sendMessage,
-                    padding: const EdgeInsets.all(12),
-                    borderRadius: 24,
-                    child: const Icon(LucideIcons.send, size: 18),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Row(
+                      children: [
+                        if (currentUserId == widget.room.buyerId &&
+                            _offerCount < 3) ...[
+                          Semantics(
+                            button: true,
+                            label: 'Make an offer',
+                            child: BouncingButton(
+                              key: const Key('make_offer_button'),
+                              onPressed: () {
+                                final listing = _listingData;
+                                if (listing != null) {
+                                  _showOfferDialog(
+                                    context,
+                                    (listing['price_cents'] as int?) ?? 0,
+                                  );
+                                }
+                              },
+                              padding: const EdgeInsets.all(12),
+                              backgroundColor: isDark
+                                  ? Colors.white10
+                                  : Colors.black.withValues(alpha: 0.05),
+                              borderRadius: 24,
+                              child: Icon(
+                                LucideIcons.tag,
+                                size: 18,
+                                color: isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: TextFormField(
+                            controller: _messageController,
+                            decoration: InputDecoration(
+                              hintText: 'Type message...',
+                              hintStyle: TextStyle(
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary,
+                                fontSize: 14,
+                              ),
+                              filled: true,
+                              fillColor: isDark
+                                  ? const Color(0xFF27272A)
+                                  : const Color(0xFFF4F4F5),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? Colors.white12
+                                      : Colors.black12,
+                                  width: 1,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? Colors.white12
+                                      : Colors.black12,
+                                  width: 1,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? AppColors.darkPrimary
+                                      : AppColors.primary,
+                                  width: 1.5,
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Semantics(
+                          button: true,
+                          label: 'Send message',
+                          child: BouncingButton(
+                            onPressed: _sendMessage,
+                            padding: const EdgeInsets.all(12),
+                            borderRadius: 24,
+                            child: const Icon(LucideIcons.send, size: 18),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+
+              return ClipRect(
+                child: highContrast
+                    ? inputBar
+                    : BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+                        child: inputBar,
+                      ),
+              );
+            },
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:tugtog/core/logging/app_logger.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter;
@@ -13,19 +14,17 @@ import 'package:shimmer/shimmer.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
-import 'package:tugtog/features/explore/presentation/widgets/saved_searches_sheet.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/features/explore/presentation/screens/watchlist_screen.dart';
 import 'package:tugtog/shared/widgets/listing_card.dart';
 import 'package:tugtog/features/explore/domain/saved_search.dart';
+import 'package:tugtog/features/explore/presentation/widgets/saved_searches_sheet.dart';
 import 'package:tugtog/shared/widgets/media_type_selector.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/notification_bell.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/core/logging/app_logger.dart';
 import 'package:tugtog/core/utils/device_performance.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -109,7 +108,7 @@ class ExploreScreenState extends State<ExploreScreen>
   bool _isLoadingTrending = false;
   bool _isLoadingNewReleases = false;
   bool _isLoadingSellers = false;
-  StreamSubscription<AuthState>? _authSubscription;
+  StreamSubscription<dynamic>? _authSubscription;
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
   StreamSubscription<int>? _navigationSubscription;
 
@@ -331,12 +330,8 @@ class ExploreScreenState extends State<ExploreScreen>
         });
         _fetchSavedSearchListings();
       }
-    } catch (e, st) {
-      AppLogger.error(
-        'Error fetching saved searches',
-        error: e,
-        stackTrace: st,
-      );
+    } catch (e) {
+      AppLogger.debug('Error fetching saved searches: $e');
     }
   }
 
@@ -370,7 +365,7 @@ class ExploreScreenState extends State<ExploreScreen>
           return MapEntry(key, List<Map<String, dynamic>>.from(response));
         } else {
           final response = await client
-              .rpc<List<dynamic>>(
+              .rpc<dynamic>(
                 'search_listings',
                 params: {
                   'search_query': savedSearch.searchQuery,
@@ -487,8 +482,8 @@ class ExploreScreenState extends State<ExploreScreen>
           _isLoadingNewReleases = false;
         });
       }
-    } catch (e, st) {
-      AppLogger.error('Error fetching new releases', error: e, stackTrace: st);
+    } catch (e) {
+      AppLogger.debug('Error fetching new releases: $e');
       if (mounted) {
         setState(() => _isLoadingNewReleases = false);
       }
@@ -551,12 +546,8 @@ class ExploreScreenState extends State<ExploreScreen>
           _isLoadingSellers = false;
         });
       }
-    } catch (e, st) {
-      AppLogger.error(
-        'Error fetching recommended sellers',
-        error: e,
-        stackTrace: st,
-      );
+    } catch (e) {
+      AppLogger.debug('Error fetching recommended sellers: $e');
       if (mounted) {
         setState(() => _isLoadingSellers = false);
       }
@@ -567,7 +558,7 @@ class ExploreScreenState extends State<ExploreScreen>
     if (mounted) setState(() => _isLoadingTrending = true);
     try {
       final response = await SupabaseService.instance.client
-          .rpc<List<dynamic>>('get_trending_listings')
+          .rpc<dynamic>('get_trending_listings')
           .select('*, profiles:seller_id(username, avatar_url, last_seen_at)');
 
       if (mounted) {
@@ -576,12 +567,8 @@ class ExploreScreenState extends State<ExploreScreen>
           _isLoadingTrending = false;
         });
       }
-    } catch (e, st) {
-      AppLogger.error(
-        'Error fetching trending listings',
-        error: e,
-        stackTrace: st,
-      );
+    } catch (e) {
+      AppLogger.debug('Error fetching trending listings: $e');
       if (mounted) {
         setState(() => _isLoadingTrending = false);
       }
@@ -779,7 +766,7 @@ class ExploreScreenState extends State<ExploreScreen>
       final queryText = _searchController.text.trim();
 
       final response = await client
-          .rpc<List<dynamic>>(
+          .rpc<dynamic>(
             'search_listings',
             params: {
               'search_query': queryText.isEmpty ? null : queryText,
@@ -830,11 +817,18 @@ class ExploreScreenState extends State<ExploreScreen>
     }
   }
 
+  int _gridCrossAxisCount(double width) => width >= 900
+      ? 4
+      : width >= 600
+      ? 3
+      : 2;
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
     final showHomepage = _searchController.text.isEmpty && !_isBrowsingGenre;
 
     return Scaffold(
@@ -852,6 +846,7 @@ class ExploreScreenState extends State<ExploreScreen>
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.heart, size: 24),
+            tooltip: 'Likes',
             onPressed: () {
               Navigator.pushNamed(context, '/likes');
             },
@@ -891,10 +886,10 @@ class ExploreScreenState extends State<ExploreScreen>
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.fromLTRB(
-                                      8,
-                                      4,
-                                      6,
-                                      4,
+                                      10,
+                                      0,
+                                      2,
+                                      0,
                                     ),
                                     decoration: BoxDecoration(
                                       color: isDark
@@ -928,21 +923,34 @@ class ExploreScreenState extends State<ExploreScreen>
                                                 : AppColors.primary,
                                           ),
                                         ),
-                                        const SizedBox(width: 4),
-                                        GestureDetector(
-                                          onTap: () {
-                                            setState(() {
-                                              _selectedGenre = null;
-                                              _isBrowsingGenre = false;
-                                            });
-                                            _fetchListings();
-                                          },
-                                          child: Icon(
-                                            LucideIcons.x,
-                                            size: 12,
-                                            color: isDark
-                                                ? AppColors.darkPrimary
-                                                : AppColors.primary,
+                                        const SizedBox(width: 2),
+                                        Semantics(
+                                          button: true,
+                                          label: 'Clear genre filter',
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () {
+                                              setState(() {
+                                                _selectedGenre = null;
+                                                _isBrowsingGenre = false;
+                                              });
+                                              _fetchListings();
+                                            },
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              child: Center(
+                                                child: Icon(
+                                                  LucideIcons.x,
+                                                  size: 12,
+                                                  color: isDark
+                                                      ? AppColors.darkPrimary
+                                                      : AppColors.primary,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -974,26 +982,32 @@ class ExploreScreenState extends State<ExploreScreen>
                   ),
                 ),
                 const SizedBox(width: 8),
-                InteractiveCard(
-                  onTap: _showFilterBottomSheet,
-                  scaleDownTo: 0.9,
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white10
-                          : Colors.black.withValues(alpha: 0.04),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      LucideIcons.sliders,
-                      size: 20,
-                      color:
-                          _selectedGenre != null ||
-                              _includeSold ||
-                              _selectedMediaType != 'All'
-                          ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-                          : (isDark ? Colors.white70 : Colors.black87),
+                Semantics(
+                  button: true,
+                  label: 'Filter listings',
+                  child: InteractiveCard(
+                    onTap: _showFilterBottomSheet,
+                    scaleDownTo: 0.9,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white10
+                            : Colors.black.withValues(alpha: 0.04),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.sliders,
+                        size: 20,
+                        color:
+                            _selectedGenre != null ||
+                                _includeSold ||
+                                _selectedMediaType != 'All'
+                            ? (isDark
+                                  ? AppColors.darkPrimary
+                                  : AppColors.primary)
+                            : (isDark ? Colors.white70 : Colors.black87),
+                      ),
                     ),
                   ),
                 ),
@@ -1041,8 +1055,8 @@ class ExploreScreenState extends State<ExploreScreen>
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: gridColumns,
                                         crossAxisSpacing: 12,
                                         mainAxisSpacing: 12,
                                         childAspectRatio: 0.68,
@@ -1095,8 +1109,8 @@ class ExploreScreenState extends State<ExploreScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             sliver: SliverGrid(
                               gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: gridColumns,
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
                                     childAspectRatio: 0.68,
@@ -1432,6 +1446,7 @@ class ExploreScreenState extends State<ExploreScreen>
   Widget _buildWatchlistShelf(bool isDark) {
     final listings = _watchlistListings;
     if (listings.isEmpty) return const SizedBox.shrink();
+    final isIOS = !kIsWeb && Platform.isIOS;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1460,7 +1475,6 @@ class ExploreScreenState extends State<ExploreScreen>
             TextButton(
               onPressed: () {
                 HapticFeedback.lightImpact();
-                final isIOS = !kIsWeb && Platform.isIOS;
                 Navigator.push(
                   context,
                   isIOS
@@ -1829,10 +1843,10 @@ class ExploreScreenState extends State<ExploreScreen>
                                 Text(
                                   'Active recently',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     color: isDark
-                                        ? Colors.white60
-                                        : Colors.black54,
+                                        ? AppColors.darkTextSecondary
+                                        : AppColors.textSecondary,
                                   ),
                                 ),
                               ],

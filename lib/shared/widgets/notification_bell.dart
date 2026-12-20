@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 
 class NotificationBell extends StatefulWidget {
@@ -73,11 +73,13 @@ class _NotificationBellState extends State<NotificationBell> {
                 _unreadCount++;
               });
               final newRecord = payload.newRecord;
-              AppSnackBar.showTopNotification(
-                context,
-                title: newRecord['title'] as String? ?? 'Notification',
-                message: newRecord['message'] as String? ?? '',
-              );
+              if (newRecord.isNotEmpty) {
+                AppSnackBar.showTopNotification(
+                  context,
+                  title: newRecord['title'] as String? ?? 'Notification',
+                  message: newRecord['message'] as String? ?? '',
+                );
+              }
             }
           },
         )
@@ -86,47 +88,62 @@ class _NotificationBellState extends State<NotificationBell> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        IconButton(
-          icon: Icon(LucideIcons.bell, size: 24, color: widget.color),
-          onPressed: () async {
-            await Navigator.pushNamed<void>(context, AppRoutes.notifications);
-            // Refresh count when coming back, in case they read them
-            if (mounted) _fetchUnreadCount();
-          },
-        ),
-        if (_unreadCount > 0)
-          Positioned(
-            top: 4,
-            right: 6,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.redAccent,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  width: 2,
-                ),
-              ),
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              child: Center(
-                child: Text(
-                  _unreadCount > 9 ? '9+' : _unreadCount.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    height: 1,
+    final semanticLabel = _unreadCount > 0
+        ? 'Notifications, $_unreadCount unread'
+        : 'Notifications';
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: Icon(LucideIcons.bell, size: 24, color: widget.color),
+            onPressed: () async {
+              await Navigator.pushNamed<void>(context, AppRoutes.notifications);
+              // Refresh count when coming back, in case they read them
+              if (mounted) _fetchUnreadCount();
+            },
+          ),
+          if (_unreadCount > 0)
+            Positioned(
+              top: 4,
+              right: 6,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      width: 2,
+                    ),
                   ),
-                  textAlign: TextAlign.center,
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
+                  child: Center(
+                    child: Text(
+                      _unreadCount > 9 ? '9+' : _unreadCount.toString(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        height: 1,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

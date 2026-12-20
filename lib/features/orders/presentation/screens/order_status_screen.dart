@@ -1,8 +1,9 @@
 import 'dart:async';
 // ignore: deprecated_member_use
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/features/orders/presentation/widgets/order_summary_panel.dart';
 import 'package:tugtog/features/orders/presentation/widgets/phase_pending_payment.dart';
 import 'package:tugtog/features/orders/presentation/widgets/phase_paid_escrow.dart';
@@ -21,17 +22,21 @@ class OrderStatusScreen extends StatefulWidget {
 }
 
 class _OrderStatusScreenState extends State<OrderStatusScreen> {
-  late final Stream<List<Map<String, dynamic>>> _orderStream;
+  late Stream<List<Map<String, dynamic>>> _orderStream;
   Timer? _timer;
 
-  @override
-  void initState() {
-    super.initState();
+  void _initOrderStream() {
     // Realtime streaming of order details
     _orderStream = SupabaseService.instance.client
         .from('orders')
         .stream(primaryKey: ['id'])
         .eq('id', widget.orderId);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _initOrderStream();
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -107,11 +112,12 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
         stream: _orderStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Text('Failed to load order: ${snapshot.error}'),
-              ),
+            return EmptyStateView(
+              icon: LucideIcons.alertCircle,
+              title: 'Unable to Load Order',
+              message: 'Failed to load order: ${snapshot.error}',
+              buttonText: 'Try Again',
+              onButtonPressed: () => setState(_initOrderStream),
             );
           }
 
@@ -120,7 +126,11 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
           }
 
           if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text('Order not found.'));
+            return const EmptyStateView(
+              icon: LucideIcons.packageX,
+              title: 'Order Not Found',
+              message: 'We could not find this order.',
+            );
           }
 
           final order = snapshot.data!.first;
@@ -136,17 +146,20 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                 child: Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Core status content
-                        _buildStatusContent(status, order, isDark, context),
-                        const SizedBox(height: 40),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Core status content
+                          _buildStatusContent(status, order, isDark, context),
+                          const SizedBox(height: 40),
 
-                        // Order Summary Panel (Items + Breakdown)
-                        OrderSummaryPanel(order: order, isDark: isDark),
-                      ],
+                          // Order Summary Panel (Items + Breakdown)
+                          OrderSummaryPanel(order: order, isDark: isDark),
+                        ],
+                      ),
                     ),
                   ),
                 ),

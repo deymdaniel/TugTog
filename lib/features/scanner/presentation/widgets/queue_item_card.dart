@@ -249,7 +249,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
                           child: Text(
                             '$quantity',
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                               height: 1.0,
@@ -689,7 +689,7 @@ class FailedPlaceholder extends StatelessWidget {
               Text(
                 errorMessage,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   color: Colors.redAccent.withValues(alpha: 0.8),
                 ),
                 maxLines: 1,

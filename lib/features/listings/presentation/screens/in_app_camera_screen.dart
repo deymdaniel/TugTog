@@ -53,6 +53,7 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
   bool _isInit = false;
   final List<XFile> _capturedImages = [];
   bool _isProcessing = false;
+  FlashMode _flashMode = FlashMode.off;
 
   @override
   void initState() {
@@ -130,21 +131,58 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
     });
   }
 
-  Widget _buildGlassButton(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-            ),
-            child: Icon(icon, color: Colors.white, size: 24),
-          ),
+  Future<void> _toggleFlash() async {
+    if (_controller == null || !_controller!.value.isInitialized) return;
+    final nextMode = _flashMode == FlashMode.off
+        ? FlashMode.torch
+        : FlashMode.off;
+    try {
+      await _controller!.setFlashMode(nextMode);
+      HapticFeedback.selectionClick();
+      if (mounted) {
+        setState(() => _flashMode = nextMode);
+      }
+    } catch (e) {
+      debugPrint('Error toggling flash: $e');
+    }
+  }
+
+  Widget _buildGlassButton(
+    IconData icon,
+    VoidCallback onTap, {
+    required String semanticLabel,
+  }) {
+    final highContrast = MediaQuery.highContrastOf(context);
+    final buttonContainer = Container(
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: highContrast
+            ? const Color(0xFF18181B)
+            : Colors.white.withValues(alpha: 0.1),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: highContrast
+              ? Colors.white
+              : Colors.white.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Icon(icon, color: Colors.white, size: 22),
+    );
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ClipOval(
+          child: highContrast
+              ? buttonContainer
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: buttonContainer,
+                ),
         ),
       ),
     );
@@ -176,10 +214,17 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildGlassButton(
-                    LucideIcons.arrowLeft,
+                    Icons.arrow_back_ios_new_rounded,
                     () => Navigator.pop(context, <XFile>[]),
+                    semanticLabel: 'Close camera',
                   ),
-                  const SizedBox(width: 48),
+                  _buildGlassButton(
+                    _flashMode == FlashMode.torch
+                        ? LucideIcons.zap
+                        : LucideIcons.zapOff,
+                    _toggleFlash,
+                    semanticLabel: 'Toggle flash',
+                  ),
                 ],
               ),
             ),
@@ -260,20 +305,36 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
                                 ),
                               ),
                               Positioned(
-                                top: 4,
-                                right: 4,
-                                child: GestureDetector(
-                                  onTap: () => _removePhoto(index),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(2),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.redAccent,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.close,
-                                      size: 12,
-                                      color: Colors.white,
+                                top: 0,
+                                right: 0,
+                                child: Semantics(
+                                  button: true,
+                                  label: 'Remove captured photo',
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => _removePhoto(index),
+                                    child: SizedBox(
+                                      width: 44,
+                                      height: 44,
+                                      child: Align(
+                                        alignment: Alignment.topRight,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
+                                          child: Container(
+                                            width: 24,
+                                            height: 24,
+                                            decoration: const BoxDecoration(
+                                              color: Colors.redAccent,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.close,
+                                              size: 14,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -310,72 +371,103 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
                 children: [
                   // Center: Shutter Button or Done Button
                   _capturedImages.length >= widget.maxPhotos
-                      ? GestureDetector(
-                          onTap: () => Navigator.pop(context, _capturedImages),
-                          child: ClipOval(
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                              child: Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.2,
-                                  ),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.5,
+                      ? Semantics(
+                          button: true,
+                          label: 'Confirm photos',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () =>
+                                Navigator.pop(context, _capturedImages),
+                            child: ClipOval(
+                              child: MediaQuery.highContrastOf(context)
+                                  ? Container(
+                                      padding: const EdgeInsets.all(24),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF18181B),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppColors.primary,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        LucideIcons.check,
+                                        color: AppColors.primary,
+                                        size: 40,
+                                      ),
+                                    )
+                                  : BackdropFilter(
+                                      filter: ImageFilter.blur(
+                                        sigmaX: 10,
+                                        sigmaY: 10,
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(24),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: AppColors.primary.withValues(
+                                              alpha: 0.5,
+                                            ),
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          LucideIcons.check,
+                                          color: AppColors.primary,
+                                          size: 40,
+                                        ),
+                                      ),
                                     ),
-                                    width: 2,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  LucideIcons.check,
-                                  color: AppColors.primary,
-                                  size: 40,
-                                ),
-                              ),
                             ),
                           ),
                         )
-                      : GestureDetector(
-                          onTap: _takePhoto,
-                          child: Container(
-                            width: 84,
-                            height: 84,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.1),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.4),
-                                width: 4,
-                              ),
-                            ),
-                            child: Center(
-                              child: Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  color: _isProcessing
-                                      ? Colors.white30
-                                      : Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    if (!_isProcessing)
-                                      BoxShadow(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.3,
-                                        ),
-                                        blurRadius: 15,
-                                        spreadRadius: 2,
-                                      ),
-                                  ],
+                      : Semantics(
+                          button: true,
+                          label: 'Take photo',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _takePhoto,
+                            child: Container(
+                              width: 84,
+                              height: 84,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.1),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.4),
+                                  width: 4,
                                 ),
-                                child: _isProcessing
-                                    ? const CircularProgressIndicator(
-                                        color: AppColors.primary,
-                                      )
-                                    : null,
+                              ),
+                              child: Center(
+                                child: Container(
+                                  width: 64,
+                                  height: 64,
+                                  decoration: BoxDecoration(
+                                    color: _isProcessing
+                                        ? Colors.white30
+                                        : Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      if (!_isProcessing)
+                                        BoxShadow(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.3,
+                                          ),
+                                          blurRadius: 15,
+                                          spreadRadius: 2,
+                                        ),
+                                    ],
+                                  ),
+                                  child: _isProcessing
+                                      ? const CircularProgressIndicator(
+                                          color: AppColors.primary,
+                                        )
+                                      : null,
+                                ),
                               ),
                             ),
                           ),
@@ -386,26 +478,36 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
                       _capturedImages.length < widget.maxPhotos)
                     Positioned(
                       right: 0,
-                      child: GestureDetector(
-                        onTap: () => Navigator.pop(context, _capturedImages),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.4),
+                      child: Semantics(
+                        button: true,
+                        label: 'Confirm photos',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.pop(context, _capturedImages),
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
                             ),
-                          ),
-                          child: const Text(
-                            'DONE',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Text(
+                              'DONE',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
                             ),
                           ),
                         ),

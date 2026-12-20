@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
 // ignore: deprecated_member_use
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,8 +9,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
-import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -240,83 +239,94 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       barrierDismissible: false,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.65)
-                    : Colors.white.withValues(alpha: 0.75),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                  width: 0.5,
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 32, color: iconColor),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    message,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                      height: 1.4,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: BouncingButton(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      borderRadius: 16,
-                      backgroundColor: isDark
-                          ? AppColors.darkPrimary
-                          : AppColors.primary,
-                      onPressed: onOkay ?? () => Navigator.pop(context),
-                      child: const Text(
-                        'Okay',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      builder: (context) {
+        final highContrast = MediaQuery.highContrastOf(context);
+        final dialogContainer = Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: highContrast
+                ? (isDark ? AppColors.darkSurface : Colors.white)
+                : (isDark
+                      ? Colors.black.withValues(alpha: 0.65)
+                      : Colors.white.withValues(alpha: 0.75)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: highContrast
+                  ? (isDark ? Colors.white38 : Colors.black38)
+                  : (isDark ? Colors.white24 : Colors.black12),
+              width: highContrast ? 1.0 : 0.5,
             ),
           ),
-        ),
-      ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 32, color: iconColor),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: BouncingButton(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  borderRadius: 16,
+                  backgroundColor: isDark
+                      ? AppColors.darkPrimary
+                      : AppColors.primary,
+                  onPressed: onOkay ?? () => Navigator.pop(context),
+                  child: const Text(
+                    'Okay',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: highContrast
+                ? dialogContainer
+                : BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+                    child: dialogContainer,
+                  ),
+          ),
+        );
+      },
     );
   }
 
@@ -594,444 +604,473 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Product Detail Row
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.black26 : Colors.grey.shade200,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: coverUrl != null
-                            ? CachedNetworkImage(
-                                imageUrl: coverUrl,
-                                httpHeaders:
-                                    SupabaseService.instance.authHeaders,
-                                fit: BoxFit.cover,
-                                memCacheWidth: 150,
-                                memCacheHeight: 150,
-                                placeholder: (c, u) => Container(
-                                  color: isDark
-                                      ? Colors.white10
-                                      : Colors.black.withValues(alpha: 0.04),
-                                  child: Center(
-                                    child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.5,
-                                        color: isDark
-                                            ? Colors.white24
-                                            : Colors.black12,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Product Detail Row
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.black26
+                                  : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: coverUrl != null
+                                ? CachedNetworkImage(
+                                    imageUrl: coverUrl,
+                                    httpHeaders:
+                                        SupabaseService.instance.authHeaders,
+                                    fit: BoxFit.cover,
+                                    memCacheWidth: 150,
+                                    memCacheHeight: 150,
+                                    placeholder: (c, u) => Container(
+                                      color: isDark
+                                          ? Colors.white10
+                                          : Colors.black.withValues(
+                                              alpha: 0.04,
+                                            ),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.5,
+                                            color: isDark
+                                                ? Colors.white24
+                                                : Colors.black12,
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                    errorWidget: (c, u, e) => SvgPicture.asset(
+                                      _listingData['media_type'] == 'Vinyl'
+                                          ? 'assets/svg/vinyl.svg'
+                                          : 'assets/svg/cd.svg',
+                                      width: 32,
+                                      height: 32,
+                                      colorFilter: ColorFilter.mode(
+                                        isDark
+                                            ? Colors.white30
+                                            : Colors.black26,
+                                        BlendMode.srcIn,
+                                      ),
+                                    ),
+                                  )
+                                : SvgPicture.asset(
+                                    _listingData['media_type'] == 'Vinyl'
+                                        ? 'assets/svg/vinyl.svg'
+                                        : 'assets/svg/cd.svg',
+                                    width: 32,
+                                    height: 32,
+                                    colorFilter: ColorFilter.mode(
+                                      isDark ? Colors.white30 : Colors.black26,
+                                      BlendMode.srcIn,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _listingData['title'] as String? ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
                                   ),
                                 ),
-                                errorWidget: (c, u, e) => SvgPicture.asset(
-                                  _listingData['media_type'] == 'Vinyl'
-                                      ? 'assets/svg/vinyl.svg'
-                                      : 'assets/svg/cd.svg',
-                                  width: 32,
-                                  height: 32,
-                                  colorFilter: ColorFilter.mode(
-                                    isDark ? Colors.white30 : Colors.black26,
-                                    BlendMode.srcIn,
+                                Text(
+                                  _listingData['artist'] as String? ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? AppColors.darkTextSecondary
+                                        : AppColors.textSecondary,
                                   ),
                                 ),
-                              )
-                            : SvgPicture.asset(
-                                _listingData['media_type'] == 'Vinyl'
-                                    ? 'assets/svg/vinyl.svg'
-                                    : 'assets/svg/cd.svg',
-                                width: 32,
-                                height: 32,
-                                colorFilter: ColorFilter.mode(
-                                  isDark ? Colors.white30 : Colors.black26,
-                                  BlendMode.srcIn,
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Media Type: ${_listingData['media_type']}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 16),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Shipping Method Selector
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.package, size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        'SHIPPING METHOD',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : Colors.black.withValues(alpha: 0.04),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color:
+                            (isDark ? AppColors.darkBorder : AppColors.border)
+                                .withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.zap,
+                          color: Colors.orange,
+                          size: 24,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Lalamove Delivery',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                'Same-day delivery (Shipping fee included in checkout)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? AppColors.darkTextSecondary
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Address inputs heading
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.mapPin, size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        'SHIPPING ADDRESS',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextFormField(
+                    controller: _streetController,
+                    decoration: _buildInputDecoration(
+                      labelText: 'STREET NAME, BUILDING, HOUSE NO.',
+                      hintText: 'e.g. 123 Chino Roces Avenue',
+                      isDark: isDark,
+                      theme: theme,
+                      prefixIcon: const Icon(LucideIcons.home, size: 18),
+                    ),
+                    validator: (val) => val == null || val.trim().isEmpty
+                        ? 'Address is required'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _listingData['title'] as String? ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            Text(
-                              _listingData['artist'] as String? ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? AppColors.darkTextSecondary
-                                    : AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Media Type: ${_listingData['media_type']}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
+                        child: TextFormField(
+                          controller: _cityController,
+                          decoration: _buildInputDecoration(
+                            labelText: 'CITY / MUNICIPALITY',
+                            isDark: isDark,
+                            theme: theme,
+                          ),
+                          validator: (val) => val == null || val.trim().isEmpty
+                              ? 'City is required'
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _provinceController,
+                          decoration: _buildInputDecoration(
+                            labelText: 'PROVINCE',
+                            isDark: isDark,
+                            theme: theme,
+                          ),
+                          validator: (val) => val == null || val.trim().isEmpty
+                              ? 'Province is required'
+                              : null,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 20),
+                  const SizedBox(height: 12),
 
-              // Shipping Method Selector
-              Row(
-                children: [
-                  const Icon(LucideIcons.package, size: 20),
-                  const SizedBox(width: 8),
-                  Text('SHIPPING METHOD', style: theme.textTheme.titleMedium),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.black.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: (isDark ? AppColors.darkBorder : AppColors.border)
-                        .withValues(alpha: 0.3),
+                  TextFormField(
+                    controller: _postalCodeController,
+                    keyboardType: TextInputType.number,
+                    decoration: _buildInputDecoration(
+                      labelText: 'POSTAL CODE / ZIP',
+                      isDark: isDark,
+                      theme: theme,
+                    ),
+                    validator: (val) => val == null || val.trim().isEmpty
+                        ? 'ZIP Code is required'
+                        : null,
                   ),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(LucideIcons.zap, color: Colors.orange, size: 24),
-                    SizedBox(width: 12),
-                    Expanded(
+                  const SizedBox(height: 12),
+
+                  TextFormField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: _buildInputDecoration(
+                      labelText: 'MOBILE PHONE NUMBER',
+                      hintText: 'e.g. 09171234567',
+                      isDark: isDark,
+                      theme: theme,
+                      prefixIcon: const Icon(LucideIcons.phone, size: 18),
+                    ),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) {
+                        return 'Phone number is required for delivery';
+                      }
+                      final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
+                      if (!phoneRegex.hasMatch(val.trim())) {
+                        return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Summary
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Lalamove Delivery',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
+                          Row(
+                            children: [
+                              const Icon(LucideIcons.truck, size: 18),
+                              const SizedBox(width: 8),
+                              Text(
+                                'FEE SUMMARY',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ],
                           ),
-                          Text(
-                            'Same-day delivery (Shipping fee included in checkout)',
-                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          const Divider(height: 24),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Album Subtotal'),
+                              Text('₱${(priceCents / 100).toStringAsFixed(2)}'),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Address inputs heading
-              Row(
-                children: [
-                  const Icon(LucideIcons.mapPin, size: 20),
-                  const SizedBox(width: 8),
-                  Text('SHIPPING ADDRESS', style: theme.textTheme.titleMedium),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _streetController,
-                decoration: _buildInputDecoration(
-                  labelText: 'STREET NAME, BUILDING, HOUSE NO.',
-                  hintText: 'e.g. 123 Chino Roces Avenue',
-                  isDark: isDark,
-                  theme: theme,
-                  prefixIcon: const Icon(LucideIcons.home, size: 18),
-                ),
-                validator: (val) => val == null || val.trim().isEmpty
-                    ? 'Address is required'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _cityController,
-                      decoration: _buildInputDecoration(
-                        labelText: 'CITY / MUNICIPALITY',
-                        isDark: isDark,
-                        theme: theme,
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty
-                          ? 'City is required'
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _provinceController,
-                      decoration: _buildInputDecoration(
-                        labelText: 'PROVINCE',
-                        isDark: isDark,
-                        theme: theme,
-                      ),
-                      validator: (val) => val == null || val.trim().isEmpty
-                          ? 'Province is required'
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _postalCodeController,
-                keyboardType: TextInputType.number,
-                decoration: _buildInputDecoration(
-                  labelText: 'POSTAL CODE / ZIP',
-                  isDark: isDark,
-                  theme: theme,
-                ),
-                validator: (val) => val == null || val.trim().isEmpty
-                    ? 'ZIP Code is required'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                decoration: _buildInputDecoration(
-                  labelText: 'MOBILE PHONE NUMBER',
-                  hintText: 'e.g. 09171234567',
-                  isDark: isDark,
-                  theme: theme,
-                  prefixIcon: const Icon(LucideIcons.phone, size: 18),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Phone number is required for delivery';
-                  }
-                  final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
-                  if (!phoneRegex.hasMatch(val.trim())) {
-                    return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Summary
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(LucideIcons.truck, size: 18),
-                          const SizedBox(width: 8),
-                          Text(
-                            'FEE SUMMARY',
-                            style: theme.textTheme.titleSmall,
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Shipping Fee (Lalamove)'),
+                              _isCalculatingShipping
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : _shippingError != null
+                                  ? const Text(
+                                      'Error',
+                                      style: TextStyle(color: Colors.red),
+                                    )
+                                  : Text(
+                                      '~ ₱${(_shippingFeeCents / 100).toStringAsFixed(2)}',
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? Colors.orange.shade300
+                                            : Colors.orange.shade800,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                            ],
                           ),
-                        ],
-                      ),
-                      const Divider(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Album Subtotal'),
-                          Text('₱${(priceCents / 100).toStringAsFixed(2)}'),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Shipping Fee (Lalamove)'),
-                          _isCalculatingShipping
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : _shippingError != null
-                              ? const Text(
-                                  'Error',
-                                  style: TextStyle(color: Colors.red),
-                                )
-                              : Text(
-                                  '~ ₱${(_shippingFeeCents / 100).toStringAsFixed(2)}',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? Colors.orange.shade300
-                                        : Colors.orange.shade800,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          if (!_isCalculatingShipping && _shippingError == null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                '(Estimated fee. You will pay the exact live fee directly to the rider upon delivery.)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? Colors.orange.shade200
+                                      : Colors.orange.shade900,
+                                  fontStyle: FontStyle.italic,
                                 ),
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('TugTog Protection Fee (7%)'),
+                              Text(
+                                '₱${(_platformFeeCents / 100).toStringAsFixed(2)}',
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 24),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Grand Total',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              _isCalculatingShipping
+                                  ? const Text('...')
+                                  : Text(
+                                      '₱${(totalCents / 100).toStringAsFixed(2)}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: isDark
+                                            ? AppColors.darkPrimary
+                                            : AppColors.primary,
+                                      ),
+                                    ),
+                            ],
+                          ),
+                          if (_shippingError != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _shippingError!,
+                              style: const TextStyle(
+                                color: Colors.red,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
-                      if (!_isCalculatingShipping && _shippingError == null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            '(Estimated fee. You will pay the exact live fee directly to the rider upon delivery.)',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark
-                                  ? Colors.orange.shade200
-                                  : Colors.orange.shade900,
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // High Velocity Pre-Checkout Banner
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkPrimary.withValues(alpha: 0.1)
+                          : AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.darkPrimary.withValues(alpha: 0.3)
+                            : AppColors.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          LucideIcons.zap,
+                          color: isDark
+                              ? AppColors.darkPrimary
+                              : AppColors.primary,
+                          size: 20,
                         ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('TugTog Protection Fee (7%)'),
-                          Text(
-                            '₱${(_platformFeeCents / 100).toStringAsFixed(2)}',
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Grand Total',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          _isCalculatingShipping
-                              ? const Text('...')
-                              : Text(
-                                  '₱${(totalCents / 100).toStringAsFixed(2)}',
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: RichText(
+                            text: TextSpan(
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                height: 1.4,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: '⚡ High Velocity Checkout: ',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
                                     color: isDark
                                         ? AppColors.darkPrimary
                                         : AppColors.primary,
                                   ),
                                 ),
-                        ],
-                      ),
-                      if (_shippingError != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _shippingError!,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 11,
+                                const TextSpan(
+                                  text:
+                                      'Once you proceed, you will have exactly 10 minutes to secure your payment before the item is released to the waitlist.',
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // High Velocity Pre-Checkout Banner
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkPrimary.withValues(alpha: 0.1)
-                      : AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.darkPrimary.withValues(alpha: 0.3)
-                        : AppColors.primary.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      LucideIcons.zap,
-                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                      size: 20,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            height: 1.4,
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Action button
+                  _isSubmitting
+                      ? const Center(child: CircularProgressIndicator())
+                      : BouncingButton(
+                          onPressed: _proceedToPayment,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(LucideIcons.creditCard, size: 20),
+                              SizedBox(width: 8),
+                              Text('PROCEED TO PAYMENT'),
+                            ],
                           ),
-                          children: [
-                            TextSpan(
-                              text: '⚡ High Velocity Checkout: ',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: isDark
-                                    ? AppColors.darkPrimary
-                                    : AppColors.primary,
-                              ),
-                            ),
-                            const TextSpan(
-                              text:
-                                  'Once you proceed, you will have exactly 10 minutes to secure your payment before the item is released to the waitlist.',
-                            ),
-                          ],
                         ),
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
-              const SizedBox(height: 24),
-
-              // Action button
-              _isSubmitting
-                  ? const Center(child: CircularProgressIndicator())
-                  : BouncingButton(
-                      onPressed: _proceedToPayment,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(LucideIcons.creditCard, size: 20),
-                          SizedBox(width: 8),
-                          Text('PROCEED TO PAYMENT'),
-                        ],
-                      ),
-                    ),
-            ],
+            ),
           ),
         ),
       ),

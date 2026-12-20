@@ -28,5 +28,30 @@ class AppColors {
   static const Color darkSurface = Color(0xFF27272A);
   static const Color darkForeground = Color(0xFFFAFAFA);
   static const Color darkTextSecondary = Color(0xFFA1A1AA);
+  static const Color darkMuted = Color(0xFF3F3F46);
   static const Color darkBorder = Colors.transparent;
+
+  /// Returns an adaptive Liquid Glass fill color that falls back to an opaque
+  /// surface when Increase Contrast (`highContrast`) is enabled.
+  static Color glassFill(BuildContext context, {double alpha = 0.78}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (MediaQuery.highContrastOf(context)) {
+      return isDark ? darkSurface : Colors.white;
+    }
+    return isDark
+        ? darkSurface.withValues(alpha: alpha)
+        : Colors.white.withValues(alpha: alpha);
+  }
+
+  /// Returns a crisp hairline border for Liquid Glass surfaces, strengthening
+  /// contrast when Increase Contrast (`highContrast`) is enabled.
+  static Color glassBorder(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (MediaQuery.highContrastOf(context)) {
+      return isDark ? Colors.white38 : Colors.black26;
+    }
+    return isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.08);
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 
 class PhasePaidEscrow extends StatefulWidget {
@@ -56,7 +57,12 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
               ? 'The buyer has secured ₱${price.toStringAsFixed(2)} in escrow. You may now pack the item and dispatch it via Lalamove.'
               : '₱${price.toStringAsFixed(2)} is locked in escrow. The seller has been notified to dispatch the item.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(
+            color: widget.isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.textSecondary,
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 24),
         if (widget.isSeller)

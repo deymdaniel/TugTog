@@ -15,17 +15,13 @@ class AppSnackBar {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
 
     // Dismiss existing snackbars immediately for premium high-velocity responsiveness
     ScaffoldMessenger.of(context).clearSnackBars();
 
-    final Color backgroundColor = isDark
-        ? AppColors.darkSurface.withValues(alpha: 0.8)
-        : Colors.white.withValues(alpha: 0.8);
-
-    final Color borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.06);
+    final Color backgroundColor = AppColors.glassFill(context, alpha: 0.8);
+    final Color borderColor = AppColors.glassBorder(context);
 
     final Color textColor = isDark ? Colors.white : Colors.black87;
 
@@ -46,7 +42,10 @@ class AppSnackBar {
         content: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            filter: ImageFilter.blur(
+              sigmaX: highContrast ? 0.0 : 8.0,
+              sigmaY: highContrast ? 0.0 : 8.0,
+            ),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
@@ -125,22 +124,21 @@ class AppSnackBar {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final Color backgroundColor = isDark
-        ? AppColors.darkSurface.withValues(alpha: 0.95)
-        : Colors.white.withValues(alpha: 0.95);
-
-    final Color borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.06);
-
     final Color textColor = isDark ? Colors.white : Colors.black87;
 
     late OverlayEntry overlayEntry;
 
     overlayEntry = OverlayEntry(
-      builder: (context) {
+      builder: (overlayContext) {
+        final highContrast = MediaQuery.highContrastOf(overlayContext);
+        final Color backgroundColor = AppColors.glassFill(
+          overlayContext,
+          alpha: 0.95,
+        );
+        final Color borderColor = AppColors.glassBorder(overlayContext);
+
         return Positioned(
-          top: MediaQuery.of(context).padding.top + 16,
+          top: MediaQuery.paddingOf(overlayContext).top + 16,
           left: 16,
           right: 16,
           child: Material(
@@ -148,7 +146,10 @@ class AppSnackBar {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                filter: ImageFilter.blur(
+                  sigmaX: highContrast ? 0.0 : 8.0,
+                  sigmaY: highContrast ? 0.0 : 8.0,
+                ),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -206,6 +207,7 @@ class AppSnackBar {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Dismiss',
                         icon: Icon(
                           LucideIcons.x,
                           size: 20,

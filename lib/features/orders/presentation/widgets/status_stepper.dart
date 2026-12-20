@@ -90,7 +90,9 @@ class StatusStepper extends StatelessWidget {
             pillColor = isDark
                 ? Colors.white10
                 : Colors.black.withValues(alpha: 0.05);
-            iconColor = isDark ? Colors.white38 : Colors.black38;
+            iconColor = isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.textSecondary;
           }
 
           // Add a connecting line before the pill (except for the first item)

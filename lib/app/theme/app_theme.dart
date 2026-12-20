@@ -1,10 +1,40 @@
 // ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 
 class AppTheme {
   static const double borderWidth = 0.0;
   static const double borderRadius = 20.0;
+
+  /// Minimum Apple HIG typography legibility floor (Caption 2 = 11pt).
+  static const double minLegibleFontSize = 11.0;
+
+  /// Apple HIG Caption 2 text style (11pt minimum legibility floor).
+  static TextStyle caption2(
+    BuildContext context, {
+    Color? color,
+    FontWeight fontWeight = FontWeight.w600,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TextStyle(
+      fontSize: minLegibleFontSize,
+      fontWeight: fontWeight,
+      height: 1.2,
+      color:
+          color ??
+          (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+    );
+  }
+
+  static const PageTransitionsTheme _pageTransitionsTheme =
+      PageTransitionsTheme(
+        builders: {
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        },
+      );
 
   static OutlineInputBorder _buildInputBorder(Color color) {
     return OutlineInputBorder(
@@ -86,6 +116,7 @@ class AppTheme {
         errorBorder: _buildInputBorder(AppColors.error),
         focusedErrorBorder: _buildInputBorder(AppColors.error),
       ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
           color: AppColors.foreground,
@@ -111,6 +142,17 @@ class AppTheme {
           color: AppColors.textSecondary,
           fontSize: 14,
           height: 1.4,
+        ),
+        bodySmall: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 12,
+          height: 1.35,
+        ),
+        labelSmall: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: minLegibleFontSize,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
         ),
       ),
     );
@@ -188,6 +230,7 @@ class AppTheme {
         errorBorder: _buildInputBorder(AppColors.error),
         focusedErrorBorder: _buildInputBorder(AppColors.error),
       ),
+      pageTransitionsTheme: _pageTransitionsTheme,
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
           color: AppColors.darkForeground,
@@ -213,6 +256,17 @@ class AppTheme {
           color: AppColors.darkTextSecondary,
           fontSize: 14,
           height: 1.4,
+        ),
+        bodySmall: TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: 12,
+          height: 1.35,
+        ),
+        labelSmall: TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: minLegibleFontSize,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
         ),
       ),
     );

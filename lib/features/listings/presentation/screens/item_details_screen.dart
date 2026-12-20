@@ -6,16 +6,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
-import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
 import 'package:tugtog/features/listings/presentation/screens/listing_form_screen.dart';
-
-// ignore: deprecated_member_use
 
 class ItemDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
@@ -59,7 +57,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         ? SupabaseService.instance.getImageUrl(rawCoverUrl)
         : null;
     final extraImages = List<String>.from(
-      (_listingData['image_urls'] as List<dynamic>?) ?? <dynamic>[],
+      (_listingData['image_urls'] as Iterable<Object?>?) ?? const [],
     );
     if (extraImages.isNotEmpty) {
       _carouselImages.addAll(extraImages.where((url) => url.isNotEmpty));
@@ -405,6 +403,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
     final isSold = _listingData['is_sold'] as bool? ?? false;
 
     final String? lockedUntilStr = _listingData['locked_until'] as String?;
@@ -421,7 +420,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     final method =
         _listingData['grading_method'] as String? ?? 'Visual Grade Only';
     final genres = List<String>.from(
-      (_listingData['genre'] as List<dynamic>?) ?? <dynamic>[],
+      (_listingData['genre'] as Iterable<Object?>?) ?? const [],
     );
     final year = _listingData['release_year'] as int?;
 
@@ -459,12 +458,21 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     ),
                   ),
                 )
-              : IconButton(
-                  icon: Icon(
-                    _isFavorited ? Icons.favorite : Icons.favorite_border,
-                    color: _isFavorited ? Colors.redAccent : null,
+              : Semantics(
+                  button: true,
+                  label: _isFavorited ? 'Remove from likes' : 'Add to likes',
+                  child: IconButton(
+                    tooltip: _isFavorited
+                        ? 'Remove from likes'
+                        : 'Add to likes',
+                    icon: Icon(
+                      _isFavorited ? Icons.favorite : Icons.favorite_border,
+                      color: _isFavorited ? Colors.redAccent : null,
+                    ),
+                    onPressed: (isSold || _isSelfSeller)
+                        ? null
+                        : _toggleFavorite,
                   ),
-                  onPressed: (isSold || _isSelfSeller) ? null : _toggleFavorite,
                 ),
         ],
       ),
@@ -473,1077 +481,1136 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isHighlyInactiveSeller && !_isSelfSeller)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withValues(
-                          alpha: isDark ? 0.15 : 0.08,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.red.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            LucideIcons.alertTriangle,
-                            color: Colors.red,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Inactive Seller Warning',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'This seller has been inactive for $inactiveDays days. Direct checkout is disabled. Please contact the seller via chat to verify if the item is still available.',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    height: 1.4,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.black87,
-                                  ),
-                                ),
-                              ],
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isHighlyInactiveSeller && !_isSelfSeller)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withValues(
+                              alpha: isDark ? 0.15 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.red.withValues(alpha: 0.3),
                             ),
                           ),
-                        ],
-                      ),
-                    )
-                  else if (isInactiveSeller && !_isSelfSeller)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(
-                          alpha: isDark ? 0.15 : 0.08,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.amber.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            LucideIcons.alertCircle,
-                            color: Colors.amber,
-                            size: 20,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                LucideIcons.alertTriangle,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Inactive Seller Warning',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 14,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'This seller has been inactive for $inactiveDays days. Direct checkout is disabled. Please contact the seller via chat to verify if the item is still available.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.4,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Seller Unresponsive Notice',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14,
-                                    color: Colors.amber,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'This seller has not been active recently (last seen $inactiveDays days ago). We strongly recommend messaging them first before checking out to confirm the item is still available.',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    height: 1.4,
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.black87,
-                                  ),
-                                ),
-                              ],
+                        )
+                      else if (isInactiveSeller && !_isSelfSeller)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(
+                              alpha: isDark ? 0.15 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.amber.withValues(alpha: 0.3),
                             ),
                           ),
-                        ],
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                LucideIcons.alertCircle,
+                                color: Colors.amber,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Seller Unresponsive Notice',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 14,
+                                        color: Colors.amber,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'This seller has not been active recently (last seen $inactiveDays days ago). We strongly recommend messaging them first before checking out to confirm the item is still available.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.4,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : Colors.black87,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      // Hero Image Carousel
+                      Hero(
+                        tag: widget.heroTag ?? 'cover_${_listingData['id']}',
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.5),
+                                blurRadius: 30,
+                                offset: const Offset(0, 15),
+                              ),
+                            ],
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: 1.0,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white10
+                                    : Colors.black.withValues(alpha: 0.04),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                  width: 1,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: _carouselImages.isEmpty
+                                  ? SvgPicture.asset(
+                                      mediaType == 'Vinyl'
+                                          ? 'assets/svg/vinyl.svg'
+                                          : 'assets/svg/cd.svg',
+                                      width: 90,
+                                      height: 90,
+                                      colorFilter: ColorFilter.mode(
+                                        isDark
+                                            ? Colors.white30
+                                            : Colors.black26,
+                                        BlendMode.srcIn,
+                                      ),
+                                    )
+                                  : Stack(
+                                      children: [
+                                        PageView.builder(
+                                          itemCount: _carouselImages.length,
+                                          onPageChanged: (idx) {
+                                            setState(
+                                              () => _currentImageIndex = idx,
+                                            );
+                                          },
+                                          itemBuilder: (context, index) {
+                                            return CachedNetworkImage(
+                                              imageUrl: _carouselImages[index],
+                                              httpHeaders: imageHeaders,
+                                              fit: BoxFit.cover,
+                                              placeholder: (context, url) =>
+                                                  const Center(
+                                                    child:
+                                                        CircularProgressIndicator(),
+                                                  ),
+                                              errorWidget:
+                                                  (
+                                                    context,
+                                                    url,
+                                                    error,
+                                                  ) => SvgPicture.asset(
+                                                    mediaType == 'Vinyl'
+                                                        ? 'assets/svg/vinyl.svg'
+                                                        : 'assets/svg/cd.svg',
+                                                    width: 90,
+                                                    height: 90,
+                                                    colorFilter:
+                                                        ColorFilter.mode(
+                                                          isDark
+                                                              ? Colors.white30
+                                                              : Colors.black26,
+                                                          BlendMode.srcIn,
+                                                        ),
+                                                  ),
+                                            );
+                                          },
+                                        ),
+                                        if (_carouselImages.length > 1)
+                                          Positioned(
+                                            bottom: 12,
+                                            left: 0,
+                                            right: 0,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: List.generate(
+                                                _carouselImages.length,
+                                                (index) => Container(
+                                                  margin:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 4,
+                                                      ),
+                                                  width: 8,
+                                                  height: 8,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color:
+                                                        _currentImageIndex ==
+                                                            index
+                                                        ? (isDark
+                                                              ? AppColors
+                                                                    .darkPrimary
+                                                              : AppColors
+                                                                    .primary)
+                                                        : Colors.white
+                                                              .withValues(
+                                                                alpha: 0.5,
+                                                              ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                              alpha: 0.2,
+                                                            ),
+                                                        blurRadius: 2,
+                                                        offset: const Offset(
+                                                          0,
+                                                          1,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  // Hero Image Carousel
-                  Hero(
-                    tag: widget.heroTag ?? 'cover_${_listingData['id']}',
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            blurRadius: 30,
-                            offset: const Offset(0, 15),
+                      const SizedBox(height: 16),
+
+                      // Title & Artist
+                      Text(
+                        title,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        artist,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: isDark
+                              ? AppColors.darkSecondary
+                              : AppColors.secondary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Metadata Chips
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildMetadataChip(
+                              mediaType,
+                              isDark,
+                              primary: true,
+                            ),
+                            if (year != null) ...[
+                              const SizedBox(width: 8),
+                              _buildMetadataChip('Year: $year', isDark),
+                            ],
+                            ...genres.map(
+                              (g) => Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: _buildMetadataChip(g, isDark),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_listingData['created_at'] != null) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(
+                              LucideIcons.calendar,
+                              size: 14,
+                              color: isDark
+                                  ? AppColors.darkTextSecondary
+                                  : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _formatUploadedDate(
+                                _listingData['created_at'] as String?,
+                              ),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+
+                      // Condition Grading
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                LucideIcons.award,
+                                size: 18,
+                                color: isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'GOLDMINE CONDITION',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
+                                  color: isDark
+                                      ? AppColors.darkPrimary
+                                      : AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Icon(
+                                LucideIcons.checkCircle,
+                                color: isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary,
+                                size: 24,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Grade: $grade',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Method: $method',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark
+                                            ? AppColors.darkTextSecondary
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                      child: AspectRatio(
-                        aspectRatio: 1.0,
+                      const SizedBox(height: 24),
+
+                      // Seller Notes
+                      if (_listingData['notes'] != null &&
+                          _listingData['notes'].toString().isNotEmpty) ...[
+                        const Text(
+                          'SELLER NOTES',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _listingData['notes'].toString(),
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: isDark ? Colors.white70 : Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+
+                      // Seller Profile Card
+                      const Text(
+                        'MEET THE SELLER',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      InteractiveCard(
+                        onTap: () async {
+                          final sellerId = _listingData['seller_id'] as String?;
+                          if (sellerId != null) {
+                            await Navigator.pushNamed<void>(
+                              context,
+                              AppRoutes.profile,
+                              arguments: ProfileRouteArgs(userId: sellerId),
+                            );
+                            _checkIfFavorited();
+                            _checkFollowState();
+                          }
+                        },
                         child: Container(
                           decoration: BoxDecoration(
                             color: isDark
-                                ? Colors.white10
-                                : Colors.black.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(24),
+                                ? Colors.white.withValues(alpha: 0.03)
+                                : Colors.black.withValues(alpha: 0.02),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              width: 1,
+                              color: isDark ? Colors.white10 : Colors.black12,
                             ),
                           ),
-                          clipBehavior: Clip.antiAlias,
-                          child: _carouselImages.isEmpty
-                              ? SvgPicture.asset(
-                                  mediaType == 'Vinyl'
-                                      ? 'assets/svg/vinyl.svg'
-                                      : 'assets/svg/cd.svg',
-                                  width: 90,
-                                  height: 90,
-                                  colorFilter: ColorFilter.mode(
-                                    isDark ? Colors.white30 : Colors.black26,
-                                    BlendMode.srcIn,
-                                  ),
-                                )
-                              : Stack(
-                                  children: [
-                                    PageView.builder(
-                                      itemCount: _carouselImages.length,
-                                      onPageChanged: (idx) {
-                                        setState(
-                                          () => _currentImageIndex = idx,
-                                        );
-                                      },
-                                      itemBuilder: (context, index) {
-                                        return CachedNetworkImage(
-                                          imageUrl: _carouselImages[index],
-                                          httpHeaders: imageHeaders,
-                                          fit: BoxFit.cover,
-                                          placeholder: (context, url) =>
-                                              const Center(
-                                                child:
-                                                    CircularProgressIndicator(),
-                                              ),
-                                          errorWidget: (context, url, error) =>
-                                              SvgPicture.asset(
-                                                mediaType == 'Vinyl'
-                                                    ? 'assets/svg/vinyl.svg'
-                                                    : 'assets/svg/cd.svg',
-                                                width: 90,
-                                                height: 90,
-                                                colorFilter: ColorFilter.mode(
-                                                  isDark
-                                                      ? Colors.white30
-                                                      : Colors.black26,
-                                                  BlendMode.srcIn,
-                                                ),
-                                              ),
-                                        );
-                                      },
-                                    ),
-                                    if (_carouselImages.length > 1)
-                                      Positioned(
-                                        bottom: 12,
-                                        left: 0,
-                                        right: 0,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: List.generate(
-                                            _carouselImages.length,
-                                            (index) => Container(
-                                              margin:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 4,
-                                                  ),
-                                              width: 8,
-                                              height: 8,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color:
-                                                    _currentImageIndex == index
-                                                    ? (isDark
-                                                          ? AppColors
-                                                                .darkPrimary
-                                                          : AppColors.primary)
-                                                    : Colors.white.withValues(
-                                                        alpha: 0.5,
-                                                      ),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: Colors.black
-                                                        .withValues(alpha: 0.2),
-                                                    blurRadius: 2,
-                                                    offset: const Offset(0, 1),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 32,
+                                  backgroundColor: isDark
+                                      ? Colors.white12
+                                      : Colors.black12,
+                                  backgroundImage:
+                                      _listingData['profiles']?['avatar_url'] !=
+                                          null
+                                      ? NetworkImage(
+                                          _listingData['profiles']['avatar_url']
+                                              as String,
+                                        )
+                                      : null,
+                                  child:
+                                      _listingData['profiles']?['avatar_url'] ==
+                                          null
+                                      ? const Icon(LucideIcons.user, size: 32)
+                                      : null,
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '@${_listingData['profiles']?['username'] ?? 'unknown'}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 18,
                                         ),
                                       ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Title & Artist
-                  Text(
-                    title,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    artist,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: isDark
-                          ? AppColors.darkSecondary
-                          : AppColors.secondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Metadata Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildMetadataChip(mediaType, isDark, primary: true),
-                        if (year != null) ...[
-                          const SizedBox(width: 8),
-                          _buildMetadataChip('Year: $year', isDark),
-                        ],
-                        ...genres.map(
-                          (g) => Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: _buildMetadataChip(g, isDark),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_listingData['created_at'] != null) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Icon(
-                          LucideIcons.calendar,
-                          size: 14,
-                          color: isDark ? Colors.white30 : Colors.black38,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _formatUploadedDate(
-                            _listingData['created_at'] as String?,
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? Colors.white60 : Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-
-                  // Condition Grading
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.award,
-                            size: 18,
-                            color: isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'GOLDMINE CONDITION',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.0,
-                              color: isDark
-                                  ? AppColors.darkPrimary
-                                  : AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.checkCircle,
-                            color: isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.primary,
-                            size: 24,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Grade: $grade',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 16,
+                                      const SizedBox(height: 6),
+                                      _isLoadingSeller
+                                          ? const SizedBox(
+                                              height: 14,
+                                              width: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : Row(
+                                              children: [
+                                                ...List.generate(5, (index) {
+                                                  if (index <
+                                                      _averageRating.floor()) {
+                                                    return const Icon(
+                                                      Icons.star,
+                                                      color: Colors.amber,
+                                                      size: 16,
+                                                    );
+                                                  } else if (index <
+                                                          _averageRating
+                                                              .ceil() &&
+                                                      _averageRating % 1 != 0) {
+                                                    return const Icon(
+                                                      Icons.star_half,
+                                                      color: Colors.amber,
+                                                      size: 16,
+                                                    );
+                                                  } else {
+                                                    return Icon(
+                                                      Icons.star_border,
+                                                      color:
+                                                          Colors.grey.shade400,
+                                                      size: 16,
+                                                    );
+                                                  }
+                                                }),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  '($_totalReviews)',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: isDark
+                                                        ? AppColors
+                                                              .darkTextSecondary
+                                                        : AppColors
+                                                              .textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Method: $method',
+                                if (!_isSelfSeller)
+                                  BouncingButton(
+                                    onPressed: _toggleFollowSeller,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 12,
+                                    ),
+                                    borderRadius: 100,
+                                    backgroundColor: _isFollowingSeller
+                                        ? (isDark
+                                              ? Colors.white10
+                                              : Colors.black12)
+                                        : (isDark
+                                              ? AppColors.darkPrimary
+                                              : AppColors.primary),
+                                    foregroundColor: _isFollowingSeller
+                                        ? (isDark
+                                              ? Colors.white70
+                                              : Colors.black87)
+                                        : Colors.white,
+                                    child: Text(
+                                      _isFollowingSeller
+                                          ? 'Following'
+                                          : 'Follow',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Discogs Attribution
+                      Center(
+                        child: GestureDetector(
+                          onTap: () async {
+                            final url = Uri.parse('https://www.discogs.com');
+                            if (await canLaunchUrl(url)) {
+                              await launchUrl(
+                                url,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            }
+                          },
+                          child: RichText(
+                            text: TextSpan(
+                              text: 'Data provided by ',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary,
+                              ),
+                              children: const [
+                                TextSpan(
+                                  text: 'Discogs',
                                   style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark
-                                        ? Colors.white60
-                                        : Colors.black54,
+                                    fontSize: 12,
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
+                      const SizedBox(height: 16),
                     ],
                   ),
-                  const SizedBox(height: 24),
-
-                  // Seller Notes
-                  if (_listingData['notes'] != null &&
-                      _listingData['notes'].toString().isNotEmpty) ...[
-                    const Text(
-                      'SELLER NOTES',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _listingData['notes'].toString(),
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: isDark ? Colors.white70 : Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // Seller Profile Card
-                  const Text(
-                    'MEET THE SELLER',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  InteractiveCard(
-                    onTap: () async {
-                      final sellerId = _listingData['seller_id'];
-                      if (sellerId != null) {
-                        await Navigator.pushNamed<void>(
-                          context,
-                          AppRoutes.profile,
-                          arguments: ProfileRouteArgs(
-                            userId: sellerId as String?,
-                          ),
-                        );
-                        _checkIfFavorited();
-                        _checkFollowState();
-                      }
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.03)
-                            : Colors.black.withValues(alpha: 0.02),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark ? Colors.white10 : Colors.black12,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 32,
-                              backgroundColor: isDark
-                                  ? Colors.white12
-                                  : Colors.black12,
-                              backgroundImage:
-                                  _listingData['profiles']?['avatar_url'] !=
-                                      null
-                                  ? NetworkImage(
-                                      _listingData['profiles']['avatar_url']
-                                          as String,
-                                    )
-                                  : null,
-                              child:
-                                  _listingData['profiles']?['avatar_url'] ==
-                                      null
-                                  ? const Icon(LucideIcons.user, size: 32)
-                                  : null,
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '@${_listingData['profiles']?['username'] ?? 'unknown'}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  _isLoadingSeller
-                                      ? const SizedBox(
-                                          height: 14,
-                                          width: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : Row(
-                                          children: [
-                                            ...List.generate(5, (index) {
-                                              if (index <
-                                                  _averageRating.floor()) {
-                                                return const Icon(
-                                                  Icons.star,
-                                                  color: Colors.amber,
-                                                  size: 16,
-                                                );
-                                              } else if (index <
-                                                      _averageRating.ceil() &&
-                                                  _averageRating % 1 != 0) {
-                                                return const Icon(
-                                                  Icons.star_half,
-                                                  color: Colors.amber,
-                                                  size: 16,
-                                                );
-                                              } else {
-                                                return Icon(
-                                                  Icons.star_border,
-                                                  color: Colors.grey.shade400,
-                                                  size: 16,
-                                                );
-                                              }
-                                            }),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              '($_totalReviews)',
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.bold,
-                                                color: isDark
-                                                    ? AppColors
-                                                          .darkTextSecondary
-                                                    : AppColors.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ],
-                              ),
-                            ),
-                            if (!_isSelfSeller)
-                              BouncingButton(
-                                onPressed: _toggleFollowSeller,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 12,
-                                ),
-                                borderRadius: 100,
-                                backgroundColor: _isFollowingSeller
-                                    ? (isDark ? Colors.white10 : Colors.black12)
-                                    : (isDark
-                                          ? AppColors.darkPrimary
-                                          : AppColors.primary),
-                                foregroundColor: _isFollowingSeller
-                                    ? (isDark ? Colors.white70 : Colors.black87)
-                                    : Colors.white,
-                                child: Text(
-                                  _isFollowingSeller ? 'Following' : 'Follow',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Discogs Attribution
-                  Center(
-                    child: GestureDetector(
-                      onTap: () async {
-                        final url = Uri.parse('https://www.discogs.com');
-                        if (await canLaunchUrl(url)) {
-                          await launchUrl(
-                            url,
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
-                      },
-                      child: RichText(
-                        text: TextSpan(
-                          text: 'Data provided by ',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark ? Colors.white54 : Colors.black54,
-                          ),
-                          children: const [
-                            TextSpan(
-                              text: 'Discogs',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                ),
               ),
             ),
           ),
           // Sticky Bottom Bar
-          ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                decoration: BoxDecoration(
-                  color: (isDark ? AppColors.darkSurface : Colors.white)
-                      .withValues(alpha: 0.85),
-                  border: Border(
-                    top: BorderSide(
-                      color: isDark ? Colors.white10 : Colors.black12,
+          _buildStickyBottomBar(
+            context: context,
+            isDark: isDark,
+            highContrast: highContrast,
+            price: price,
+            isSold: isSold,
+            isReserved: isReserved,
+            isHighlyInactiveSeller: isHighlyInactiveSeller,
+            isInactiveSeller: isInactiveSeller,
+            inactiveDays: inactiveDays,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStickyBottomBar({
+    required BuildContext context,
+    required bool isDark,
+    required bool highContrast,
+    required double price,
+    required bool isSold,
+    required bool isReserved,
+    required bool isHighlyInactiveSeller,
+    required bool isInactiveSeller,
+    required int inactiveDays,
+  }) {
+    final ctaLabel = isSold
+        ? 'Sold out'
+        : isReserved && !_isSelfSeller
+        ? 'Join waitlist'
+        : isHighlyInactiveSeller && !_isSelfSeller
+        ? 'Inactive seller'
+        : (_isSelfSeller ? 'Edit listing' : 'Buy now');
+
+    final barContainer = Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      decoration: BoxDecoration(
+        color: highContrast
+            ? (isDark ? AppColors.darkSurface : Colors.white)
+            : (isDark ? AppColors.darkSurface : Colors.white).withValues(
+                alpha: 0.85,
+              ),
+        border: Border(
+          top: BorderSide(
+            color: highContrast
+                ? (isDark ? Colors.white38 : Colors.black38)
+                : (isDark ? Colors.white10 : Colors.black12),
+          ),
+        ),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'TOTAL PRICE',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
                     ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'TOTAL PRICE',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        Text(
-                          '₱${price.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            color: isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.primary,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    '₱${price.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
                     ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: BouncingButton(
-                        onPressed:
-                            isSold || (isHighlyInactiveSeller && !_isSelfSeller)
-                            ? null
-                            : isReserved && !_isSelfSeller
-                            ? _joinWaitlist
-                            : () async {
-                                if (_isSelfSeller) {
-                                  final result =
-                                      await Navigator.push<
-                                        Map<String, dynamic>
-                                      >(
-                                        context,
-                                        MaterialPageRoute<Map<String, dynamic>>(
-                                          builder: (context) => ListingFormScreen(
-                                            barcode:
-                                                _listingData['barcode']
-                                                    as String? ??
-                                                '',
-                                            discogsData: const {},
-                                            initialPrice:
-                                                ((_listingData['price_cents']
-                                                                as num? ??
-                                                            0) /
-                                                        100)
-                                                    .toStringAsFixed(0),
-                                            initialCondition:
-                                                _listingData['condition_grade']
-                                                    as String?,
-                                            initialGradingMethod:
-                                                _listingData['grading_method']
-                                                    as String?,
-                                            initialDoesSkip:
-                                                _listingData['does_skip']
-                                                    as bool?,
-                                            initialNotes:
-                                                _listingData['notes']
-                                                    as String?,
-                                            initialGenres:
-                                                _listingData['genre'] != null
-                                                ? List<String>.from(
-                                                    _listingData['genre']
-                                                        as List<dynamic>,
-                                                  )
-                                                : null,
-                                            initialTitle:
-                                                _listingData['title']
-                                                    as String?,
-                                            initialArtist:
-                                                _listingData['artist']
-                                                    as String?,
-                                            initialCustomImages:
-                                                _listingData['image_urls'] !=
-                                                    null
-                                                ? List<String>.from(
-                                                    _listingData['image_urls']
-                                                        as List<dynamic>,
-                                                  )
-                                                : null,
-                                          ),
-                                        ),
-                                      );
-
-                                  if (result != null && context.mounted) {
-                                    showDialog<void>(
-                                      context: context,
-                                      barrierDismissible: false,
-                                      builder: (context) => const Center(
-                                        child: CircularProgressIndicator(),
-                                      ),
-                                    );
-
-                                    try {
-                                      await SupabaseService.instance
-                                          .updateListing(
-                                            _listingData['id'] as String,
-                                            result,
-                                            _listingData['image_urls'] != null
-                                                ? List<String>.from(
-                                                    _listingData['image_urls']
-                                                        as List<dynamic>,
-                                                  )
-                                                : null,
-                                          );
-                                      if (context.mounted) {
-                                        Navigator.pop(context);
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Listing updated successfully',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                      if (mounted) {
-                                        // Update local state so UI reflects changes
-                                        // This will also be picked up by the real-time stream subscription
-                                        setState(() {
-                                          _listingData['price_cents'] =
-                                              (double.parse(
-                                                        result['price']
-                                                            .toString(),
-                                                      ) *
-                                                      100)
-                                                  .toInt();
-                                          _listingData['condition_grade'] =
-                                              result['condition'];
-                                          _listingData['grading_method'] =
-                                              result['grading_method'];
-                                          _listingData['does_skip'] =
-                                              result['does_skip'];
-                                          _listingData['notes'] =
-                                              result['notes'];
-                                          _listingData['title'] =
-                                              result['title'];
-                                          _listingData['artist'] =
-                                              result['artist'];
-                                          _listingData['media_type'] =
-                                              result['media_type'];
-                                          if (result['genres'] != null) {
-                                            _listingData['genre'] =
-                                                SupabaseService.instance
-                                                    .normalizeGenres(
-                                                      List<dynamic>.from(
-                                                        result['genres']
-                                                            as List<dynamic>,
-                                                      ),
-                                                    );
-                                          }
-                                        });
-                                      }
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                        Navigator.pop(context);
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Failed to update: $e',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    }
-                                  }
-                                  return;
-                                }
-
-                                final user = SupabaseService
-                                    .instance
-                                    .client
-                                    .auth
-                                    .currentUser;
-
-                                void navigateToCheckout() {
-                                  Navigator.pushNamed<void>(
+                  ),
+                ],
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: ctaLabel,
+                  child: BouncingButton(
+                    onPressed:
+                        isSold || (isHighlyInactiveSeller && !_isSelfSeller)
+                        ? null
+                        : isReserved && !_isSelfSeller
+                        ? _joinWaitlist
+                        : () async {
+                            if (_isSelfSeller) {
+                              final result =
+                                  await Navigator.push<Map<String, dynamic>>(
                                     context,
-                                    AppRoutes.checkout,
-                                    arguments: CheckoutRouteArgs(
-                                      listing: _listingData,
+                                    MaterialPageRoute<Map<String, dynamic>>(
+                                      builder: (context) => ListingFormScreen(
+                                        barcode:
+                                            _listingData['barcode']
+                                                as String? ??
+                                            '',
+                                        discogsData: const <dynamic, dynamic>{},
+                                        initialPrice:
+                                            ((_listingData['price_cents']
+                                                            as int? ??
+                                                        0) /
+                                                    100)
+                                                .toStringAsFixed(0),
+                                        initialCondition:
+                                            _listingData['condition_grade']
+                                                as String?,
+                                        initialGradingMethod:
+                                            _listingData['grading_method']
+                                                as String?,
+                                        initialDoesSkip:
+                                            _listingData['does_skip'] as bool?,
+                                        initialNotes:
+                                            _listingData['notes'] as String?,
+                                        initialGenres:
+                                            _listingData['genre'] != null
+                                            ? List<String>.from(
+                                                _listingData['genre']
+                                                    as Iterable<Object?>,
+                                              )
+                                            : null,
+                                        initialTitle:
+                                            _listingData['title'] as String?,
+                                        initialArtist:
+                                            _listingData['artist'] as String?,
+                                        initialCustomImages:
+                                            _listingData['image_urls'] != null
+                                            ? List<String>.from(
+                                                _listingData['image_urls']
+                                                    as Iterable<Object?>,
+                                              )
+                                            : null,
+                                      ),
                                     ),
                                   );
-                                }
 
-                                // Prompt warning dialog for 14-29 days inactive sellers
-                                if (isInactiveSeller) {
-                                  final proceed = await showDialog<bool>(
-                                    context: context,
-                                    builder: (context) => Dialog(
-                                      backgroundColor: Colors.transparent,
-                                      insetPadding: const EdgeInsets.symmetric(
-                                        horizontal: 24,
-                                        vertical: 24,
-                                      ),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(20),
-                                        child: BackdropFilter(
-                                          filter: ImageFilter.blur(
-                                            sigmaX: 10,
-                                            sigmaY: 10,
-                                          ),
-                                          child: Container(
-                                            padding: const EdgeInsets.all(24),
-                                            decoration: BoxDecoration(
-                                              color: isDark
-                                                  ? AppColors.darkSurface
-                                                        .withValues(alpha: 0.85)
-                                                  : Colors.white.withValues(
-                                                      alpha: 0.9,
-                                                    ),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                              border: Border.all(
-                                                color: isDark
-                                                    ? Colors.white10
-                                                    : Colors.black.withValues(
-                                                        alpha: 0.05,
-                                                      ),
-                                                width: 1.5,
-                                              ),
-                                            ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                            10,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.amber
-                                                            .withValues(
-                                                              alpha: 0.15,
-                                                            ),
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                      child: const Icon(
-                                                        LucideIcons
-                                                            .alertTriangle,
-                                                        color: Colors.amber,
-                                                        size: 24,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 16),
-                                                    Expanded(
-                                                      child: Text(
-                                                        'Seller Unresponsive',
-                                                        style: TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          fontSize: 18,
-                                                          color: isDark
-                                                              ? Colors.white
-                                                              : Colors.black87,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 16),
-                                                Text(
-                                                  'This seller has not been active recently (last seen $inactiveDays days ago).\n\nIf they do not ship within 72 hours of payment, your order will be cancelled and refunded automatically. We recommend messaging them first.',
-                                                  style: TextStyle(
-                                                    fontSize: 14,
-                                                    height: 1.5,
-                                                    color: isDark
-                                                        ? Colors.white70
-                                                        : Colors.black87,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 24),
-                                                Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.end,
-                                                  children: [
-                                                    TextButton(
-                                                      onPressed: () =>
-                                                          Navigator.pop(
-                                                            context,
-                                                            false,
-                                                          ),
-                                                      style: TextButton.styleFrom(
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 16,
-                                                              vertical: 12,
-                                                            ),
-                                                        foregroundColor: isDark
-                                                            ? Colors.white70
-                                                            : Colors.black87,
-                                                      ),
-                                                      child: const Text(
-                                                        'Message Seller',
-                                                        style: TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    ElevatedButton(
-                                                      onPressed: () =>
-                                                          Navigator.pop(
-                                                            context,
-                                                            true,
-                                                          ),
-                                                      style: ElevatedButton.styleFrom(
-                                                        backgroundColor: isDark
-                                                            ? AppColors
-                                                                  .darkPrimary
-                                                            : AppColors.primary,
-                                                        foregroundColor:
-                                                            Colors.white,
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 20,
-                                                              vertical: 12,
-                                                            ),
-                                                        shape: RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                12,
-                                                              ),
-                                                        ),
-                                                        elevation: 0,
-                                                      ),
-                                                      child: const Text(
-                                                        'Buy Anyway',
-                                                        style: TextStyle(
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
+                              if (!mounted) return;
+                              if (result != null) {
+                                if (!context.mounted) return;
+                                showDialog<void>(
+                                  context: context,
+                                  barrierDismissible: false,
+                                  builder: (context) => const Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+
+                                try {
+                                  await SupabaseService.instance.updateListing(
+                                    _listingData['id'] as String,
+                                    result,
+                                    _listingData['image_urls'] != null
+                                        ? List<String>.from(
+                                            _listingData['image_urls']
+                                                as Iterable<Object?>,
+                                          )
+                                        : null,
+                                  );
+                                  if (!context.mounted) return;
+                                  Navigator.pop(context);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Listing updated successfully',
                                       ),
                                     ),
                                   );
-                                  if (proceed == false) {
-                                    // Open Chat Room
-                                    final sellerId =
-                                        _listingData['seller_id'] as String?;
-                                    final listingId =
-                                        _listingData['id'] as String?;
-                                    if (sellerId != null &&
-                                        listingId != null &&
-                                        context.mounted) {
-                                      Navigator.pushNamed<void>(
-                                        context,
-                                        AppRoutes.openListingChat,
-                                        arguments: OpenListingChatRouteArgs(
-                                          listingId: listingId,
-                                          sellerId: sellerId,
-                                        ),
-                                      );
+                                  setState(() {
+                                    _listingData['price_cents'] =
+                                        (double.parse(
+                                                  result['price'].toString(),
+                                                ) *
+                                                100)
+                                            .toInt();
+                                    _listingData['condition_grade'] =
+                                        result['condition'];
+                                    _listingData['grading_method'] =
+                                        result['grading_method'];
+                                    _listingData['does_skip'] =
+                                        result['does_skip'];
+                                    _listingData['notes'] = result['notes'];
+                                    _listingData['title'] = result['title'];
+                                    _listingData['artist'] = result['artist'];
+                                    _listingData['media_type'] =
+                                        result['media_type'];
+                                    if (result['genres'] != null) {
+                                      _listingData['genre'] = SupabaseService
+                                          .instance
+                                          .normalizeGenres(
+                                            List<dynamic>.from(
+                                              result['genres']
+                                                  as Iterable<Object?>,
+                                            ),
+                                          );
                                     }
-                                    return;
-                                  } else if (proceed != true) {
-                                    return; // User cancelled or dismissed the dialog
-                                  }
+                                  });
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  Navigator.pop(context);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update: $e'),
+                                    ),
+                                  );
                                 }
+                              }
+                              return;
+                            }
 
-                                if (user == null) {
-                                  if (context.mounted) {
-                                    AuthBottomSheet.show(
-                                      context,
-                                      isSignUp: true,
-                                      onSuccess: navigateToCheckout,
-                                    );
-                                  }
-                                  return;
-                                }
-
-                                navigateToCheckout();
-                              },
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        borderRadius: 100,
-                        backgroundColor:
-                            isSold || (isHighlyInactiveSeller && !_isSelfSeller)
-                            ? (isDark ? Colors.white10 : Colors.black12)
-                            : isReserved && !_isSelfSeller
-                            ? (isDark
-                                  ? const Color(0xFF3F3F46)
-                                  : const Color(0xFFE4E4E7))
-                            : (isDark
-                                  ? AppColors.darkPrimary
-                                  : AppColors.primary),
-                        foregroundColor:
-                            isSold || (isHighlyInactiveSeller && !_isSelfSeller)
-                            ? (isDark ? Colors.white38 : Colors.black38)
-                            : isReserved && !_isSelfSeller
-                            ? (isDark
-                                  ? const Color(0xFFC4B5FD)
-                                  : const Color(0xFF6D28D9))
-                            : Colors.white,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            isSold
-                                ? 'SOLD OUT'
-                                : isReserved && !_isSelfSeller
-                                ? 'WAITLIST'
-                                : isHighlyInactiveSeller && !_isSelfSeller
-                                ? 'INACTIVE SELLER'
-                                : (_isSelfSeller ? 'EDIT LISTING' : 'BUY NOW'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    if (!isSold && !_isSelfSeller)
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white10
-                              : Colors.black.withValues(alpha: 0.05),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: () async {
                             final user = SupabaseService
                                 .instance
                                 .client
                                 .auth
                                 .currentUser;
+
+                            void navigateToCheckout() {
+                              Navigator.pushNamed<void>(
+                                context,
+                                AppRoutes.checkout,
+                                arguments: CheckoutRouteArgs(
+                                  listing: _listingData,
+                                ),
+                              );
+                            }
+
+                            // Prompt warning dialog for 14-29 days inactive sellers
+                            if (isInactiveSeller) {
+                              final proceed = await showDialog<bool>(
+                                context: context,
+                                builder: (context) {
+                                  final dialogHighContrast =
+                                      MediaQuery.highContrastOf(context);
+                                  final dialogCard = Container(
+                                    padding: const EdgeInsets.all(24),
+                                    decoration: BoxDecoration(
+                                      color: dialogHighContrast
+                                          ? (isDark
+                                                ? AppColors.darkSurface
+                                                : Colors.white)
+                                          : (isDark
+                                                ? AppColors.darkSurface
+                                                      .withValues(alpha: 0.85)
+                                                : Colors.white.withValues(
+                                                    alpha: 0.9,
+                                                  )),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: dialogHighContrast
+                                            ? (isDark
+                                                  ? Colors.white38
+                                                  : Colors.black38)
+                                            : (isDark
+                                                  ? Colors.white10
+                                                  : Colors.black.withValues(
+                                                      alpha: 0.05,
+                                                    )),
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.all(10),
+                                              decoration: BoxDecoration(
+                                                color: Colors.amber.withValues(
+                                                  alpha: 0.15,
+                                                ),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                LucideIcons.alertTriangle,
+                                                color: Colors.amber,
+                                                size: 24,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: Text(
+                                                'Seller Unresponsive',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 18,
+                                                  color: isDark
+                                                      ? Colors.white
+                                                      : Colors.black87,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'This seller has not been active recently (last seen $inactiveDays days ago).\n\nIf they do not ship within 72 hours of payment, your order will be cancelled and refunded automatically. We recommend messaging them first.',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            height: 1.5,
+                                            color: isDark
+                                                ? Colors.white70
+                                                : Colors.black87,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 24),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
+                                          children: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context, false),
+                                              style: TextButton.styleFrom(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 16,
+                                                      vertical: 12,
+                                                    ),
+                                                foregroundColor: isDark
+                                                    ? Colors.white70
+                                                    : Colors.black87,
+                                              ),
+                                              child: const Text(
+                                                'Message Seller',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            ElevatedButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context, true),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: isDark
+                                                    ? AppColors.darkPrimary
+                                                    : AppColors.primary,
+                                                foregroundColor: Colors.white,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 20,
+                                                      vertical: 12,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                elevation: 0,
+                                              ),
+                                              child: const Text(
+                                                'Buy Anyway',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  );
+
+                                  return Dialog(
+                                    backgroundColor: Colors.transparent,
+                                    insetPadding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                      vertical: 24,
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(20),
+                                      child: dialogHighContrast
+                                          ? dialogCard
+                                          : BackdropFilter(
+                                              filter: ImageFilter.blur(
+                                                sigmaX: 10,
+                                                sigmaY: 10,
+                                              ),
+                                              child: dialogCard,
+                                            ),
+                                    ),
+                                  );
+                                },
+                              );
+                              if (proceed == false) {
+                                // Open Chat Room
+                                final sellerId =
+                                    _listingData['seller_id'] as String?;
+                                final listingId = _listingData['id'] as String?;
+                                if (sellerId != null &&
+                                    listingId != null &&
+                                    context.mounted) {
+                                  await Navigator.pushNamed<void>(
+                                    context,
+                                    AppRoutes.openListingChat,
+                                    arguments: OpenListingChatRouteArgs(
+                                      listingId: listingId,
+                                      sellerId: sellerId,
+                                    ),
+                                  );
+                                }
+                                return;
+                              } else if (proceed != true) {
+                                return; // User cancelled or dismissed the dialog
+                              }
+                            }
+
+                            if (!context.mounted) return;
                             if (user == null) {
-                              AuthBottomSheet.show(context, isSignUp: true);
+                              AuthBottomSheet.show(
+                                context,
+                                isSignUp: true,
+                                onSuccess: navigateToCheckout,
+                              );
                               return;
                             }
 
-                            final sellerId =
-                                _listingData['seller_id'] as String?;
-                            final listingId = _listingData['id'] as String?;
-                            if (sellerId == null || listingId == null) return;
-
-                            Navigator.pushNamed<void>(
-                              context,
-                              AppRoutes.openListingChat,
-                              arguments: OpenListingChatRouteArgs(
-                                listingId: listingId,
-                                sellerId: sellerId,
-                              ),
-                            );
+                            navigateToCheckout();
                           },
-                          padding: const EdgeInsets.all(16),
-                          icon: const Icon(LucideIcons.messageCircle),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    borderRadius: 100,
+                    backgroundColor:
+                        isSold || (isHighlyInactiveSeller && !_isSelfSeller)
+                        ? (isDark ? Colors.white10 : Colors.black12)
+                        : isReserved && !_isSelfSeller
+                        ? (isDark
+                              ? const Color(0xFF3F3F46)
+                              : const Color(0xFFE4E4E7))
+                        : (isDark ? AppColors.darkPrimary : AppColors.primary),
+                    foregroundColor:
+                        isSold || (isHighlyInactiveSeller && !_isSelfSeller)
+                        ? (isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.textSecondary)
+                        : isReserved && !_isSelfSeller
+                        ? (isDark
+                              ? const Color(0xFFC4B5FD)
+                              : const Color(0xFF6D28D9))
+                        : Colors.white,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isSold
+                            ? 'SOLD OUT'
+                            : isReserved && !_isSelfSeller
+                            ? 'WAITLIST'
+                            : isHighlyInactiveSeller && !_isSelfSeller
+                            ? 'INACTIVE SELLER'
+                            : (_isSelfSeller ? 'EDIT LISTING' : 'BUY NOW'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                          letterSpacing: 1.0,
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+              if (!isSold && !_isSelfSeller)
+                Container(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white10
+                        : Colors.black.withValues(alpha: 0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Semantics(
+                    button: true,
+                    label: 'Message seller',
+                    child: IconButton(
+                      tooltip: 'Message seller',
+                      onPressed: () async {
+                        final user =
+                            SupabaseService.instance.client.auth.currentUser;
+                        if (user == null) {
+                          AuthBottomSheet.show(context, isSignUp: true);
+                          return;
+                        }
+
+                        final sellerId = _listingData['seller_id'] as String?;
+                        final listingId = _listingData['id'] as String?;
+                        if (sellerId == null || listingId == null) return;
+                        await Navigator.pushNamed<void>(
+                          context,
+                          AppRoutes.openListingChat,
+                          arguments: OpenListingChatRouteArgs(
+                            listingId: listingId,
+                            sellerId: sellerId,
+                          ),
+                        );
+                      },
+                      padding: const EdgeInsets.all(16),
+                      icon: const Icon(LucideIcons.messageCircle),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
+    );
+
+    return ClipRect(
+      child: highContrast
+          ? barContainer
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: barContainer,
+            ),
     );
   }
 

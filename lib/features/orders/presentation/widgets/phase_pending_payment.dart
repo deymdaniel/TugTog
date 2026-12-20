@@ -28,8 +28,52 @@ class PhasePendingPayment extends StatefulWidget {
 class _PhasePendingPaymentState extends State<PhasePendingPayment> {
   bool _isCancelling = false;
 
+  Future<void> _confirmCancelOrder() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel Order?'),
+        content: const Text(
+          'Are you sure you want to cancel this order? Your item lock will be released immediately.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep Order'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Cancel Order'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isCancelling = true);
+    try {
+      await SupabaseService.instance.client.functions.invoke(
+        'cancel-order',
+        body: {'order_id': widget.order['id']},
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to cancel order: $e')));
+    } finally {
+      if (mounted) setState(() => _isCancelling = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final highContrast = MediaQuery.highContrastOf(context);
     final createdAt = DateTime.parse(
       widget.order['created_at'] as String,
     ).toLocal();
@@ -44,61 +88,67 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
         .padLeft(2, '0');
     final checkoutUrl = widget.order['checkout_url'] as String?;
 
+    final timerCard = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      decoration: BoxDecoration(
+        color: isExpired
+            ? Colors.red.withValues(alpha: highContrast ? 0.2 : 0.1)
+            : highContrast
+            ? (widget.isDark ? AppColors.darkSurface : Colors.white)
+            : (widget.isDark
+                  ? Colors.black.withValues(alpha: 0.3)
+                  : Colors.white.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isExpired
+              ? Colors.red.withValues(alpha: highContrast ? 0.8 : 0.5)
+              : (highContrast
+                    ? (widget.isDark ? Colors.white38 : Colors.black38)
+                    : Colors.white24),
+          width: highContrast ? 1.0 : 0.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            isExpired ? 'TIME EXPIRED' : 'TIME REMAINING',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2,
+              color: isExpired
+                  ? Colors.red
+                  : (widget.isDark ? AppColors.darkPrimary : AppColors.primary),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$mins:$secs',
+            style: TextStyle(
+              fontSize: 48,
+              fontWeight: FontWeight.w900,
+              color: isExpired
+                  ? Colors.red
+                  : (widget.isDark
+                        ? AppColors.darkForeground
+                        : AppColors.foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       children: [
         // Glassmorphic Countdown Timer
         ClipRRect(
           borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              decoration: BoxDecoration(
-                color: isExpired
-                    ? Colors.red.withValues(alpha: 0.1)
-                    : (widget.isDark
-                          ? Colors.black.withValues(alpha: 0.3)
-                          : Colors.white.withValues(alpha: 0.5)),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isExpired
-                      ? Colors.red.withValues(alpha: 0.5)
-                      : Colors.white24,
-                  width: 0.5,
+          child: highContrast
+              ? timerCard
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+                  child: timerCard,
                 ),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    isExpired ? 'TIME EXPIRED' : 'TIME REMAINING',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                      color: isExpired
-                          ? Colors.red
-                          : (widget.isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.primary),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '$mins:$secs',
-                    style: TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w900,
-                      color: isExpired
-                          ? Colors.red
-                          : (widget.isDark
-                                ? AppColors.darkForeground
-                                : AppColors.foreground),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
         const SizedBox(height: 32),
         const Text(
@@ -113,7 +163,12 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
                     ? 'Your lock on this item has expired. The order will be cancelled shortly.'
                     : 'Please complete the payment. If you accidentally closed the browser, you can resume below.'),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(
+            color: widget.isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.textSecondary,
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 24),
         if (widget.isBuyer && !isExpired && checkoutUrl != null)
@@ -152,24 +207,7 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
           SizedBox(
             width: double.infinity,
             child: BouncingButton(
-              onPressed: _isCancelling
-                  ? null
-                  : () async {
-                      setState(() => _isCancelling = true);
-                      try {
-                        await SupabaseService.instance.client.functions.invoke(
-                          'cancel-order',
-                          body: {'order_id': widget.order['id']},
-                        );
-                      } catch (e) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to cancel order: $e')),
-                        );
-                      } finally {
-                        if (mounted) setState(() => _isCancelling = false);
-                      }
-                    },
+              onPressed: _isCancelling ? null : _confirmCancelOrder,
               backgroundColor: Colors.transparent,
               padding: const EdgeInsets.symmetric(vertical: 16),
               borderRadius: 16,
@@ -182,10 +220,12 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text(
+                  : Text(
                       'CANCEL ORDER',
                       style: TextStyle(
-                        color: Colors.grey,
+                        color: widget.isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.textSecondary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

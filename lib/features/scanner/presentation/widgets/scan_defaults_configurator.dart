@@ -281,7 +281,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                           Text(
                             'GROUP',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 1.0,
                               color: isDark ? Colors.white70 : Colors.black87,
@@ -335,7 +335,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                           Text(
                             'PIC AFTER',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 1.0,
                               color: isDark ? Colors.white70 : Colors.black87,

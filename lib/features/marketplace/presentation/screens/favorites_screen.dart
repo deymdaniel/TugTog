@@ -63,6 +63,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       return;
     }
 
+    if (mounted) {
+      setState(() {
+        _errorMessage = null;
+        if (_favoriteListings.isEmpty) {
+          _isLoading = true;
+        }
+      });
+    }
+
     try {
       final client = SupabaseService.instance.client;
       // Fetch favorites joined with listings and seller profiles
@@ -78,6 +87,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         setState(() {
           _favoriteListings = [];
           _favoritedIds = {};
+          _errorMessage = null;
 
           for (final item in response) {
             final listing = item['listings'] as Map<String, dynamic>?;
@@ -176,11 +186,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     }
   }
 
+  int _gridCrossAxisCount(double width) => width >= 900
+      ? 4
+      : width >= 600
+      ? 3
+      : 2;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final user = SupabaseService.instance.client.auth.currentUser;
+    final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Widget bodyWidget;
     if (user == null) {
@@ -207,7 +225,18 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     } else if (_isLoading) {
       bodyWidget = const Center(child: CircularProgressIndicator());
     } else if (_errorMessage != null) {
-      bodyWidget = Center(child: Text(_errorMessage!));
+      bodyWidget = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: EmptyStateView(
+            icon: LucideIcons.alertCircle,
+            title: 'Could not load likes',
+            message: _errorMessage!,
+            buttonText: 'Try Again',
+            onButtonPressed: _fetchFavorites,
+          ),
+        ),
+      );
     } else if (_favoriteListings.isEmpty) {
       bodyWidget = const Center(
         child: Padding(
@@ -225,8 +254,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         child: GridView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: gridColumns,
             childAspectRatio: 0.62,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
@@ -239,7 +268,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
             int favoriteCount = l['favorite_count'] as int? ?? 0;
 
-            return ListingCard(
+            final card = ListingCard(
               listing: l,
               heroTag: 'like_${l['id']}',
               isFavorited: isFavorited,
@@ -257,7 +286,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 _fetchFavorites();
               },
               onFavoriteTap: () => _toggleFavorite(listingId),
-            ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
+            );
+            if (disableAnimations) return card;
+            return card.animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
           },
         ),
       );

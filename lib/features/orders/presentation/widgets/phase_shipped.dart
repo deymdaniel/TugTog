@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -26,7 +27,12 @@ class PhaseShipped extends StatelessWidget {
         Text(
           'Courier: ${order['courier_name'] ?? 'Lalamove'}\nTracking No: ${order['tracking_number'] ?? 'Pending'}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(
+            color: isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.textSecondary,
+            fontSize: 13,
+          ),
         ),
         if (order['shipping_driver_name'] != null &&
             order['shipping_driver_name'].toString().isNotEmpty) ...[
@@ -41,12 +47,14 @@ class PhaseShipped extends StatelessWidget {
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
-                const Text(
+                Text(
                   'RIDER DETAILS',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.textSecondary,
                     letterSpacing: 1.0,
                   ),
                 ),

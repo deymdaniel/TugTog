@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/features/orders/presentation/widgets/dispute_bottom_sheet.dart';
 
@@ -112,7 +113,12 @@ class _PhaseDeliveredState extends State<PhaseDelivered> {
                     ? 'You have 48 hours to inspect your item before funds are released to the seller.'
                     : 'Awaiting buyer inspection. Your funds will auto-release in 48 hours, or sooner if the buyer marks the order as received.'),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(
+            color: widget.isDark
+                ? AppColors.darkTextSecondary
+                : AppColors.textSecondary,
+            fontSize: 13,
+          ),
         ),
         if (!isExpired && widget.isBuyer) ...[
           const SizedBox(height: 16),
@@ -126,28 +132,45 @@ class _PhaseDeliveredState extends State<PhaseDelivered> {
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.clock, size: 16, color: Colors.grey),
+                Icon(
+                  LucideIcons.clock,
+                  size: 16,
+                  color: widget.isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.textSecondary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Auto-release in ${hours}h ${mins}m',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
-                    color: Colors.grey,
+                    color: widget.isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          const Row(
+          Row(
             children: [
-              Icon(LucideIcons.lightbulb, size: 16, color: Color(0xFFF59E0B)),
-              SizedBox(width: 8),
+              const Icon(
+                LucideIcons.lightbulb,
+                size: 16,
+                color: Color(0xFFF59E0B),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Tip: Record a quick unboxing video just in case you need to file a return.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: widget.isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.textSecondary,
+                  ),
                 ),
               ),
             ],

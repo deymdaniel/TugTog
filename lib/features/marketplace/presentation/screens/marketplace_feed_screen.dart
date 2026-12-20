@@ -439,12 +439,20 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
     await _fetchListings(isRefresh: false);
   }
 
+  int _gridCrossAxisCount(double width) => width >= 900
+      ? 4
+      : width >= 600
+      ? 3
+      : 2;
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
+    final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     // Only display full-page skeletons on fresh load with empty lists
     final showInitialShimmer =
@@ -465,6 +473,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.heart, size: 24),
+            tooltip: 'Likes',
             onPressed: () {
               final user = SupabaseService.instance.client.auth.currentUser;
               if (user == null) {
@@ -585,13 +594,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              childAspectRatio: 0.62,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                            ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: gridColumns,
+                          childAspectRatio: 0.62,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
                         itemCount: 4,
                         itemBuilder: (context, index) =>
                             const ListingSkeletonCard(),
@@ -678,7 +686,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                               ),
                             );
 
-                            if (DevicePerformance.isLowPerformanceDevice) {
+                            if (DevicePerformance.isLowPerformanceDevice ||
+                                disableAnimations) {
                               return Container(
                                 width: 170,
                                 margin: const EdgeInsets.symmetric(
@@ -751,13 +760,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.62,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: gridColumns,
+                      childAspectRatio: 0.62,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                    ),
                     delegate: SliverChildBuilderDelegate((context, index) {
                       final l = _listings[index];
                       final listingId = l['id'] as String;
@@ -786,8 +794,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                         ),
                       );
 
-                      // Disable entrance animations for low performance devices or items beyond the first screen to save resources
+                      // Disable entrance animations for low performance devices, Reduce Motion, or items beyond the first screen to save resources
                       if (DevicePerformance.isLowPerformanceDevice ||
+                          disableAnimations ||
                           index >= 10) {
                         return card;
                       }

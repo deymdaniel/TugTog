@@ -215,7 +215,7 @@ class SavedSearchesSheetState extends State<SavedSearchesSheet> {
                                           ? 'Genre Search'
                                           : 'Keyword Search',
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 11,
                                         color: isDark
                                             ? AppColors.darkTextSecondary
                                             : AppColors.textSecondary,
