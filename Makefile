@@ -1,14 +1,24 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor setup format analyze test check dev dev-ios dev-android ios-clean build-ios-dry \
+.PHONY: help doctor setup format analyze test check dev dev-ios dev-android \
+	run-staging-ios run-staging-android ios-clean \
+	build-ios-dry build-ios-dev-dry build-ios-staging-dry build-ios-prod-dry \
+	build-apk-dev-dry build-staging-ios build-staging-android \
 	reset-db test-payments test-delivery test-lifecycle test-payments-live test-delivery-live \
 	deploy-check deploy-db deploy-functions deploy-all
 
 # Default dry-run defines (non-secret placeholders for CI/local compilation checks)
-DRY_RUN_DEFINES := --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_ANON_KEY=dummy
+DRY_RUN_DEV_DEFINES := --dart-define=APP_ENV=dev --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_ANON_KEY=dummy-dev-key
+DRY_RUN_STAGING_DEFINES := --dart-define=APP_ENV=staging --dart-define=SUPABASE_URL=https://staging.example.supabase.co --dart-define=SUPABASE_ANON_KEY=dummy-staging-key
+DRY_RUN_PROD_DEFINES := --dart-define=APP_ENV=prod --dart-define=SUPABASE_URL=https://prod.example.supabase.co --dart-define=SUPABASE_ANON_KEY=dummy-prod-key
+
+# Resolve dev config file with backwards-compatible fallback to .env
+define DEV_CONFIG_ARG
+$(if $(wildcard config/dev.json),--dart-define-from-file=config/dev.json,--dart-define-from-file=.env)
+endef
 
 help: ## Show available make targets
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-24s\033[0m %s\n", $$1, $$2}'
 
 doctor: ## Check local Flutter, Xcode, CocoaPods, and Supabase toolchain
 	flutter doctor -v
@@ -28,18 +38,41 @@ test: ## Run unit and widget test suite
 
 check: format analyze test ## Run format check, strict analyze, and tests
 
-dev: ## Start local Supabase and launch Flutter dev app (.env required)
-	@test -f .env || (echo "Missing .env file. Copy .env.example to .env and fill in local values." && exit 1)
+dev: ## Start local Supabase and launch dev flavor (config/dev.json)
+	@if [ ! -f config/dev.json ] && [ ! -f .env ]; then \
+		echo "Missing config/dev.json. Copy config/env.example.json to config/dev.json and fill in local values."; exit 1; \
+	fi
+	@if [ ! -f config/dev.json ] && [ -f .env ]; then \
+		echo "Warning: using legacy .env. Migrate to config/dev.json (see config/env.example.json)."; \
+	fi
 	supabase start
-	flutter run --dart-define-from-file=.env
+	flutter run --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
 
-dev-ios: ## Run Flutter debug app on connected iOS device or simulator (.env required)
-	@test -f .env || (echo "Missing .env file. Copy .env.example to .env and fill in local values." && exit 1)
-	flutter run -d iphone --dart-define-from-file=.env
+dev-ios: ## Run dev flavor on connected iOS device or simulator
+	@if [ ! -f config/dev.json ] && [ ! -f .env ]; then \
+		echo "Missing config/dev.json. Copy config/env.example.json to config/dev.json and fill in local values."; exit 1; \
+	fi
+	@if [ ! -f config/dev.json ] && [ -f .env ]; then \
+		echo "Warning: using legacy .env. Migrate to config/dev.json (see config/env.example.json)."; \
+	fi
+	flutter run -d iphone --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
 
-dev-android: ## Run Flutter debug app on connected Android device or emulator (.env required)
-	@test -f .env || (echo "Missing .env file. Copy .env.example to .env and fill in local values." && exit 1)
-	flutter run -d android --dart-define-from-file=.env
+dev-android: ## Run dev flavor on connected Android device or emulator
+	@if [ ! -f config/dev.json ] && [ ! -f .env ]; then \
+		echo "Missing config/dev.json. Copy config/env.example.json to config/dev.json and fill in local values."; exit 1; \
+	fi
+	@if [ ! -f config/dev.json ] && [ -f .env ]; then \
+		echo "Warning: using legacy .env. Migrate to config/dev.json (see config/env.example.json)."; \
+	fi
+	flutter run -d android --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
+
+run-staging-ios: ## Run staging flavor on connected iOS device (config/staging.json required)
+	@test -f config/staging.json || (echo "Missing config/staging.json. Copy config/env.example.json to config/staging.json." && exit 1)
+	flutter run -d iphone --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
+
+run-staging-android: ## Run staging flavor on connected Android device (config/staging.json required)
+	@test -f config/staging.json || (echo "Missing config/staging.json. Copy config/env.example.json to config/staging.json." && exit 1)
+	flutter run -d android --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
 
 ios-clean: ## Clean Flutter build cache, DerivedData pods, and reinstall CocoaPods
 	flutter clean
@@ -47,8 +80,27 @@ ios-clean: ## Clean Flutter build cache, DerivedData pods, and reinstall CocoaPo
 	flutter pub get
 	cd ios && pod install --repo-update
 
-build-ios-dry: ## Build unsigned iOS debug app with placeholder defines
-	flutter build ios --debug --no-codesign $(DRY_RUN_DEFINES)
+build-ios-dev-dry: ## Build unsigned iOS dev flavor with placeholder defines
+	flutter build ios --debug --no-codesign --flavor dev -t lib/main_dev.dart $(DRY_RUN_DEV_DEFINES)
+
+build-ios-staging-dry: ## Build unsigned iOS staging flavor with placeholder defines
+	flutter build ios --debug --no-codesign --flavor staging -t lib/main_staging.dart $(DRY_RUN_STAGING_DEFINES)
+
+build-ios-prod-dry: ## Build unsigned iOS prod flavor with placeholder defines
+	flutter build ios --debug --no-codesign --flavor prod -t lib/main_prod.dart $(DRY_RUN_PROD_DEFINES)
+
+build-ios-dry: build-ios-dev-dry ## Alias for build-ios-dev-dry
+
+build-apk-dev-dry: ## Build Android debug APK for dev flavor with placeholder defines
+	flutter build apk --debug --flavor dev -t lib/main_dev.dart $(DRY_RUN_DEV_DEFINES)
+
+build-staging-ios: ## Build iOS staging release archive (config/staging.json required)
+	@test -f config/staging.json || (echo "Missing config/staging.json." && exit 1)
+	flutter build ipa --release --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
+
+build-staging-android: ## Build Android staging appbundle (config/staging.json required)
+	@test -f config/staging.json || (echo "Missing config/staging.json." && exit 1)
+	flutter build appbundle --release --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
 
 reset-db: ## Reset local Supabase database to baseline migrations + seed
 	supabase db reset

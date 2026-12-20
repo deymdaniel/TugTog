@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'dart:io';
 import 'dart:async';
+import 'dart:io';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/logging/app_logger.dart';
 
 class SupabaseService {
@@ -55,35 +55,17 @@ class SupabaseService {
     }
   }
 
-  /// Resolves the Supabase URL, checking for '--dart-define' / environment parameters first.
-  /// Falls back to local development URLs if no production environment variable is defined.
-  String get resolvedUrl {
-    const envUrl = String.fromEnvironment('SUPABASE_URL');
-    if (envUrl.isNotEmpty) {
-      return envUrl;
-    }
-    if (kIsWeb) {
-      return 'http://localhost:54321';
-    } else if (Platform.isAndroid) {
-      return 'http://10.0.2.2:54321'; // Android emulator gateway
-    } else {
-      // Fallback to local gateway for physical iOS/Mac devices
-      return 'http://127.0.0.1:54321';
-    }
-  }
+  /// Returns the validated Supabase URL from [EnvConfig].
+  String get resolvedUrl => EnvConfig.current.supabaseUrl;
 
-  /// Initializes the Supabase client.
-  /// Expects SUPABASE_ANON_KEY to be supplied at compile-time via --dart-define-from-file.
+  /// Initializes the Supabase client using validated [EnvConfig] values.
   Future<void> initialize() async {
-    const envAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    final config = EnvConfig.current;
 
-    if (envAnonKey.isEmpty) {
-      throw Exception(
-        'SUPABASE_ANON_KEY is missing. Pass it via --dart-define-from-file=.env or --dart-define-from-file=.env.production',
-      );
-    }
-
-    await Supabase.initialize(url: resolvedUrl, anonKey: envAnonKey);
+    await Supabase.initialize(
+      url: config.supabaseUrl,
+      anonKey: config.supabaseAnonKey,
+    );
 
     // Update last_seen_at when the app launches if a session exists
     if (client.auth.currentSession != null) {

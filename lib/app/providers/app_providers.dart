@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/logging/app_logger.dart';
 import 'package:tugtog/core/services/metadata_engine_service.dart';
 import 'package:tugtog/core/services/revenuecat_service.dart';
@@ -7,6 +8,8 @@ import 'package:tugtog/features/chat/data/chat_repository.dart';
 import 'package:tugtog/features/marketplace/data/feed_cache_service.dart';
 import 'package:tugtog/features/scanner/data/scan_drafts_service.dart';
 import 'package:tugtog/features/scanner/presentation/controllers/scan_queue_engine.dart';
+
+final envConfigProvider = Provider<EnvConfig>((ref) => EnvConfig.current);
 
 final supabaseServiceProvider = Provider<SupabaseService>(
   (ref) => SupabaseService.instance,

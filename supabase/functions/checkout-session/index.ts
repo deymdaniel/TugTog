@@ -402,8 +402,9 @@ serve(async (req) => {
       console.log("Using mock Xendit key: returning mock invoice.");
       checkoutUrl = `https://mock.xendit.co/checkout/mock_invoice_${order.id}`;
     } else {
-      const success_redirect_url = `tugtog://order-status?id=${order.id}&action=success`;
-      const failure_redirect_url = `tugtog://order-status?id=${order.id}&action=cancel`;
+      const deepLinkScheme = Deno.env.get("APP_DEEP_LINK_SCHEME") || "tugtog";
+      const success_redirect_url = `${deepLinkScheme}://order-status?id=${order.id}&action=success`;
+      const failure_redirect_url = `${deepLinkScheme}://order-status?id=${order.id}&action=cancel`;
       
       const payload = {
         external_id: order.id,

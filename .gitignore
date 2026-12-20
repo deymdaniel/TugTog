@@ -17,6 +17,10 @@ migrate_working_dir/
 !.env.example
 .env.*.local
 
+# Client flavor configs (only template is committed)
+config/*.json
+!config/env.example.json
+
 
 # IntelliJ related
 *.iml
@@ -49,7 +53,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-.env
 graphify-out/
 .superpowers/
 xcrun_calls.log

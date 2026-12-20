@@ -1,0 +1,3 @@
+APP_DISPLAY_NAME=TugTog
+APP_BUNDLE_ID=com.tugtog.tugtog
+APP_DEEP_LINK_SCHEME=tugtog

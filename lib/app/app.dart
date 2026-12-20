@@ -8,12 +8,16 @@ import 'package:flutter/material.dart';
 import 'package:tugtog/app/presentation/main_navigation_screen.dart';
 import 'package:tugtog/app/router/app_router.dart';
 import 'package:tugtog/app/theme/app_theme.dart';
+import 'package:tugtog/app/widgets/flavor_banner.dart';
+import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.envConfig});
+
+  final EnvConfig? envConfig;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -22,6 +26,8 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final _appLinks = AppLinks();
   StreamSubscription<Uri>? _linkSubscription;
+
+  EnvConfig get _env => widget.envConfig ?? EnvConfig.current;
 
   @override
   void initState() {
@@ -47,7 +53,7 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _handleDeepLink(Uri uri) {
-    if (uri.scheme == 'tugtog') {
+    if (uri.scheme == _env.deepLinkScheme) {
       final isOrderStatus =
           uri.host == 'order-status' ||
           uri.path == '/order-status' ||
@@ -71,13 +77,17 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: navigatorKey,
-      title: 'TugTog',
+      title: _env.appDisplayName,
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      builder: (context, child) => GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: child!,
+      builder: (context, child) => FlavorBanner(
+        environment: _env.environment,
+        child: GestureDetector(
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: child!,
+        ),
       ),
       home: const MainNavigationScreen(),
       onGenerateRoute: AppRouter.onGenerateRoute,

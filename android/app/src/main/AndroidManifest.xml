@@ -3,7 +3,7 @@
     <uses-feature android:name="android.hardware.camera" />
 
     <application
-        android:label="tugtog"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -31,7 +31,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="tugtog" />
+                <data android:scheme="${deepLinkScheme}" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

@@ -30,6 +30,30 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "env"
+
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "TugTog Dev")
+            manifestPlaceholders["deepLinkScheme"] = "tugtog-dev"
+        }
+        create("staging") {
+            dimension = "env"
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            resValue("string", "app_name", "TugTog Staging")
+            manifestPlaceholders["deepLinkScheme"] = "tugtog-staging"
+        }
+        create("prod") {
+            dimension = "env"
+            resValue("string", "app_name", "TugTog")
+            manifestPlaceholders["deepLinkScheme"] = "tugtog"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Wire release signingConfig to keystore in Phase 4/5.

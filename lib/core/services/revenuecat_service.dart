@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/logging/app_logger.dart';
 
@@ -13,17 +13,8 @@ class RevenueCatService {
   Future<void> initialize() async {
     if (_initialized) return;
 
-    // Load API keys from environment variables
-    const iosKey = String.fromEnvironment('REVENUECAT_API_KEY_IOS');
-    const androidKey = String.fromEnvironment('REVENUECAT_API_KEY_ANDROID');
-
-    String apiKey = '';
-    if (defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
-      apiKey = iosKey;
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      apiKey = androidKey;
-    }
+    // Load platform-specific API key from validated EnvConfig
+    final apiKey = EnvConfig.current.activeRevenueCatApiKey;
 
     if (apiKey.isEmpty) {
       AppLogger.warning(
