@@ -21,6 +21,13 @@ migrate_working_dir/
 config/*.json
 !config/env.example.json
 
+# Signing credentials & release symbols (never commit)
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
 
 # IntelliJ related
 *.iml

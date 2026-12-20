@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
+import { isLocalSandbox, timingSafeEqual } from "../_shared/security.ts";
 
 serve(async (req) => {
   try {
@@ -7,11 +8,20 @@ serve(async (req) => {
       return new Response("Method not allowed", { status: 405 });
     }
 
-    // Optional: Verification of token if configured
-    const authHeader = req.headers.get("Authorization");
-    const webhookToken = Deno.env.get("REVENUECAT_WEBHOOK_TOKEN");
-    if (webhookToken && authHeader !== `Bearer ${webhookToken}`) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const webhookToken = Deno.env.get("REVENUECAT_WEBHOOK_TOKEN") ?? "";
+    if (!webhookToken) {
+      console.error("[RevenueCat Webhook] REVENUECAT_WEBHOOK_TOKEN is not configured.");
+      return new Response(JSON.stringify({ error: "Webhook secret not configured" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (!timingSafeEqual(authHeader, `Bearer ${webhookToken}`)) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     const body = await req.json();
@@ -54,8 +64,8 @@ serve(async (req) => {
                   hasProEntitlement("seller_pro") || 
                   hasProEntitlement("pro_seller");
         }
-      } else {
-        // Fallback mapping based on event type if offline / secret key missing
+      } else if (isLocalSandbox(supabaseUrl)) {
+        // Fallback mapping based on event type strictly in local sandbox
         const isGrantEvent = [
           "INITIAL_PURCHASE",
           "RENEWAL",
@@ -78,6 +88,12 @@ serve(async (req) => {
             .single();
           isPro = profile?.role === "seller_pro" || profile?.role === "admin";
         }
+      } else {
+        console.error("[RevenueCat Webhook] REVENUECAT_SECRET_KEY missing in non-local environment.");
+        return new Response(
+          JSON.stringify({ error: "Subscription verification service unavailable" }),
+          { status: 503, headers: { "Content-Type": "application/json" } }
+        );
       }
 
       const expectedRole = isPro ? "seller_pro" : "user";

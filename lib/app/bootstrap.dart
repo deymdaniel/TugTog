@@ -51,6 +51,24 @@ Future<void> bootstrap({AppEnvironment? expectedEnvironment}) async {
       options.environment = config.environment.name;
       options.tracesSampleRate = kReleaseMode ? 0.2 : 0.0;
       options.sendDefaultPii = false;
+      options.beforeSend = (SentryEvent event, Hint hint) {
+        final rawFormatted = event.message?.formatted;
+        if (rawFormatted != null) {
+          event.message = SentryMessage(
+            AppLogger.redactSensitive(rawFormatted),
+          );
+        }
+        final user = event.user;
+        if (user != null) {
+          event.user = SentryUser(
+            id: user.id,
+            username: user.username,
+            data: user.data,
+            geo: user.geo,
+          );
+        }
+        return event;
+      };
     }, appRunner: () => _bootstrapServicesAndRun(config));
   } else {
     await _bootstrapServicesAndRun(config);

@@ -230,9 +230,20 @@ The Flutter app must ALWAYS work with the current production database schema AND
 
 3. **Never remove calls to existing Edge Functions** until the function has been confirmed unused for 30+ days.
 
-### Minimum Version Enforcement (Future)
+### Minimum Version Enforcement
 
-When implemented, a `app_config` table or remote config should store the minimum required app version. The app checks this on launch and forces an update if the user's version is too old. This allows safe deprecation of old API contracts.
+Implemented via `public.app_config` (read-only RLS for clients; `service_role`/admin-only writes) and enforced at app startup by `AppVersionService` + `ForceUpdateGate` (`lib/app/widgets/force_update_gate.dart`). It fails open on transient offline errors so users without connectivity are never locked out.
+
+To enforce a minimum version or enable maintenance mode after a breaking fix:
+
+```sql
+UPDATE public.app_config
+SET min_supported_version = '1.2.0',
+    force_update_message = 'Please update TugTog to continue safely.',
+    store_url = 'https://apps.apple.com/app/id<APP_ID>',
+    updated_at = now()
+WHERE platform = 'ios';
+```
 
 ---
 

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.44.0";
+import { isLocalSandbox, timingSafeEqual } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,12 +43,7 @@ serve(async (req) => {
 
     // Check if it's the local mock signature first
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-    const isLocalSandbox = supabaseUrl.includes("localhost") || 
-                           supabaseUrl.includes("127.0.0.1") || 
-                           supabaseUrl.includes("kong") || 
-                           supabaseUrl.includes("Daniels-MacBook-Air.local");
-    
-    if (isLocalSandbox && signatureHeader === "mock_signature_for_local_testing") {
+    if (isLocalSandbox(supabaseUrl) && signatureHeader === "mock_signature_for_local_testing") {
       isSignatureValid = true;
     } else {
       // Calculate HMAC-SHA256 of bodyStr using apiSecret
@@ -62,7 +58,7 @@ serve(async (req) => {
       const signatureBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(bodyStr));
       const calculatedHex = buf2hex(signatureBuffer);
 
-      if (signatureHeader === calculatedHex) {
+      if (timingSafeEqual(signatureHeader, calculatedHex)) {
         isSignatureValid = true;
       }
     }

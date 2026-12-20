@@ -96,11 +96,11 @@ build-apk-dev-dry: ## Build Android debug APK for dev flavor with placeholder de
 
 build-staging-ios: ## Build iOS staging release archive (config/staging.json required)
 	@test -f config/staging.json || (echo "Missing config/staging.json." && exit 1)
-	flutter build ipa --release --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
+	flutter build ipa --release --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json --obfuscate --split-debug-info=build/symbols/ios-staging
 
 build-staging-android: ## Build Android staging appbundle (config/staging.json required)
 	@test -f config/staging.json || (echo "Missing config/staging.json." && exit 1)
-	flutter build appbundle --release --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
+	flutter build appbundle --release --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json --obfuscate --split-debug-info=build/symbols/android-staging
 
 reset-db: ## Reset local Supabase database to baseline migrations + seed
 	supabase db reset

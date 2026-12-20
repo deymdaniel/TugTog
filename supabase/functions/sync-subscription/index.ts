@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
+import { isLocalSandbox } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,10 +41,21 @@ serve(async (req) => {
 
     let isPro = false;
 
-    if (rcSecretKey === "rc_api_mock_secret_key" || !rcSecretKey) {
-      // Local Dev Bypass Mode
-      console.log(`[Dev Sync] Bypassing RevenueCat check for ${userId}. Setting as Pro.`);
-      isPro = true;
+    if (!rcSecretKey || rcSecretKey === "rc_api_mock_secret_key") {
+      if (isLocalSandbox(supabaseUrl) && rcSecretKey === "rc_api_mock_secret_key") {
+        // Local Dev Sandbox Mode ONLY
+        console.log(`[Dev Sync] Bypassing RevenueCat check for ${userId}. Setting as Pro.`);
+        isPro = true;
+      } else {
+        console.error("[sync-subscription] REVENUECAT_SECRET_KEY is not configured in non-local environment.");
+        return new Response(
+          JSON.stringify({ error: "Subscription verification service unavailable" }),
+          {
+            status: 503,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
     } else {
       // Real API Call
       const response = await fetch(`https://api.revenuecat.com/v1/subscribers/${userId}`, {

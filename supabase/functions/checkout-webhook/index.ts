@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0";
+import { isLocalSandbox, timingSafeEqual } from "../_shared/security.ts";
 
 // Webhooks are server-to-server and do not require CORS headers.
 
@@ -30,7 +31,10 @@ serve(async (req) => {
       });
     }
 
-    if (callbackToken !== xenditWebhookToken && xenditWebhookToken !== "mock_xendit_webhook_token") {
+    const isMockAllowed =
+      isLocalSandbox(supabaseUrl) &&
+      xenditWebhookToken === "mock_xendit_webhook_token";
+    if (!isMockAllowed && !timingSafeEqual(callbackToken, xenditWebhookToken)) {
       console.error("Webhook token verification failed");
       return new Response(JSON.stringify({ error: "Invalid webhook token" }), {
         status: 401,

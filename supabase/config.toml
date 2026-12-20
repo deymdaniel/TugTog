@@ -477,3 +477,15 @@ entrypoint = "./functions/discogs-fallback/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/discogs-fallback/*.html" ]
+
+# Verifies Supabase user JWT internally via supabase.auth.getUser(token)
+[functions.sync-subscription]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/sync-subscription/index.ts"
+
+# Verifies REVENUECAT_WEBHOOK_TOKEN Bearer secret internally via constant-time comparison
+[functions.revenuecat-webhook]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/revenuecat-webhook/index.ts"

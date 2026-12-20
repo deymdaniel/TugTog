@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/logging/app_logger.dart';
+import 'package:tugtog/core/storage/secure_auth_storage.dart';
 
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -62,9 +63,16 @@ class SupabaseService {
   Future<void> initialize() async {
     final config = EnvConfig.current;
 
+    final sessionKey = 'tugtog_${config.environment.name}_supabase_session';
     await Supabase.initialize(
       url: config.supabaseUrl,
       anonKey: config.supabaseAnonKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: SecureLocalStorage(persistSessionKey: sessionKey),
+        pkceAsyncStorage: SecureGotrueAsyncStorage(
+          keyPrefix: 'tugtog_${config.environment.name}_pkce_',
+        ),
+      ),
     );
 
     // Update last_seen_at when the app launches if a session exists

@@ -9,6 +9,7 @@ import 'package:tugtog/app/presentation/main_navigation_screen.dart';
 import 'package:tugtog/app/router/app_router.dart';
 import 'package:tugtog/app/theme/app_theme.dart';
 import 'package:tugtog/app/widgets/flavor_banner.dart';
+import 'package:tugtog/app/widgets/force_update_gate.dart';
 import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 
@@ -89,7 +90,7 @@ class _MyAppState extends State<MyApp> {
           child: child!,
         ),
       ),
-      home: const MainNavigationScreen(),
+      home: const ForceUpdateGate(child: MainNavigationScreen()),
       onGenerateRoute: AppRouter.onGenerateRoute,
     );
   }

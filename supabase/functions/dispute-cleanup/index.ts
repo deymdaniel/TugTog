@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.44.0";
+import { timingSafeEqual } from "../_shared/security.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,16 +14,25 @@ serve(async (req) => {
   }
 
   try {
-    // Only allow service role invocation (like from pg_cron or authorized cron runner)
-    const authHeader = req.headers.get('authorization') || '';
-    if (!authHeader.includes(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')) {
-      // In a real prod environment we'd secure this tighter or use pg_net with internal routing.
-      // But we will allow it if service_role is provided.
+    // Only allow service role invocation (pg_cron or authorized cron runner)
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    if (!serviceRoleKey) {
+      return new Response(JSON.stringify({ error: "Service role key not configured" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500,
+      });
+    }
+    const authHeader = req.headers.get('authorization') ?? '';
+    if (!timingSafeEqual(authHeader, `Bearer ${serviceRoleKey}`)) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 401,
+      });
     }
 
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      serviceRoleKey
     );
 
     // 1. Find resolved disputes older than 7 days that still have a video URL

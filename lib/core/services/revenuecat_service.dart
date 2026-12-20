@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
@@ -24,7 +25,9 @@ class RevenueCatService {
     }
 
     try {
-      await Purchases.setLogLevel(LogLevel.debug);
+      await Purchases.setLogLevel(
+        kReleaseMode ? LogLevel.warn : LogLevel.debug,
+      );
 
       final userId = SupabaseService.instance.client.auth.currentUser?.id;
 
@@ -121,7 +124,7 @@ class RevenueCatService {
   Future<bool> purchaseProPackage(bool isYearly) async {
     if (!_initialized) {
       throw Exception(
-        'RevenueCat is not initialized. Please configure keys or upgrade manually in Supabase Studio.',
+        'Subscriptions are temporarily unavailable. Please try again later.',
       );
     }
 
