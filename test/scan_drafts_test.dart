@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:tugtog/services/scan_drafts_service.dart';
+import 'package:tugtog/features/scanner/data/scan_drafts_service.dart';
 
 void main() {
   setUpAll(() async {

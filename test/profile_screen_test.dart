@@ -2,8 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/screens/profile_screen.dart';
-import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/features/profile/presentation/screens/profile_screen.dart';
+import 'package:tugtog/core/services/supabase_service.dart';
 
 class MockGotrueAsyncStorage extends GotrueAsyncStorage {
   const MockGotrueAsyncStorage();

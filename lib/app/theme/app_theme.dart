@@ -1,0 +1,220 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:tugtog/core/theme/app_colors.dart';
+
+class AppTheme {
+  static const double borderWidth = 0.0;
+  static const double borderRadius = 20.0;
+
+  static OutlineInputBorder _buildInputBorder(Color color) {
+    return OutlineInputBorder(
+      borderRadius: BorderRadius.circular(borderRadius),
+      borderSide: BorderSide.none,
+    );
+  }
+
+  static ThemeData get lightTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      primaryColor: AppColors.primary,
+      scaffoldBackgroundColor: AppColors.background,
+      colorScheme: const ColorScheme.light(
+        primary: AppColors.primary,
+        onPrimary: AppColors.onPrimary,
+        secondary: AppColors.secondary,
+        tertiary: AppColors.accent,
+        onTertiary: AppColors.onAccent,
+        surface: AppColors.surface,
+        onSurface: AppColors.foreground,
+        error: AppColors.error,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppColors.foreground,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      buttonTheme: const ButtonThemeData(
+        buttonColor: AppColors.primary,
+        textTheme: ButtonTextTheme.primary,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.onPrimary,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.foreground,
+          side: const BorderSide(color: AppColors.muted, width: 1.0),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
+        labelStyle: const TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(color: AppColors.textSecondary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
+        border: _buildInputBorder(AppColors.border),
+        enabledBorder: _buildInputBorder(AppColors.border),
+        focusedBorder: _buildInputBorder(AppColors.border),
+        errorBorder: _buildInputBorder(AppColors.error),
+        focusedErrorBorder: _buildInputBorder(AppColors.error),
+      ),
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w800,
+          fontSize: 32,
+        ),
+        headlineMedium: TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w700,
+          fontSize: 24,
+        ),
+        titleLarge: TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w700,
+          fontSize: 20,
+        ),
+        bodyLarge: TextStyle(
+          color: AppColors.foreground,
+          fontSize: 16,
+          height: 1.4,
+        ),
+        bodyMedium: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+          height: 1.4,
+        ),
+      ),
+    );
+  }
+
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      primaryColor: AppColors.darkPrimary,
+      scaffoldBackgroundColor: AppColors.darkBackground,
+      colorScheme: const ColorScheme.dark(
+        primary: AppColors.darkPrimary,
+        onPrimary: AppColors.darkOnPrimary,
+        secondary: AppColors.darkSecondary,
+        tertiary: AppColors.darkAccent,
+        onTertiary: Colors.white,
+        surface: AppColors.darkSurface,
+        onSurface: AppColors.darkForeground,
+        error: AppColors.error,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.darkSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: AppColors.darkForeground,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.darkPrimary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.darkForeground,
+          side: const BorderSide(
+            color: AppColors.darkTextSecondary,
+            width: 1.0,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.darkSurface,
+        labelStyle: const TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(color: AppColors.darkTextSecondary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
+        border: _buildInputBorder(AppColors.darkBorder),
+        enabledBorder: _buildInputBorder(AppColors.darkBorder),
+        focusedBorder: _buildInputBorder(AppColors.darkBorder),
+        errorBorder: _buildInputBorder(AppColors.error),
+        focusedErrorBorder: _buildInputBorder(AppColors.error),
+      ),
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w800,
+          fontSize: 32,
+        ),
+        headlineMedium: TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w700,
+          fontSize: 24,
+        ),
+        titleLarge: TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w700,
+          fontSize: 20,
+        ),
+        bodyLarge: TextStyle(
+          color: AppColors.darkForeground,
+          fontSize: 16,
+          height: 1.4,
+        ),
+        bodyMedium: TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: 14,
+          height: 1.4,
+        ),
+      ),
+    );
+  }
+}

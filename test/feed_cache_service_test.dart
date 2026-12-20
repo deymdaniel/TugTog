@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:tugtog/services/feed_cache_service.dart';
+import 'package:tugtog/features/marketplace/data/feed_cache_service.dart';
 
 void main() {
   group('FeedCacheService Tests', () {

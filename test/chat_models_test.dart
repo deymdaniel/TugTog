@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/models/chat_room.dart';
-import 'package:tugtog/models/chat_message.dart';
+import 'package:tugtog/features/chat/domain/chat_room.dart';
+import 'package:tugtog/features/chat/domain/chat_message.dart';
 
 void main() {
   test('ChatRoom serializes from JSON correctly', () {

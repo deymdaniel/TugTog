@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/services/supabase_service.dart';
+import 'package:tugtog/core/services/supabase_service.dart';
 
 void main() {
   test(

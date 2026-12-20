@@ -1,8 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/main.dart';
-import 'package:tugtog/screens/order_status_screen.dart';
-import 'package:tugtog/screens/favorites_screen.dart';
+import 'package:tugtog/app/app.dart';
+import 'package:tugtog/features/orders/presentation/screens/order_status_screen.dart';
+import 'package:tugtog/features/marketplace/presentation/screens/favorites_screen.dart';
 
 class MockGotrueAsyncStorage extends GotrueAsyncStorage {
   const MockGotrueAsyncStorage();
@@ -29,7 +30,7 @@ void main() {
   testWidgets('MaterialApp resolves /order-status route correctly', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
     await tester.pump();
 
     // Trigger navigation using the navigatorKey
@@ -51,7 +52,7 @@ void main() {
   testWidgets('MaterialApp resolves /likes route correctly', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
     await tester.pump();
 
     // Trigger navigation using the navigatorKey

@@ -2,10 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/models/chat_room.dart';
-import 'package:tugtog/models/chat_message.dart';
-import 'package:tugtog/screens/chat_room_screen.dart';
-import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/features/chat/domain/chat_room.dart';
+import 'package:tugtog/features/chat/domain/chat_message.dart';
+import 'package:tugtog/features/chat/presentation/screens/chat_room_screen.dart';
+import 'package:tugtog/app/theme/app_theme.dart';
 
 class MockGotrueAsyncStorage extends GotrueAsyncStorage {
   const MockGotrueAsyncStorage();

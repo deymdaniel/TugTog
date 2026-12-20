@@ -1,25 +1,21 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart'
-    show PlatformDispatcher, kDebugMode, kIsWeb, kReleaseMode;
-import 'package:marionette_flutter/marionette_flutter.dart';
+    show PlatformDispatcher, kDebugMode, kReleaseMode;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:app_links/app_links.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:marionette_flutter/marionette_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-import 'package:tugtog/services/supabase_service.dart';
-import 'package:tugtog/services/metadata_engine_service.dart';
-import 'package:tugtog/services/revenuecat_service.dart';
-import 'package:tugtog/services/scan_drafts_service.dart';
-import 'package:tugtog/theme/app_theme.dart';
-import 'package:tugtog/screens/main_navigation_screen.dart';
-import 'package:tugtog/screens/order_status_screen.dart';
-import 'package:tugtog/screens/favorites_screen.dart';
-import 'package:tugtog/utils/app_logger.dart';
-
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+import 'package:tugtog/app/app.dart';
+import 'package:tugtog/app/providers/app_providers.dart';
+import 'package:tugtog/core/logging/app_logger.dart';
+import 'package:tugtog/core/services/metadata_engine_service.dart';
+import 'package:tugtog/core/services/revenuecat_service.dart';
+import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/features/scanner/data/scan_drafts_service.dart';
 
 Future<void> main() async {
   const sentryDsn = String.fromEnvironment('SENTRY_DSN');
@@ -110,98 +106,7 @@ Future<void> _bootstrapServicesAndRun() async {
     AppLogger.error('Error pre-caching SVGs', error: e, stackTrace: st);
   }
 
-  runApp(const MyApp());
-}
-
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> {
-  final _appLinks = AppLinks();
-  StreamSubscription<Uri>? _linkSubscription;
-
-  @override
-  void initState() {
-    super.initState();
-    if (kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST')) {
-      _initDeepLinks();
-    }
-  }
-
-  @override
-  void dispose() {
-    _linkSubscription?.cancel();
-    super.dispose();
-  }
-
-  void _initDeepLinks() {
-    // Handle incoming links when app is running (Warm resume)
-    _linkSubscription = _appLinks.uriLinkStream.listen((uri) {
-      _handleDeepLink(uri);
-    });
-
-    // Handle initial link when app is launched from cold state
-    _appLinks.getInitialLink().then((uri) {
-      if (uri != null) {
-        _handleDeepLink(uri);
-      }
-    });
-  }
-
-  void _handleDeepLink(Uri uri) {
-    if (uri.scheme == 'tugtog') {
-      final isOrderStatus =
-          uri.host == 'order-status' ||
-          uri.path == '/order-status' ||
-          uri.path == 'order-status';
-      if (isOrderStatus) {
-        final orderId = uri.queryParameters['id'];
-        if (orderId != null && orderId.isNotEmpty) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            navigatorKey.currentState?.pushNamedAndRemoveUntil(
-              '/order-status',
-              (route) => route.isFirst,
-              arguments: orderId,
-            );
-          });
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      title: 'TugTog',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // Adapt to OS configuration
-      builder: (context, child) => GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: child!,
-      ),
-      home: const MainNavigationScreen(),
-      onGenerateRoute: (settings) {
-        if (settings.name == '/order-status') {
-          final orderId = (settings.arguments is String)
-              ? settings.arguments as String
-              : '';
-          return MaterialPageRoute(
-            builder: (context) => OrderStatusScreen(orderId: orderId),
-          );
-        }
-        if (settings.name == '/likes') {
-          return MaterialPageRoute(
-            builder: (context) => const FavoritesScreen(),
-          );
-        }
-        return null;
-      },
-    );
-  }
+  runApp(
+    ProviderScope(observers: [AppProviderObserver()], child: const MyApp()),
+  );
 }

@@ -5,9 +5,10 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/main.dart';
+import 'package:tugtog/app/app.dart';
 
 class MockGotrueAsyncStorage extends GotrueAsyncStorage {
   const MockGotrueAsyncStorage();
@@ -35,7 +36,7 @@ void main() {
     'App starts with MainNavigationScreen and displays discover title',
     (WidgetTester tester) async {
       // Build our app and trigger a frame.
-      await tester.pumpWidget(const MyApp());
+      await tester.pumpWidget(const ProviderScope(child: MyApp()));
 
       // Verify that the discover header is present.
       expect(find.text('Browse'), findsOneWidget);
@@ -45,7 +46,7 @@ void main() {
   testWidgets('MainNavigationScreen switches tabs instantly on tap', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const ProviderScope(child: MyApp()));
     await tester.pump();
 
     // Initially we should see 'Browse' (MarketplaceFeedScreen header)

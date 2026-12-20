@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/screens/watchlist_screen.dart';
+import 'package:tugtog/features/explore/presentation/screens/watchlist_screen.dart';
 
 class MockGotrueAsyncStorage extends GotrueAsyncStorage {
   const MockGotrueAsyncStorage();

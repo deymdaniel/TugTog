@@ -1,8 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/screens/chat_inbox_screen.dart';
-import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/features/chat/presentation/screens/chat_inbox_screen.dart';
+import 'package:tugtog/app/theme/app_theme.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 

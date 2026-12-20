@@ -1,8 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/screens/settings_screen.dart';
-import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/features/profile/presentation/screens/settings_screen.dart';
+import 'package:tugtog/app/theme/app_theme.dart';
 
 void main() {
   testWidgets(

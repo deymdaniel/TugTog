@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/utils/device_performance.dart';
+import 'package:tugtog/core/utils/device_performance.dart';
 
 void main() {
   group('DevicePerformance Tests', () {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/models/scan_defaults.dart';
-import 'package:tugtog/models/scan_queue_item.dart';
-import 'package:tugtog/services/scan_queue_engine.dart';
+import 'package:tugtog/features/scanner/domain/scan_defaults.dart';
+import 'package:tugtog/features/scanner/domain/scan_queue_item.dart';
+import 'package:tugtog/features/scanner/presentation/controllers/scan_queue_engine.dart';
 
 class MockMetadataService {
   Future<Map<String, dynamic>?> searchRelease(String barcode) async {

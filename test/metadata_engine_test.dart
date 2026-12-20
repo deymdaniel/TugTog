@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/services/metadata_engine_service.dart';
+import 'package:tugtog/core/services/metadata_engine_service.dart';
 
 void main() {
   group('Barcode Checksum Validation Tests', () {

@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:tugtog/screens/scan_listing_screen.dart';
+import 'package:tugtog/features/scanner/presentation/screens/scan_listing_screen.dart';
 
 void main() {
   testWidgets(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tugtog/models/scan_defaults.dart';
+import 'package:tugtog/features/scanner/domain/scan_defaults.dart';
 
 void main() {
   group('ScanDefaults Multi-Copy Config Tests', () {
