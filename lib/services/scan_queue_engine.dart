@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/models/scan_queue_item.dart';
 import 'package:tugtog/services/scan_drafts_service.dart';
+import 'package:tugtog/utils/app_logger.dart';
 
 /// Deep module encapsulating scanner queue state, barcode debouncing,
 /// multi-copy auto-grouping/splitting, batch mutations, and transparent
@@ -76,7 +77,7 @@ class ScanQueueEngine extends ChangeNotifier {
   Future<bool> handleBarcodeScanned(
     String barcode, {
     ScanDefaults? overrideDefaults,
-    Function(String barcode)? customMetadataFetcher,
+    void Function(String barcode)? customMetadataFetcher,
   }) async {
     final now = DateTime.now();
     final lastTime = _lastScannedTimes[barcode];
@@ -86,18 +87,22 @@ class ScanQueueEngine extends ChangeNotifier {
     _lastScannedTimes[barcode] = now;
 
     final currentDefaults = overrideDefaults ?? _defaults;
-    final defaultPrice = currentDefaults.price != null ? double.tryParse(currentDefaults.price!) : null;
+    final defaultPrice = currentDefaults.price != null
+        ? double.tryParse(currentDefaults.price!)
+        : null;
     final conditionGrade = currentDefaults.condition ?? 'VG+';
     final isPlayTested = currentDefaults.gradingMethod == 'Play-Tested';
-    final mediaType = 'Vinyl';
+    const mediaType = 'Vinyl';
 
     // 1. Multi-copy auto-grouping check: matching barcode & default attributes
-    final index = _queuedItems.indexWhere((item) =>
-        item.barcode == barcode &&
-        item.mediaType == mediaType &&
-        item.conditionGrade == conditionGrade &&
-        item.isPlayTested == isPlayTested &&
-        item.price == defaultPrice);
+    final index = _queuedItems.indexWhere(
+      (item) =>
+          item.barcode == barcode &&
+          item.mediaType == mediaType &&
+          item.conditionGrade == conditionGrade &&
+          item.isPlayTested == isPlayTested &&
+          item.price == defaultPrice,
+    );
 
     if (index != -1) {
       // Instant O(1) duplicate quantity increment without network call
@@ -128,8 +133,12 @@ class ScanQueueEngine extends ChangeNotifier {
     if (customMetadataFetcher != null) {
       try {
         customMetadataFetcher(barcode);
-      } catch (e) {
-        debugPrint('Custom metadata fetcher error: $e');
+      } catch (e, st) {
+        AppLogger.error(
+          'Custom metadata fetcher error',
+          error: e,
+          stackTrace: st,
+        );
       }
     }
 
@@ -247,12 +256,16 @@ class ScanQueueEngine extends ChangeNotifier {
 
     for (int i = 0; i < _queuedItems.length; i++) {
       if (_selectedItemIds.contains(_queuedItems[i].id)) {
-        _queuedItems[i] = _queuedItems[i].copyWith(conditionGrade: conditionGrade);
+        _queuedItems[i] = _queuedItems[i].copyWith(
+          conditionGrade: conditionGrade,
+        );
       }
     }
     for (int i = 0; i < _manualItems.length; i++) {
       if (_selectedItemIds.contains(_manualItems[i].id)) {
-        _manualItems[i] = _manualItems[i].copyWith(conditionGrade: conditionGrade);
+        _manualItems[i] = _manualItems[i].copyWith(
+          conditionGrade: conditionGrade,
+        );
       }
     }
     _scheduleAutoSave();
@@ -300,7 +313,11 @@ class ScanQueueEngine extends ChangeNotifier {
     final manualMaps = _manualItems.map((e) => e.toMap()).toList();
 
     if (_activeDraftId != null) {
-      await ScanDraftsService.instance.updateDraft(_activeDraftId!, queuedMaps, manualMaps);
+      await ScanDraftsService.instance.updateDraft(
+        _activeDraftId!,
+        queuedMaps,
+        manualMaps,
+      );
     } else {
       await ScanDraftsService.instance.saveDraft(name, queuedMaps, manualMaps);
     }

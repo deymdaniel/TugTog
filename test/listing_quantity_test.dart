@@ -27,7 +27,7 @@ void main() {
           'quantity': 1,
           'does_skip': false,
           'notes': 'Notes 2',
-        }
+        },
       ];
 
       // Simulate the expansion logic we added in _publishAll
@@ -109,7 +109,10 @@ void main() {
       ];
 
       int sumQuantities(List<Map<String, dynamic>> list) {
-        return list.fold<int>(0, (sum, item) => sum + (item['quantity'] as int? ?? 1));
+        return list.fold<int>(
+          0,
+          (sum, item) => sum + (item['quantity'] as int? ?? 1),
+        );
       }
 
       final total = sumQuantities(queuedItems) + sumQuantities(manualItems);

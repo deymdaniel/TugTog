@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
 import 'package:camera/camera.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/screens/in_app_camera_screen.dart';
@@ -13,13 +14,14 @@ import 'package:tugtog/services/metadata_engine_service.dart';
 import 'package:tugtog/services/scan_drafts_service.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
+import 'package:tugtog/utils/app_logger.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/widgets/batch_action_bar.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/queue_item_card.dart';
 import 'package:tugtog/widgets/scan_defaults_configurator.dart';
-import 'listing_form_screen.dart';
+import 'package:tugtog/screens/listing_form_screen.dart';
 
 class ScanListingScreen extends StatefulWidget {
   const ScanListingScreen({super.key});
@@ -27,7 +29,10 @@ class ScanListingScreen extends StatefulWidget {
   @override
   State<ScanListingScreen> createState() => _ScanListingScreenState();
 
-  static Widget buildDraftPreviewCollage(List<Map<String, dynamic>> items, bool isDark) {
+  static Widget buildDraftPreviewCollage(
+    List<Map<String, dynamic>> items,
+    bool isDark,
+  ) {
     final List<Widget> cellImages = [];
     for (final item in items.take(4)) {
       final customImages = item['custom_images'] as List?;
@@ -39,20 +44,50 @@ class ScanListingScreen extends StatefulWidget {
       if (customImages != null && customImages.isNotEmpty) {
         final path = customImages.first as String;
         img = path.startsWith('http')
-            ? Image.network(path, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100)
-            : Image.file(File(path), fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100);
+            ? Image.network(
+                path,
+                headers: SupabaseService.instance.authHeaders,
+                fit: BoxFit.cover,
+                cacheWidth: 100,
+                cacheHeight: 100,
+              )
+            : Image.file(
+                File(path),
+                fit: BoxFit.cover,
+                cacheWidth: 100,
+                cacheHeight: 100,
+              );
       } else if (customImage != null) {
         img = customImage.startsWith('http')
-            ? Image.network(customImage, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100)
-            : Image.file(File(customImage), fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100);
+            ? Image.network(
+                customImage,
+                headers: SupabaseService.instance.authHeaders,
+                fit: BoxFit.cover,
+                cacheWidth: 100,
+                cacheHeight: 100,
+              )
+            : Image.file(
+                File(customImage),
+                fit: BoxFit.cover,
+                cacheWidth: 100,
+                cacheHeight: 100,
+              );
       } else if (coverUrl != null && coverUrl.isNotEmpty) {
-        img = Image.network(coverUrl, headers: SupabaseService.instance.authHeaders, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100);
+        img = Image.network(
+          coverUrl,
+          headers: SupabaseService.instance.authHeaders,
+          fit: BoxFit.cover,
+          cacheWidth: 100,
+          cacheHeight: 100,
+        );
       } else {
         img = Container(
           color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
           child: Center(
             child: Icon(
-              item['media_type'] == 'Vinyl' ? LucideIcons.disc : LucideIcons.music,
+              item['media_type'] == 'Vinyl'
+                  ? LucideIcons.disc
+                  : LucideIcons.music,
               size: items.length > 1 ? 10 : 20,
               color: isDark ? Colors.white30 : Colors.black26,
             ),
@@ -60,9 +95,7 @@ class ScanListingScreen extends StatefulWidget {
         );
       }
 
-      cellImages.add(
-        SizedBox.expand(child: img),
-      );
+      cellImages.add(SizedBox.expand(child: img));
     }
 
     if (cellImages.isEmpty) {
@@ -70,7 +103,9 @@ class ScanListingScreen extends StatefulWidget {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(
@@ -138,20 +173,25 @@ class ScanListingScreen extends StatefulWidget {
       width: 48,
       height: 48,
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.black.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: grid,
-      ),
+      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: grid),
     );
   }
 }
 
-class _ScanListingScreenState extends State<ScanListingScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _ScanListingScreenState extends State<ScanListingScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final MobileScannerController _scannerController = MobileScannerController(
-    formats: const [BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA, BarcodeFormat.upcE],
+    formats: const [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+    ],
     detectionSpeed: DetectionSpeed.normal,
     detectionTimeoutMs: 250,
     cameraResolution: const Size(1280, 720),
@@ -183,8 +223,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       _isScannerRunning = true;
       _startLaser();
       await _scannerController.start();
-    } catch (e) {
-      debugPrint('Error starting scanner: $e');
+    } catch (e, st) {
+      AppLogger.error('Error starting scanner', error: e, stackTrace: st);
     }
   }
 
@@ -194,8 +234,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       _isScannerRunning = false;
       _stopLaser();
       await _scannerController.stop();
-    } catch (e) {
-      debugPrint('Error stopping scanner: $e');
+    } catch (e, st) {
+      AppLogger.error('Error stopping scanner', error: e, stackTrace: st);
     }
   }
 
@@ -224,11 +264,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   int get totalItems => _queuedItems.length + _manualItems.length;
 
-  int get totalQueuedQuantity =>
-      _queuedItems.fold<int>(0, (sum, item) => sum + (item['quantity'] as int? ?? 1));
+  int get totalQueuedQuantity => _queuedItems.fold<int>(
+    0,
+    (sum, item) => sum + (item['quantity'] as int? ?? 1),
+  );
 
-  int get totalManualQuantity =>
-      _manualItems.fold<int>(0, (sum, item) => sum + (item['quantity'] as int? ?? 1));
+  int get totalManualQuantity => _manualItems.fold<int>(
+    0,
+    (sum, item) => sum + (item['quantity'] as int? ?? 1),
+  );
 
   int get totalQuantity => totalQueuedQuantity + totalManualQuantity;
 
@@ -260,19 +304,29 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
     // Crash recovery check: if session exists, migrate it to drafts immediately
     final active = ScanDraftsService.instance.loadActiveSession();
-    final activeQueued = (active['queuedItems'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    final activeManual = (active['manualItems'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final activeQueued =
+        (active['queuedItems'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final activeManual =
+        (active['manualItems'] as List?)?.cast<Map<String, dynamic>>() ?? [];
     final activeDraftId = active['activeDraftId'] as String?;
-    
+
     if (activeQueued.isNotEmpty || activeManual.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (activeDraftId != null) {
           // Unsaved changes to a previously loaded draft
-          await ScanDraftsService.instance.updateDraft(activeDraftId, activeQueued, activeManual);
+          await ScanDraftsService.instance.updateDraft(
+            activeDraftId,
+            activeQueued,
+            activeManual,
+          );
         } else {
           // Completely new unsaved session -> generate sequential name and save
           final nextName = _generateNextDraftName();
-          await ScanDraftsService.instance.saveDraft(nextName, activeQueued, activeManual);
+          await ScanDraftsService.instance.saveDraft(
+            nextName,
+            activeQueued,
+            activeManual,
+          );
         }
         await ScanDraftsService.instance.clearActiveSession();
       });
@@ -313,21 +367,24 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             .single();
         if (mounted) {
           setState(() {
-            _isPro = profile['role'] == 'seller_pro' || profile['role'] == 'admin';
+            _isPro =
+                profile['role'] == 'seller_pro' || profile['role'] == 'admin';
           });
         }
       }
-    } catch (e) {
-      debugPrint('Error checking pro status: $e');
+    } catch (e, st) {
+      AppLogger.error('Error checking pro status', error: e, stackTrace: st);
     }
   }
 
   Future<void> _showPaywall() async {
     HapticFeedback.heavyImpact();
     _stopScanner();
-    final result = await Navigator.push(
+    final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (context) => const PremiumPaywallScreen()),
+      MaterialPageRoute<bool>(
+        builder: (context) => const PremiumPaywallScreen(),
+      ),
     );
     if (result == true) {
       _checkProStatus();
@@ -337,10 +394,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       _stopScanner();
     } else if (state == AppLifecycleState.resumed) {
-      if (_sheetController.isAttached && _sheetController.size <= 0.55 && !_isScannerPaused) {
+      if (_sheetController.isAttached &&
+          _sheetController.size <= 0.55 &&
+          !_isScannerPaused) {
         _startScanner();
       }
     }
@@ -394,12 +454,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
       // Combine tags from Discogs and ScanDefaults (defaults prioritized first)
       List<dynamic> combinedTags = [];
-      
+
       if (_scanDefaults?.tags != null) {
         combinedTags.addAll(_scanDefaults!.tags!);
       }
-      
-      if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
+
+      if (response.data!['results'] != null &&
+          (response.data!['results'] as List).isNotEmpty) {
         final result = response.data!['results'][0];
         if (result['genre'] != null) {
           combinedTags.addAll(result['genre'] as List);
@@ -408,17 +469,20 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           combinedTags.addAll(result['style'] as List);
         }
       }
-      
+
       var finalTags = SupabaseService.instance.normalizeGenres(combinedTags);
       if (finalTags.length > 8) {
         finalTags = finalTags.sublist(0, 8);
       }
 
       String mediaType = 'Vinyl';
-      if (response.data!['results'] != null && (response.data!['results'] as List).isNotEmpty) {
+      if (response.data!['results'] != null &&
+          (response.data!['results'] as List).isNotEmpty) {
         final result = response.data!['results'][0];
         if (result['format'] != null) {
-          final formats = (result['format'] as List).map((e) => e.toString()).toList();
+          final formats = (result['format'] as List)
+              .map((e) => e.toString())
+              .toList();
           if (formats.contains('CD')) {
             mediaType = 'CD';
           }
@@ -426,7 +490,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       }
 
       final results = response.data!['results'] as List?;
-      final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
+      final result = (results != null && results.isNotEmpty)
+          ? results.first as Map<dynamic, dynamic>
+          : <dynamic, dynamic>{};
       final title = result['title'] as String? ?? 'Unknown Title';
       final artist = result['artist'] as String? ?? 'Unknown Artist';
 
@@ -455,7 +521,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         _queuedItems[index]['status'] = 'failed';
         _queuedItems[index]['title'] = 'Metadata not found';
         _queuedItems[index]['artist'] = 'Tap to edit manually';
-        _queuedItems[index]['errorMessage'] = response.errorMessage ?? 'No album found.';
+        _queuedItems[index]['errorMessage'] =
+            response.errorMessage ?? 'No album found.';
         _autoSave();
       });
     }
@@ -467,7 +534,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       return;
     }
     final item = _queuedItems[index];
-    final int qty = item['quantity'] ?? 1;
+    final int qty = (item['quantity'] as int?) ?? 1;
     if (qty <= 1) return; // Cannot split single items
 
     HapticFeedback.mediumImpact();
@@ -487,17 +554,22 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         'condition': item['condition'],
         'grading_method': item['grading_method'],
         'notes': item['notes'],
-        'genres': item['genres'] != null ? List<String>.from(item['genres']) : null,
+        'genres': item['genres'] != null
+            ? List<String>.from(item['genres'] as List<dynamic>)
+            : null,
         'media_type': item['media_type'],
         'custom_image': item['custom_image'],
-        'custom_images': item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
+        'custom_images': item['custom_images'] != null
+            ? List<String>.from(item['custom_images'] as List<dynamic>)
+            : null,
         'quantity': 1,
         'data': item['data'],
       };
 
       // Insert clone right next to the original item
       _queuedItems.insert(index, clone);
-      _selectedIndexes.clear(); // Clear selections to prevent indices matching wrong cards
+      _selectedIndexes
+          .clear(); // Clear selections to prevent indices matching wrong cards
       _autoSave();
     });
   }
@@ -508,72 +580,21 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       return;
     }
     HapticFeedback.selectionClick();
-    final controller = TextEditingController(text: initialPrice ?? '');
-    showModalBottomSheet(
+    showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
-        return Container(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-            left: 24,
-            right: 24,
-            top: 24,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Set Price',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  autofocus: true,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    prefixText: '₱ ',
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.white.withOpacity(0.05)
-                        : Colors.black.withOpacity(0.03),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                  onSubmitted: (val) {
-                    Navigator.pop(context, val);
-                  },
-                ),
-                const SizedBox(height: 24),
-                BouncingButton(
-                  onPressed: () {
-                    Navigator.pop(context, controller.text);
-                  },
-                  child: const Text('SAVE PRICE'),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (context) => _PriceInputSheet(
+        title: 'Set Price',
+        submitLabel: 'SAVE PRICE',
+        initialValue: initialPrice,
+      ),
     ).then((value) {
-      if (value != null) {
+      if (value != null && mounted) {
         setState(() {
-          _queuedItems[index]['price'] = value.toString().isEmpty ? null : double.tryParse(value);
+          _queuedItems[index]['price'] = value.isEmpty
+              ? null
+              : double.tryParse(value);
           _autoSave();
         });
       }
@@ -593,9 +614,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       'Very Good (VG)',
       'Good (G)',
       'Fair (F)',
-      'Poor (P)'
+      'Poor (P)',
     ];
-    showModalBottomSheet(
+    showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (context) {
@@ -636,8 +657,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           color: isSelected
                               ? AppColors.primary
                               : (isDark
-                                  ? Colors.white.withOpacity(0.05)
-                                  : Colors.black.withOpacity(0.03)),
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : Colors.black.withValues(alpha: 0.03)),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -646,7 +667,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                             color: isSelected
                                 ? Colors.white
                                 : (isDark ? Colors.white70 : Colors.black87),
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w500,
                             fontSize: 13,
                           ),
                         ),
@@ -677,15 +700,15 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     }
     HapticFeedback.selectionClick();
     _stopScanner();
-    final result = await Navigator.push(
+    final result = await Navigator.push<List<XFile>>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<List<XFile>>(
         builder: (context) => const InAppCameraScreen(maxPhotos: 1),
       ),
     );
     _startScanner();
 
-    if (result != null && result is List<XFile> && result.isNotEmpty) {
+    if (result != null && result.isNotEmpty) {
       setState(() {
         _queuedItems[index]['custom_image'] = result.first.path;
         _autoSave();
@@ -695,71 +718,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
 
   void _batchEditPrice() {
     HapticFeedback.selectionClick();
-    final controller = TextEditingController();
-    showModalBottomSheet(
+    showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
-        return Container(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-            left: 24,
-            right: 24,
-            top: 24,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Set Price for Selected',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  autofocus: true,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    prefixText: '₱ ',
-                    filled: true,
-                    fillColor: isDark
-                        ? Colors.white.withOpacity(0.05)
-                        : Colors.black.withOpacity(0.03),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                  onSubmitted: (val) {
-                    Navigator.pop(context, val);
-                  },
-                ),
-                const SizedBox(height: 24),
-                BouncingButton(
-                  onPressed: () {
-                    Navigator.pop(context, controller.text);
-                  },
-                  child: Text('APPLY TO ${_selectedIndexes.length} ITEMS'),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (context) => _PriceInputSheet(
+        title: 'Set Price for Selected',
+        submitLabel: 'APPLY TO ${_selectedIndexes.length} ITEMS',
+      ),
     ).then((value) {
-      if (value != null && value.toString().isNotEmpty) {
-        final price = double.tryParse(value.toString());
+      if (value != null && value.isNotEmpty && mounted) {
+        final price = double.tryParse(value);
         setState(() {
           for (final index in _selectedIndexes) {
             _queuedItems[index]['price'] = price;
@@ -767,10 +736,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           _selectedIndexes.clear();
           _autoSave();
         });
-        AppSnackBar.show(
-          context,
-          message: 'Price applied to selected items',
-        );
+        AppSnackBar.show(context, message: 'Price applied to selected items');
       }
     });
   }
@@ -784,9 +750,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       'Very Good (VG)',
       'Good (G)',
       'Fair (F)',
-      'Poor (P)'
+      'Poor (P)',
     ];
-    showModalBottomSheet(
+    showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (context) {
@@ -824,8 +790,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                         ),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? Colors.white.withOpacity(0.05)
-                              : Colors.black.withOpacity(0.03),
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.03),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -847,7 +813,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         );
       },
     ).then((value) {
-      if (value != null) {
+      if (value != null && mounted) {
         setState(() {
           for (final index in _selectedIndexes) {
             _queuedItems[index]['condition'] = value;
@@ -866,7 +832,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   void _batchDelete() {
     HapticFeedback.lightImpact();
     setState(() {
-      final sortedIndexes = _selectedIndexes.toList()..sort((a, b) => b.compareTo(a));
+      final sortedIndexes = _selectedIndexes.toList()
+        ..sort((a, b) => b.compareTo(a));
       for (final index in sortedIndexes) {
         _queuedItems.removeAt(index);
       }
@@ -875,7 +842,11 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     });
   }
 
-  bool _submitBarcode(String rawBarcode, {bool showDuplicateSnackBar = false, bool isManual = false}) {
+  bool _submitBarcode(
+    String rawBarcode, {
+    bool showDuplicateSnackBar = false,
+    bool isManual = false,
+  }) {
     final cleanBarcode = rawBarcode.replaceAll(RegExp(r'[^0-9]'), '');
     if (cleanBarcode.isEmpty) return false;
 
@@ -885,14 +856,17 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       barcode = MetadataEngineService.tryToHealOrValidateBarcode(cleanBarcode);
     } else {
       // Camera scans must already be strictly complete and valid
-      barcode = MetadataEngineService.isValidBarcodeChecksum(cleanBarcode) ? cleanBarcode : null;
+      barcode = MetadataEngineService.isValidBarcodeChecksum(cleanBarcode)
+          ? cleanBarcode
+          : null;
     }
 
     if (barcode == null) {
       if (isManual) {
         AppSnackBar.show(
           context,
-          message: 'Invalid barcode format or checksum. Please verify (e.g. 12-digit UPC or 13-digit EAN).',
+          message:
+              'Invalid barcode format or checksum. Please verify (e.g. 12-digit UPC or 13-digit EAN).',
           isError: true,
         );
       }
@@ -907,8 +881,6 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         return false; // Silently skip duplicate scans of the same barcode
       }
     }
-
-
 
     // Update last scanned details
     if (!isManual) {
@@ -937,11 +909,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       final targetCondition = _scanDefaults?.condition;
       final targetGrading = _scanDefaults?.gradingMethod ?? 'Visual Grade Only';
 
-      final matchIndex = _queuedItems.indexWhere((item) =>
-          item['barcode'] == barcode &&
-          item['price'] == targetPrice &&
-          item['condition'] == targetCondition &&
-          item['grading_method'] == targetGrading);
+      final matchIndex = _queuedItems.indexWhere(
+        (item) =>
+            item['barcode'] == barcode &&
+            item['price'] == targetPrice &&
+            item['condition'] == targetCondition &&
+            item['grading_method'] == targetGrading,
+      );
 
       if (matchIndex != -1) {
         setState(() {
@@ -980,7 +954,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       });
       _autoSave();
     });
-    
+
     return true;
   }
 
@@ -1000,14 +974,20 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
       builder: (context) {
         return AlertDialog(
           backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text(
             hasModifiedDraft ? 'Unsaved Changes' : 'Unsaved Queue',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
           ),
           content: Text(
             hasModifiedDraft
-                ? 'Would you like to save changes to "${_activeDraftName}" before leaving?'
+                ? 'Would you like to save changes to "$_activeDraftName" before leaving?'
                 : 'Would you like to save this scanning queue as a draft before leaving?',
             style: TextStyle(
               fontSize: 13,
@@ -1021,21 +1001,30 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
               style: TextButton.styleFrom(
                 foregroundColor: isDark ? Colors.white54 : Colors.black54,
               ),
-              child: const Text('CANCEL', style: TextStyle(fontWeight: FontWeight.w600)),
+              child: const Text(
+                'CANCEL',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, 'discard'),
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.redAccent,
+              style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+              child: const Text(
+                'DISCARD',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
-              child: const Text('DISCARD', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, 'save'),
               style: TextButton.styleFrom(
-                foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                foregroundColor: isDark
+                    ? AppColors.darkPrimary
+                    : AppColors.primary,
               ),
-              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w800)),
+              child: const Text(
+                'SAVE',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         );
@@ -1045,10 +1034,18 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     if (result == 'save') {
       setState(() => _isLoading = true);
       if (hasModifiedDraft) {
-        await ScanDraftsService.instance.updateDraft(_activeDraftId!, _queuedItems, _manualItems);
+        await ScanDraftsService.instance.updateDraft(
+          _activeDraftId!,
+          _queuedItems,
+          _manualItems,
+        );
       } else {
         final nextName = _generateNextDraftName();
-        await ScanDraftsService.instance.saveDraft(nextName, _queuedItems, _manualItems);
+        await ScanDraftsService.instance.saveDraft(
+          nextName,
+          _queuedItems,
+          _manualItems,
+        );
       }
       await ScanDraftsService.instance.clearActiveSession();
       setState(() {
@@ -1097,878 +1094,889 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         }
       },
       child: Scaffold(
-      backgroundColor: Colors.black, // Dark behind camera
-      body: Stack(
-        children: [
-          // 1. Camera View
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.of(context).size.height * 0.55, // Top portion
-            child: GestureDetector(
-              onTap: _collapseSheet,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final viewportWidth = constraints.maxWidth;
-                  final viewportHeight = constraints.maxHeight;
-                  final scanBoxRect = Rect.fromCenter(
-                    center: Offset(viewportWidth / 2, viewportHeight / 2),
-                    width: 250,
-                    height: 120,
-                  );
+        backgroundColor: Colors.black, // Dark behind camera
+        body: Stack(
+          children: [
+            // 1. Camera View
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.of(context).size.height * 0.55, // Top portion
+              child: GestureDetector(
+                onTap: _collapseSheet,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final viewportWidth = constraints.maxWidth;
+                    final viewportHeight = constraints.maxHeight;
+                    final scanBoxRect = Rect.fromCenter(
+                      center: Offset(viewportWidth / 2, viewportHeight / 2),
+                      width: 250,
+                      height: 120,
+                    );
 
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      MobileScanner(
-                        controller: _scannerController,
-                        scanWindow: scanBoxRect,
-                        onDetect: (capture) {
-                          if (_isLoading || _isScannerPaused) return;
-                          final List<Barcode> barcodes = capture.barcodes;
-                          for (final barcode in barcodes) {
-                            final rawVal = barcode.rawValue;
-                            if (rawVal != null) {
-                              final cleanBarcode = rawVal.replaceAll(RegExp(r'[^0-9]'), '');
-                              
-                              // 1. Strict validation: skip partial scans that fail checksum directly
-                              if (!MetadataEngineService.isValidBarcodeChecksum(cleanBarcode)) {
-                                _pendingBarcode = null;
-                                _pendingCount = 0;
-                                continue;
-                              }
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        MobileScanner(
+                          controller: _scannerController,
+                          scanWindow: scanBoxRect,
+                          onDetect: (capture) {
+                            if (_isLoading || _isScannerPaused) return;
+                            final List<Barcode> barcodes = capture.barcodes;
+                            for (final barcode in barcodes) {
+                              final rawVal = barcode.rawValue;
+                              if (rawVal != null) {
+                                final cleanBarcode = rawVal.replaceAll(
+                                  RegExp(r'[^0-9]'),
+                                  '',
+                                );
 
-                              // 2. Double-frame agreement check (requires 2 consecutive identical frames)
-                              if (cleanBarcode == _pendingBarcode) {
-                                _pendingCount++;
-                              } else {
-                                _pendingBarcode = cleanBarcode;
-                                _pendingCount = 1;
-                              }
+                                // 1. Strict validation: skip partial scans that fail checksum directly
+                                if (!MetadataEngineService.isValidBarcodeChecksum(
+                                  cleanBarcode,
+                                )) {
+                                  _pendingBarcode = null;
+                                  _pendingCount = 0;
+                                  continue;
+                                }
 
-                              if (_pendingCount >= 2) {
-                                _pendingBarcode = null;
-                                _pendingCount = 0;
-                                if (_submitBarcode(cleanBarcode)) break;
+                                // 2. Double-frame agreement check (requires 2 consecutive identical frames)
+                                if (cleanBarcode == _pendingBarcode) {
+                                  _pendingCount++;
+                                } else {
+                                  _pendingBarcode = cleanBarcode;
+                                  _pendingCount = 1;
+                                }
+
+                                if (_pendingCount >= 2) {
+                                  _pendingBarcode = null;
+                                  _pendingCount = 0;
+                                  if (_submitBarcode(cleanBarcode)) break;
+                                }
                               }
                             }
-                          }
-                        },
-                      ),
-                      // Viewport mask overlay
-                      CustomPaint(
-                        painter: ScannerOverlayPainter(scanBoxRect: scanBoxRect),
-                      ),
-                      // Overlay frame and Animated Laser
-                      Center(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            width: 250,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              color: _isFlashing
-                                  ? Colors.green.withValues(alpha: 0.25)
-                                  : Colors.transparent,
-                              border: Border.all(
+                          },
+                        ),
+                        // Viewport mask overlay
+                        CustomPaint(
+                          painter: ScannerOverlayPainter(
+                            scanBoxRect: scanBoxRect,
+                          ),
+                        ),
+                        // Overlay frame and Animated Laser
+                        Center(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              width: 250,
+                              height: 120,
+                              decoration: BoxDecoration(
                                 color: _isFlashing
-                                    ? Colors.greenAccent
-                                    : (isDark ? AppColors.darkPrimary : AppColors.primary),
-                                width: 2.5,
+                                    ? Colors.green.withValues(alpha: 0.25)
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: _isFlashing
+                                      ? Colors.greenAccent
+                                      : (isDark
+                                            ? AppColors.darkPrimary
+                                            : AppColors.primary),
+                                  width: 2.5,
+                                ),
+                                borderRadius: BorderRadius.circular(16),
                               ),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Stack(
-                              children: [
-                                AnimatedBuilder(
-                                  animation: _laserController,
-                                  builder: (context, child) {
-                                    return Positioned(
-                                      top: _laserController.value * 115,
-                                      left: 0,
-                                      right: 0,
-                                      child: Container(
-                                        height: 3,
-                                        decoration: BoxDecoration(
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                                  .withValues(alpha: 0.8),
-                                              blurRadius: 8,
-                                              spreadRadius: 2,
-                                            ),
-                                          ],
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                                  .withValues(alpha: 0.1),
-                                              isDark ? AppColors.darkPrimary : AppColors.primary,
-                                              (isDark ? AppColors.darkPrimary : AppColors.primary)
-                                                  .withValues(alpha: 0.1),
+                              child: Stack(
+                                children: [
+                                  AnimatedBuilder(
+                                    animation: _laserController,
+                                    builder: (context, child) {
+                                      return Positioned(
+                                        top: _laserController.value * 115,
+                                        left: 0,
+                                        right: 0,
+                                        child: Container(
+                                          height: 3,
+                                          decoration: BoxDecoration(
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color:
+                                                    (isDark
+                                                            ? AppColors
+                                                                  .darkPrimary
+                                                            : AppColors.primary)
+                                                        .withValues(alpha: 0.8),
+                                                blurRadius: 8,
+                                                spreadRadius: 2,
+                                              ),
                                             ],
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                (isDark
+                                                        ? AppColors.darkPrimary
+                                                        : AppColors.primary)
+                                                    .withValues(alpha: 0.1),
+                                                isDark
+                                                    ? AppColors.darkPrimary
+                                                    : AppColors.primary,
+                                                (isDark
+                                                        ? AppColors.darkPrimary
+                                                        : AppColors.primary)
+                                                    .withValues(alpha: 0.1),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      // Camera controls (Torch)
-                      Positioned(
-                        top: MediaQuery.of(context).padding.top + 72,
-                        right: 16,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(100),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                            child: ValueListenableBuilder<MobileScannerState>(
-                              valueListenable: _scannerController,
-                              builder: (context, state, child) {
-                                final isTorchOn = state.torchState == TorchState.on;
-                                return GestureDetector(
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    _scannerController.toggleTorch();
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: isTorchOn
-                                          ? AppColors.primary.withValues(alpha: 0.8)
-                                          : Colors.black.withValues(alpha: 0.4),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.15),
-                                        width: 0.5,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Status overlay
-                      if (_isLoading)
-                        Container(
-                          color: Colors.black54,
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const CircularProgressIndicator(
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  _loadingStatus ?? 'Loading...',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else if (_errorMessage != null)
+                        // Camera controls (Torch)
                         Positioned(
-                          top: 100,
-                          left: 24,
-                          right: 24,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                          top: MediaQuery.of(context).padding.top + 72,
+                          right: 16,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(100),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                              child: ValueListenableBuilder<MobileScannerState>(
+                                valueListenable: _scannerController,
+                                builder: (context, state, child) {
+                                  final isTorchOn =
+                                      state.torchState == TorchState.on;
+                                  return GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      _scannerController.toggleTorch();
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: isTorchOn
+                                            ? AppColors.primary.withValues(
+                                                alpha: 0.8,
+                                              )
+                                            : Colors.black.withValues(
+                                                alpha: 0.4,
+                                              ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.15,
+                                          ),
+                                          width: 0.5,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        isTorchOn
+                                            ? LucideIcons.zap
+                                            : LucideIcons.zapOff,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.redAccent.withOpacity(0.9),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    _errorMessage ?? 'Not found',
+                          ),
+                        ),
+                        // Status overlay
+                        if (_isLoading)
+                          Container(
+                            color: Colors.black54,
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const CircularProgressIndicator(
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    _loadingStatus ?? 'Loading...',
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                ),
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() => _errorMessage = null);
-                                  },
-                                  child: const Icon(
-                                    LucideIcons.x,
-                                    color: Colors.white,
-                                    size: 20,
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (_errorMessage != null)
+                          Positioned(
+                            top: 100,
+                            left: 24,
+                            right: 24,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.redAccent.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _errorMessage ?? 'Not found',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  GestureDetector(
+                                    onTap: () {
+                                      setState(() => _errorMessage = null);
+                                    },
+                                    child: const Icon(
+                                      LucideIcons.x,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
-          ),
 
-          // 2. Custom Header (Back button + Title)
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 8,
-            left: 16,
-            right: 16,
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.maybePop(context);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 0.5,
+            // 2. Custom Header (Back button + Title)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 8,
+              left: 16,
+              right: 16,
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.maybePop(context);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                              width: 0.5,
+                            ),
                           ),
-                        ),
-                        child: const Icon(
-                          LucideIcons.arrowLeft,
-                          color: Colors.white,
-                          size: 24,
+                          child: const Icon(
+                            LucideIcons.arrowLeft,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const Expanded(
-                  child: Text(
-                    'Scan Barcode',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+                  const Expanded(
+                    child: Text(
+                      'Scan Barcode',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+                      ),
                     ),
                   ),
-                ),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: GestureDetector(
-                      onTap: () async {
-                        HapticFeedback.lightImpact();
-                        _stopScanner();
-                        await _showDraftsSheet();
-                        if (_sheetController.isAttached && _sheetController.size <= 0.55) {
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: GestureDetector(
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
+                          _stopScanner();
+                          await _showDraftsSheet();
+                          if (_sheetController.isAttached &&
+                              _sheetController.size <= 0.55) {
+                            _startScanner();
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                              width: 0.5,
+                            ),
+                          ),
+                          child: const Icon(
+                            LucideIcons.folderClosed,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: GestureDetector(
+                        onTap: () async {
+                          if (!_isPro) {
+                            _showPaywall();
+                            return;
+                          }
+                          _stopScanner();
+                          final result =
+                              await showModalBottomSheet<ScanDefaults>(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (context) => ScanDefaultsConfigurator(
+                                  initialDefaults: _scanDefaults,
+                                ),
+                              );
                           _startScanner();
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            width: 0.5,
+                          if (result != null) {
+                            setState(() {
+                              _scanDefaults = result;
+                            });
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color:
+                                (_scanDefaults != null &&
+                                    !_scanDefaults!.isEmpty)
+                                ? AppColors.primary.withValues(alpha: 0.85)
+                                : Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color:
+                                  (_scanDefaults != null &&
+                                      !_scanDefaults!.isEmpty)
+                                  ? Colors.white.withValues(alpha: 0.24)
+                                  : Colors.white.withValues(alpha: 0.15),
+                              width: 0.5,
+                            ),
                           ),
-                        ),
-                        child: const Icon(
-                          LucideIcons.folderClosed,
-                          color: Colors.white,
-                          size: 24,
+                          child: const Icon(
+                            LucideIcons.settings2,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
+                ],
+              ),
+            ),
+
+            // 3. Draggable Scrollable Sheet (Queue & Manual Entry)
+            DraggableScrollableSheet(
+              controller: _sheetController,
+              initialChildSize: 0.5,
+              minChildSize: 0.5,
+              maxChildSize: 0.88,
+              snap: true,
+              snapSizes: const [0.5, 0.88],
+              builder: (context, scrollController) {
+                _listScrollController = scrollController;
+                return ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
+                  ),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: GestureDetector(
-                      onTap: () async {
-                        if (!_isPro) {
-                          _showPaywall();
-                          return;
-                        }
-                        _stopScanner();
-                        final result = await showModalBottomSheet<ScanDefaults>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) => ScanDefaultsConfigurator(
-                            initialDefaults: _scanDefaults,
-                          ),
-                        );
-                        _startScanner();
-                        if (result != null) {
-                          setState(() {
-                            _scanDefaults = result;
-                          });
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
-                              ? AppColors.primary.withValues(alpha: 0.85)
-                              : Colors.black.withValues(alpha: 0.4),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: (_scanDefaults != null && !_scanDefaults!.isEmpty)
-                                ? Colors.white.withValues(alpha: 0.24)
-                                : Colors.white.withValues(alpha: 0.15),
-                            width: 0.5,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkSurface.withValues(alpha: 0.85)
+                            : Colors.white.withValues(alpha: 0.85),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                        border: Border(
+                          top: BorderSide(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.15)
+                                : Colors.black.withValues(alpha: 0.08),
+                            width: 1.0,
                           ),
                         ),
-                        child: const Icon(
-                          LucideIcons.settings2,
-                          color: Colors.white,
-                          size: 24,
-                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.2),
+                            blurRadius: 10,
+                            offset: const Offset(0, -4),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // 3. Draggable Scrollable Sheet (Queue & Manual Entry)
-          DraggableScrollableSheet(
-            controller: _sheetController,
-            initialChildSize: 0.5,
-            minChildSize: 0.5,
-            maxChildSize: 0.88,
-            snap: true,
-            snapSizes: const [0.5, 0.88],
-            builder: (context, scrollController) {
-              _listScrollController = scrollController;
-              return ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface.withValues(alpha: 0.85)
-                          : Colors.white.withValues(alpha: 0.85),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      border: Border(
-                        top: BorderSide(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.15)
-                              : Colors.black.withValues(alpha: 0.08),
-                          width: 1.0,
-                        ),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 10,
-                          offset: const Offset(0, -4),
-                        ),
-                      ],
-                    ),
-                child: CustomScrollView(
-                  controller: scrollController,
-                  physics: const ClampingScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: GestureDetector(
-                          onTap: () {
-                            if (_sheetController.isAttached) {
-                              if (_sheetController.size < 0.88) {
-                                _sheetController.animateTo(0.88, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
-                              } else {
-                                _collapseSheet();
-                              }
-                            }
-                          },
-                          behavior: HitTestBehavior.opaque,
-                          child: Container(
-                            padding: const EdgeInsets.only(top: 8, bottom: 24),
-                            child: Center(
-                              child: Container(
-                                width: 40,
-                                height: 5,
-                                decoration: BoxDecoration(
-                                  color: isDark ? Colors.white30 : Colors.black26,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                          // Manual Add Section
-                          const Text(
-                            'MANUAL ADD',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.0,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _manualController,
-                                  keyboardType: TextInputType.text,
-                                  decoration: InputDecoration(
-                                    labelText: 'BARCODE',
-                                    labelStyle: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white70 : Colors.black87,
-                                      fontSize: 12,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                      borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                      borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                      borderSide: BorderSide(
-                                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    filled: true,
-                                    fillColor: isDark
-                                        ? AppColors.darkSurface.withValues(alpha: 0.5)
-                                        : AppColors.surface.withValues(alpha: 0.5),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 14,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              SizedBox(
-                                width: 52,
-                                height: 52,
-                                child: BouncingButton(
-                                  onPressed: () {
-                                    final rawInput = _manualController.text;
-                                    final sanitizedInput = rawInput.replaceAll(RegExp(r'[^0-9]'), '');
-                                    _submitBarcode(sanitizedInput, showDuplicateSnackBar: true, isManual: true);
-                                    _manualController.clear();
-                                  },
-                                  padding: EdgeInsets.zero,
-                                  borderRadius: 16,
-                                  child: const Icon(
-                                    LucideIcons.search,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              SizedBox(
-                                width: 52,
-                                height: 52,
-                                child: BouncingButton(
-                                  onPressed: () {
-                                    _stopScanner();
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const ListingFormScreen(
-                                              barcode: '',
-                                              discogsData: {},
-                                            ),
-                                      ),
-                                    ).then((result) {
-                                      if (result != null && result is Map) {
-                                        setState(() {
-                                          _manualItems.insert(0, {
-                                            'barcode': '',
-                                            'data': {},
-                                            'scannedAt': DateTime.now(),
-                                            'price': result['price'],
-                                            'condition': result['condition'],
-                                            'grading_method': result['grading_method'],
-                                            'does_skip': result['does_skip'],
-                                            'notes': result['notes'],
-                                            'title': result['title'],
-                                            'artist': result['artist'],
-                                            'genres': result['genres'],
-                                            'media_type': result['media_type'],
-                                            'custom_images': result['custom_images'],
-                                            'quantity': 1,
-                                          });
-                                          _autoSave();
-                                        });
-                                      }
-                                      _startScanner();
-                                    });
-                                  },
-                                  backgroundColor: isDark
-                                      ? const Color(0xFF27272A)
-                                      : const Color(0xFFE4E4E7),
-                                  foregroundColor: isDark ? Colors.white : Colors.black,
-                                  padding: EdgeInsets.zero,
-                                  borderRadius: 16,
-                                  child: Icon(
-                                    LucideIcons.filePlus,
-                                    color: isDark ? Colors.white : Colors.black,
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 32),
-
-                          // Scanned Queue Section
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'SCANNED QUEUE',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.0,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              if (_queuedItems.isNotEmpty)
-                                Text(
-                                  '$totalQueuedQuantity items',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    if (_queuedItems.isEmpty)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Center(
+                      child: CustomScrollView(
+                        controller: scrollController,
+                        physics: const ClampingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
                             child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 40,
-                                ),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.inbox,
-                                      size: 48,
-                                      color: isDark
-                                          ? Colors.white24
-                                          : Colors.black26,
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      'Queue is empty',
-                                      style: TextStyle(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: GestureDetector(
+                                onTap: () {
+                                  if (_sheetController.isAttached) {
+                                    if (_sheetController.size < 0.88) {
+                                      _sheetController.animateTo(
+                                        0.88,
+                                        duration: const Duration(
+                                          milliseconds: 300,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                      );
+                                    } else {
+                                      _collapseSheet();
+                                    }
+                                  }
+                                },
+                                behavior: HitTestBehavior.opaque,
+                                child: Container(
+                                  padding: const EdgeInsets.only(
+                                    top: 8,
+                                    bottom: 24,
+                                  ),
+                                  child: Center(
+                                    child: Container(
+                                      width: 40,
+                                      height: 5,
+                                      decoration: BoxDecoration(
                                         color: isDark
-                                            ? Colors.white54
-                                            : Colors.black54,
+                                            ? Colors.white30
+                                            : Colors.black26,
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        sliver: SliverList.builder(
-                          itemCount: _queuedItems.length,
-                          itemBuilder: (context, index) {
-                                final item = _queuedItems[index];
-                                final data = item['data'] ?? {};
-
-                                final bool isInvalid =
-                                    _showValidationErrors &&
-                                    (item['price'] == null ||
-                                        item['condition'] == null);
-
-                                return QueueItemCard(
-                                  key: Key(item['id']?.toString() ?? UniqueKey().toString()),
-                                  item: item,
-                                  isSelected: _selectedIndexes.contains(index),
-                                  isSelectionMode: _selectedIndexes.isNotEmpty,
-                                  isInvalid: isInvalid,
-                                  isPro: _isPro,
-                                  onSplit: () => _splitItem(index),
-                                  onSelect: () {
-                                    if (!_isPro) {
-                                      _showPaywall();
-                                      return;
-                                    }
-                                    setState(() {
-                                      if (_selectedIndexes.contains(index)) {
-                                        _selectedIndexes.remove(index);
-                                      } else {
-                                        _selectedIndexes.add(index);
-                                      }
-                                    });
-                                  },
-                                  onLongPress: () {
-                                    if (!_isPro) {
-                                      _showPaywall();
-                                      return;
-                                    }
-                                    HapticFeedback.heavyImpact();
-                                    setState(() {
-                                      _selectedIndexes.add(index);
-                                    });
-                                  },
-                                  onPriceTapped: () => _editPrice(index, item['price']?.toString()),
-                                  onConditionTapped: () => _editCondition(index, item['condition']),
-                                  onPhotoTapped: () => _editPhoto(index),
-                                  onDelete: () {
-                                    final deletedItem = _queuedItems[index];
-                                    final wasSelected = _selectedIndexes.contains(index);
-                                    final title = deletedItem['title'] ?? (deletedItem['data']?['results']?.isNotEmpty == true 
-                                        ? deletedItem['data']['results'][0]['title'] 
-                                        : 'Album');
-                                    
-                                    setState(() {
-                                      _queuedItems.removeAt(index);
-                                      _selectedIndexes.remove(index);
-                                      _autoSave();
-                                    });
-
-                                    bool undone = false;
-                                    AppSnackBar.show(
-                                      context,
-                                      message: 'Deleted "$title"',
-                                      actionLabel: 'Undo',
-                                      onActionPressed: () {
-                                        if (undone) return;
-                                        undone = true;
-                                        setState(() {
-                                          _queuedItems.insert(index, deletedItem);
-                                          if (wasSelected) {
-                                            _selectedIndexes.add(index);
-                                          }
-                                          _autoSave();
-                                        });
-                                      },
-                                    );
-                                  },
-                                  onTap: () {
-                                    _stopScanner();
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => ListingFormScreen(
-                                          barcode: item['barcode'],
-                                          discogsData: data,
-                                          initialPrice: item['price']?.toString(),
-                                          initialCondition: item['condition'],
-                                          initialGradingMethod: item['grading_method'],
-                                          initialDoesSkip: item['does_skip'],
-                                          initialNotes: item['notes'],
-                                          initialGenres: item['genres'] != null
-                                              ? List<String>.from(item['genres'])
-                                              : null,
-                                          initialMediaType: item['media_type'],
-                                          initialCustomImages: item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
-                                          initialTitle: item['title'],
-                                          initialArtist: item['artist'],
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Manual Add Section
+                                  const Text(
+                                    'MANUAL ADD',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 1.0,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _manualController,
+                                          keyboardType: TextInputType.text,
+                                          decoration: InputDecoration(
+                                            labelText: 'BARCODE',
+                                            labelStyle: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: isDark
+                                                  ? Colors.white70
+                                                  : Colors.black87,
+                                              fontSize: 12,
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              borderSide: BorderSide(
+                                                color: isDark
+                                                    ? Colors.white30
+                                                    : Colors.black26,
+                                              ),
+                                            ),
+                                            enabledBorder: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              borderSide: BorderSide(
+                                                color: isDark
+                                                    ? Colors.white24
+                                                    : Colors.black12,
+                                              ),
+                                            ),
+                                            focusedBorder: OutlineInputBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              borderSide: BorderSide(
+                                                color: isDark
+                                                    ? AppColors.darkPrimary
+                                                    : AppColors.primary,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            filled: true,
+                                            fillColor: isDark
+                                                ? AppColors.darkSurface
+                                                      .withValues(alpha: 0.5)
+                                                : AppColors.surface.withValues(
+                                                    alpha: 0.5,
+                                                  ),
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 16,
+                                                  vertical: 14,
+                                                ),
+                                          ),
                                         ),
                                       ),
-                                    ).then((result) {
-                                      if (result != null && result is Map) {
-                                        if (result['published'] == true) {
-                                          setState(() {
-                                            _queuedItems.removeAt(index);
-                                            _selectedIndexes.remove(index);
-                                            _autoSave();
-                                          });
-                                        } else {
-                                          setState(() {
-                                            item['price'] = result['price'];
-                                            item['condition'] = result['condition'];
-                                            item['grading_method'] = result['grading_method'];
-                                            item['does_skip'] = result['does_skip'];
-                                            item['notes'] = result['notes'];
-                                            item['title'] = result['title'];
-                                            item['artist'] = result['artist'];
-                                            item['genres'] = result['genres'];
-                                            item['media_type'] = result['media_type'];
-                                            item['custom_images'] = result['custom_images'];
-                                            item['status'] = 'success'; // Manually resolved, mark success
-                                            _autoSave();
-                                          });
-                                        }
-                                      }
-                                      if (_sheetController.size <= 0.55) {
-                                        _startScanner();
-                                      }
-                                    });
-                                  },
-                                );
-                              },
-                            ),
-                      ),
-
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SizedBox(height: 32),
-
-                            // Manually Added Queue Section
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'MANUALLY ADDED QUEUE',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.0,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              if (_manualItems.isNotEmpty)
-                                Text(
-                                  '$totalManualQuantity items',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.bold,
+                                      const SizedBox(width: 12),
+                                      SizedBox(
+                                        width: 52,
+                                        height: 52,
+                                        child: BouncingButton(
+                                          onPressed: () {
+                                            final rawInput =
+                                                _manualController.text;
+                                            final sanitizedInput = rawInput
+                                                .replaceAll(
+                                                  RegExp(r'[^0-9]'),
+                                                  '',
+                                                );
+                                            _submitBarcode(
+                                              sanitizedInput,
+                                              showDuplicateSnackBar: true,
+                                              isManual: true,
+                                            );
+                                            _manualController.clear();
+                                          },
+                                          padding: EdgeInsets.zero,
+                                          borderRadius: 16,
+                                          child: const Icon(
+                                            LucideIcons.search,
+                                            color: Colors.white,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      SizedBox(
+                                        width: 52,
+                                        height: 52,
+                                        child: BouncingButton(
+                                          onPressed: () {
+                                            _stopScanner();
+                                            Navigator.push<Map<String, dynamic>>(
+                                              context,
+                                              MaterialPageRoute<
+                                                Map<String, dynamic>
+                                              >(
+                                                builder: (context) =>
+                                                    const ListingFormScreen(
+                                                      barcode: '',
+                                                      discogsData: {},
+                                                    ),
+                                              ),
+                                            ).then((result) {
+                                              if (result != null) {
+                                                setState(() {
+                                                  _manualItems.insert(0, {
+                                                    'barcode': '',
+                                                    'data': <String, dynamic>{},
+                                                    'scannedAt': DateTime.now(),
+                                                    'price': result['price'],
+                                                    'condition':
+                                                        result['condition'],
+                                                    'grading_method':
+                                                        result['grading_method'],
+                                                    'does_skip':
+                                                        result['does_skip'],
+                                                    'notes': result['notes'],
+                                                    'title': result['title'],
+                                                    'artist': result['artist'],
+                                                    'genres': result['genres'],
+                                                    'media_type':
+                                                        result['media_type'],
+                                                    'custom_images':
+                                                        result['custom_images'],
+                                                    'quantity': 1,
+                                                  });
+                                                  _autoSave();
+                                                });
+                                              }
+                                              _startScanner();
+                                            });
+                                          },
+                                          backgroundColor: isDark
+                                              ? const Color(0xFF27272A)
+                                              : const Color(0xFFE4E4E7),
+                                          foregroundColor: isDark
+                                              ? Colors.white
+                                              : Colors.black,
+                                          padding: EdgeInsets.zero,
+                                          borderRadius: 16,
+                                          child: Icon(
+                                            LucideIcons.filePlus,
+                                            color: isDark
+                                                ? Colors.white
+                                                : Colors.black,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ],
-                        ),
-                      ),
-                    ),
 
-                    if (_manualItems.isEmpty)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Center(
-                            child: Padding(
+                                  const SizedBox(height: 32),
+
+                                  // Scanned Queue Section
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'SCANNED QUEUE',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 1.0,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      if (_queuedItems.isNotEmpty)
+                                        Text(
+                                          '$totalQueuedQuantity items',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          if (_queuedItems.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 20,
+                                  horizontal: 20,
                                 ),
-                                child: Text(
-                                  'No manual drafts',
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? Colors.white54
-                                        : Colors.black54,
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 40,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Icon(
+                                          LucideIcons.inbox,
+                                          size: 48,
+                                          color: isDark
+                                              ? Colors.white24
+                                              : Colors.black26,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'Queue is empty',
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? Colors.white54
+                                                : Colors.black54,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        sliver: SliverList.builder(
-                          itemCount: _manualItems.length,
-                          itemBuilder: (context, index) {
-                                final item = _manualItems[index];
-                                final bool isInvalid =
-                                    _showValidationErrors &&
-                                    (item['price'] == null ||
-                                        item['condition'] == null ||
-                                        item['grading_method'] == null);
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: InteractiveCard(
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: _queuedItems.length,
+                                itemBuilder: (context, index) {
+                                  final item = _queuedItems[index];
+                                  final data =
+                                      (item['data']
+                                          as Map<dynamic, dynamic>?) ??
+                                      <dynamic, dynamic>{};
+
+                                  final bool isInvalid =
+                                      _showValidationErrors &&
+                                      (item['price'] == null ||
+                                          item['condition'] == null);
+
+                                  return QueueItemCard(
+                                    key: Key(
+                                      item['id']?.toString() ??
+                                          UniqueKey().toString(),
+                                    ),
+                                    item: item,
+                                    isSelected: _selectedIndexes.contains(
+                                      index,
+                                    ),
+                                    isSelectionMode:
+                                        _selectedIndexes.isNotEmpty,
+                                    isInvalid: isInvalid,
+                                    isPro: _isPro,
+                                    onSplit: () => _splitItem(index),
+                                    onSelect: () {
+                                      if (!_isPro) {
+                                        _showPaywall();
+                                        return;
+                                      }
+                                      setState(() {
+                                        if (_selectedIndexes.contains(index)) {
+                                          _selectedIndexes.remove(index);
+                                        } else {
+                                          _selectedIndexes.add(index);
+                                        }
+                                      });
+                                    },
+                                    onLongPress: () {
+                                      if (!_isPro) {
+                                        _showPaywall();
+                                        return;
+                                      }
+                                      HapticFeedback.heavyImpact();
+                                      setState(() {
+                                        _selectedIndexes.add(index);
+                                      });
+                                    },
+                                    onPriceTapped: () => _editPrice(
+                                      index,
+                                      item['price']?.toString(),
+                                    ),
+                                    onConditionTapped: () => _editCondition(
+                                      index,
+                                      item['condition'] as String?,
+                                    ),
+                                    onPhotoTapped: () => _editPhoto(index),
+                                    onDelete: () {
+                                      final deletedItem = _queuedItems[index];
+                                      final wasSelected = _selectedIndexes
+                                          .contains(index);
+                                      final title =
+                                          deletedItem['title'] ??
+                                          (deletedItem['data']?['results']
+                                                      ?.isNotEmpty ==
+                                                  true
+                                              ? deletedItem['data']['results'][0]['title']
+                                              : 'Album');
+
+                                      setState(() {
+                                        _queuedItems.removeAt(index);
+                                        _selectedIndexes.remove(index);
+                                        _autoSave();
+                                      });
+
+                                      bool undone = false;
+                                      AppSnackBar.show(
+                                        context,
+                                        message: 'Deleted "$title"',
+                                        actionLabel: 'Undo',
+                                        onActionPressed: () {
+                                          if (undone) return;
+                                          undone = true;
+                                          setState(() {
+                                            _queuedItems.insert(
+                                              index,
+                                              deletedItem,
+                                            );
+                                            if (wasSelected) {
+                                              _selectedIndexes.add(index);
+                                            }
+                                            _autoSave();
+                                          });
+                                        },
+                                      );
+                                    },
                                     onTap: () {
                                       _stopScanner();
-                                      Navigator.push(
+                                      Navigator.push<Map<String, dynamic>>(
                                         context,
-                                        MaterialPageRoute(
+                                        MaterialPageRoute<Map<String, dynamic>>(
                                           builder: (context) =>
                                               ListingFormScreen(
-                                                barcode: '',
-                                                discogsData: const {},
-                                                initialPrice: item['price']?.toString(),
-                                                initialCondition: item['condition'],
-                                                initialGradingMethod: item['grading_method'],
-                                                initialDoesSkip: item['does_skip'],
-                                                initialNotes: item['notes'],
-                                                initialGenres: item['genres'] != null ? List<String>.from(item['genres']) : null,
-                                                initialMediaType: item['media_type'],
-                                                initialTitle: item['title'],
-                                                initialArtist: item['artist'],
-                                                initialCustomImages: item['custom_images'] != null ? List<String>.from(item['custom_images']) : null,
+                                                barcode:
+                                                    item['barcode']
+                                                        as String? ??
+                                                    '',
+                                                discogsData: data,
+                                                initialPrice: item['price']
+                                                    ?.toString(),
+                                                initialCondition:
+                                                    item['condition']
+                                                        as String?,
+                                                initialGradingMethod:
+                                                    item['grading_method']
+                                                        as String?,
+                                                initialDoesSkip:
+                                                    item['does_skip'] as bool?,
+                                                initialNotes:
+                                                    item['notes'] as String?,
+                                                initialGenres:
+                                                    item['genres'] != null
+                                                    ? List<String>.from(
+                                                        item['genres']
+                                                            as List<dynamic>,
+                                                      )
+                                                    : null,
+                                                initialMediaType:
+                                                    item['media_type']
+                                                        as String?,
+                                                initialCustomImages:
+                                                    item['custom_images'] !=
+                                                        null
+                                                    ? List<String>.from(
+                                                        item['custom_images']
+                                                            as List<dynamic>,
+                                                      )
+                                                    : null,
+                                                initialTitle:
+                                                    item['title'] as String?,
+                                                initialArtist:
+                                                    item['artist'] as String?,
                                               ),
                                         ),
                                       ).then((result) {
-                                        if (result != null && result is Map) {
+                                        if (result != null) {
                                           if (result['published'] == true) {
                                             setState(() {
-                                              _manualItems.removeAt(index);
+                                              _queuedItems.removeAt(index);
+                                              _selectedIndexes.remove(index);
                                               _autoSave();
                                             });
                                           } else {
@@ -1978,12 +1986,18 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                                   result['condition'];
                                               item['grading_method'] =
                                                   result['grading_method'];
-                                              item['does_skip'] = result['does_skip'];
+                                              item['does_skip'] =
+                                                  result['does_skip'];
                                               item['notes'] = result['notes'];
                                               item['title'] = result['title'];
                                               item['artist'] = result['artist'];
                                               item['genres'] = result['genres'];
-                                              item['custom_images'] = result['custom_images'];
+                                              item['media_type'] =
+                                                  result['media_type'];
+                                              item['custom_images'] =
+                                                  result['custom_images'];
+                                              item['status'] =
+                                                  'success'; // Manually resolved, mark success
                                               _autoSave();
                                             });
                                           }
@@ -1993,195 +2007,444 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                         }
                                       });
                                     },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: isInvalid
-                                            ? Colors.redAccent.withValues(alpha: 0.05)
-                                            : (isDark
-                                                  ? Colors.white.withValues(alpha: 0.05)
-                                                  : const Color(0xFFF4F4F5)),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: isInvalid
-                                              ? Colors.redAccent
-                                              : (isDark
-                                                    ? Colors.white.withValues(alpha: 0.1)
-                                                    : Colors.black.withValues(alpha: 0.05)),
+                                  );
+                                },
+                              ),
+                            ),
+
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: 32),
+
+                                  // Manually Added Queue Section
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'MANUALLY ADDED QUEUE',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 1.0,
+                                          color: AppColors.textSecondary,
                                         ),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          GestureDetector(
-                                            onTap: () {
+                                      if (_manualItems.isNotEmpty)
+                                        Text(
+                                          '$totalManualQuantity items',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          if (_manualItems.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 20,
+                                    ),
+                                    child: Text(
+                                      'No manual drafts',
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? Colors.white54
+                                            : Colors.black54,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: _manualItems.length,
+                                itemBuilder: (context, index) {
+                                  final item = _manualItems[index];
+                                  final bool isInvalid =
+                                      _showValidationErrors &&
+                                      (item['price'] == null ||
+                                          item['condition'] == null ||
+                                          item['grading_method'] == null);
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: InteractiveCard(
+                                      onTap: () {
+                                        _stopScanner();
+                                        Navigator.push<Map<String, dynamic>>(
+                                          context,
+                                          MaterialPageRoute<
+                                            Map<String, dynamic>
+                                          >(
+                                            builder: (context) =>
+                                                ListingFormScreen(
+                                                  barcode: '',
+                                                  discogsData: const {},
+                                                  initialPrice: item['price']
+                                                      ?.toString(),
+                                                  initialCondition:
+                                                      item['condition']
+                                                          as String?,
+                                                  initialGradingMethod:
+                                                      item['grading_method']
+                                                          as String?,
+                                                  initialDoesSkip:
+                                                      item['does_skip']
+                                                          as bool?,
+                                                  initialNotes:
+                                                      item['notes'] as String?,
+                                                  initialGenres:
+                                                      item['genres'] != null
+                                                      ? List<String>.from(
+                                                          item['genres']
+                                                              as List<dynamic>,
+                                                        )
+                                                      : null,
+                                                  initialMediaType:
+                                                      item['media_type']
+                                                          as String?,
+                                                  initialTitle:
+                                                      item['title'] as String?,
+                                                  initialArtist:
+                                                      item['artist'] as String?,
+                                                  initialCustomImages:
+                                                      item['custom_images'] !=
+                                                          null
+                                                      ? List<String>.from(
+                                                          item['custom_images']
+                                                              as List<dynamic>,
+                                                        )
+                                                      : null,
+                                                ),
+                                          ),
+                                        ).then((result) {
+                                          if (result != null) {
+                                            if (result['published'] == true) {
                                               setState(() {
                                                 _manualItems.removeAt(index);
                                                 _autoSave();
                                               });
-                                            },
-                                            child: const Padding(
-                                              padding: EdgeInsets.only(
-                                                right: 12,
-                                              ),
-                                              child: Icon(
-                                                LucideIcons.trash2,
-                                                color: Colors.redAccent,
-                                                size: 20,
+                                            } else {
+                                              setState(() {
+                                                item['price'] = result['price'];
+                                                item['condition'] =
+                                                    result['condition'];
+                                                item['grading_method'] =
+                                                    result['grading_method'];
+                                                item['does_skip'] =
+                                                    result['does_skip'];
+                                                item['notes'] = result['notes'];
+                                                item['title'] = result['title'];
+                                                item['artist'] =
+                                                    result['artist'];
+                                                item['genres'] =
+                                                    result['genres'];
+                                                item['custom_images'] =
+                                                    result['custom_images'];
+                                                _autoSave();
+                                              });
+                                            }
+                                          }
+                                          if (_sheetController.size <= 0.55) {
+                                            _startScanner();
+                                          }
+                                        });
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: isInvalid
+                                              ? Colors.redAccent.withValues(
+                                                  alpha: 0.05,
+                                                )
+                                              : (isDark
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.05,
+                                                      )
+                                                    : const Color(0xFFF4F4F5)),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                          border: Border.all(
+                                            color: isInvalid
+                                                ? Colors.redAccent
+                                                : (isDark
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.1,
+                                                        )
+                                                      : Colors.black.withValues(
+                                                          alpha: 0.05,
+                                                        )),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            GestureDetector(
+                                              onTap: () {
+                                                setState(() {
+                                                  _manualItems.removeAt(index);
+                                                  _autoSave();
+                                                });
+                                              },
+                                              child: const Padding(
+                                                padding: EdgeInsets.only(
+                                                  right: 12,
+                                                ),
+                                                child: Icon(
+                                                  LucideIcons.trash2,
+                                                  color: Colors.redAccent,
+                                                  size: 20,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          Container(
-                                            width: 50,
-                                            height: 50,
-                                            decoration: BoxDecoration(
-                                              color: isDark
-                                                  ? Colors.white10
-                                                  : Colors.black12,
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              image: (item['custom_images'] != null && (item['custom_images'] as List).isNotEmpty)
-                                                  ? DecorationImage(
-                                                      image: (item['custom_images'] as List).first.startsWith('http')
-                                                        ? NetworkImage((item['custom_images'] as List).first) as ImageProvider
-                                                        : FileImage(File((item['custom_images'] as List).first)),
-                                                      fit: BoxFit.cover,
+                                            Container(
+                                              width: 50,
+                                              height: 50,
+                                              decoration: BoxDecoration(
+                                                color: isDark
+                                                    ? Colors.white10
+                                                    : Colors.black12,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                image:
+                                                    (item['custom_images'] !=
+                                                            null &&
+                                                        (item['custom_images']
+                                                                as List<
+                                                                  dynamic
+                                                                >)
+                                                            .isNotEmpty)
+                                                    ? DecorationImage(
+                                                        image:
+                                                            ((item['custom_images']
+                                                                            as List<
+                                                                              dynamic
+                                                                            >)
+                                                                        .first
+                                                                    as String)
+                                                                .startsWith(
+                                                                  'http',
+                                                                )
+                                                            ? NetworkImage(
+                                                                    (item['custom_images']
+                                                                                as List<dynamic>)
+                                                                            .first
+                                                                        as String,
+                                                                  )
+                                                                  as ImageProvider
+                                                            : FileImage(
+                                                                File(
+                                                                  (item['custom_images']
+                                                                              as List<
+                                                                                dynamic
+                                                                              >)
+                                                                          .first
+                                                                      as String,
+                                                                ),
+                                                              ),
+                                                        fit: BoxFit.cover,
+                                                      )
+                                                    : null,
+                                              ),
+                                              child:
+                                                  (item['custom_images'] ==
+                                                          null ||
+                                                      (item['custom_images']
+                                                              as List<dynamic>)
+                                                          .isEmpty)
+                                                  ? const Icon(
+                                                      LucideIcons.edit3,
+                                                      color: AppColors
+                                                          .textSecondary,
                                                     )
                                                   : null,
                                             ),
-                                            child: (item['custom_images'] == null || (item['custom_images'] as List).isEmpty)
-                                                ? const Icon(
-                                                    LucideIcons.edit3,
-                                                    color: AppColors.textSecondary,
-                                                  )
-                                                : null,
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  (item['title'] == null || item['title'].toString().trim().isEmpty) ? 'Blank Draft' : item['title'],
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 14,
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    (item['title'] == null ||
+                                                            item['title']
+                                                                .toString()
+                                                                .trim()
+                                                                .isEmpty)
+                                                        ? 'Blank Draft'
+                                                        : item['title']
+                                                              as String,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 14,
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                   ),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  (item['artist'] == null || item['artist'].toString().trim().isEmpty) ? 'Manual entry required' : item['artist'],
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.textSecondary,
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    (item['artist'] == null ||
+                                                            item['artist']
+                                                                .toString()
+                                                                .trim()
+                                                                .isEmpty)
+                                                        ? 'Manual entry required'
+                                                        : item['artist']
+                                                              as String,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors
+                                                          .textSecondary,
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                   ),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                          const Icon(
-                                            LucideIcons.chevronRight,
-                                            size: 20,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ],
+                                            const Icon(
+                                              LucideIcons.chevronRight,
+                                              size: 20,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
-                      ),
 
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SizedBox(height: 20),
-                            if (_queuedItems.isNotEmpty ||
-                                _manualItems.isNotEmpty)
-                            BouncingButton(
-                              onPressed: _isLoading
-                                  ? null
-                                  : () {
-                                      bool hasErrors = false;
-                                      for (var item in _queuedItems) {
-                                        if (item['grading_method'] == null) {
-                                          item['grading_method'] = 'Visual Grade Only';
-                                        }
-                                        if (item['price'] == null ||
-                                            item['condition'] == null ||
-                                            item['status'] == 'loading' ||
-                                            item['status'] == 'failed') {
-                                          hasErrors = true;
-                                        }
-                                      }
-                                      for (var item in _manualItems) {
-                                        if (item['grading_method'] == null) {
-                                          item['grading_method'] = 'Visual Grade Only';
-                                        }
-                                        if (item['price'] == null ||
-                                            item['condition'] == null) {
-                                          hasErrors = true;
-                                        }
-                                      }
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: 20),
+                                  if (_queuedItems.isNotEmpty ||
+                                      _manualItems.isNotEmpty)
+                                    BouncingButton(
+                                      onPressed: _isLoading
+                                          ? null
+                                          : () {
+                                              bool hasErrors = false;
+                                              for (var item in _queuedItems) {
+                                                if (item['grading_method'] ==
+                                                    null) {
+                                                  item['grading_method'] =
+                                                      'Visual Grade Only';
+                                                }
+                                                if (item['price'] == null ||
+                                                    item['condition'] == null ||
+                                                    item['status'] ==
+                                                        'loading' ||
+                                                    item['status'] ==
+                                                        'failed') {
+                                                  hasErrors = true;
+                                                }
+                                              }
+                                              for (var item in _manualItems) {
+                                                if (item['grading_method'] ==
+                                                    null) {
+                                                  item['grading_method'] =
+                                                      'Visual Grade Only';
+                                                }
+                                                if (item['price'] == null ||
+                                                    item['condition'] == null) {
+                                                  hasErrors = true;
+                                                }
+                                              }
 
-                                      if (hasErrors) {
-                                        setState(() => _showValidationErrors = true);
-                                        AppSnackBar.show(
-                                          context,
-                                          message: 'Please add missing info to highlighted listings.',
-                                          isError: true,
-                                        );
-                                      } else {
-                                        setState(() => _showValidationErrors = false);
-                                        _publishAll();
-                                      }
-                                    },
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Text(
-                                      'List $totalQuantity Items',
-                                      style: const TextStyle(
-                                          fontSize: 16, fontWeight: FontWeight.bold),
+                                              if (hasErrors) {
+                                                setState(
+                                                  () => _showValidationErrors =
+                                                      true,
+                                                );
+                                                AppSnackBar.show(
+                                                  context,
+                                                  message:
+                                                      'Please add missing info to highlighted listings.',
+                                                  isError: true,
+                                                );
+                                              } else {
+                                                setState(
+                                                  () => _showValidationErrors =
+                                                      false,
+                                                );
+                                                _publishAll();
+                                              }
+                                            },
+                                      child: _isLoading
+                                          ? const SizedBox(
+                                              height: 20,
+                                              width: 20,
+                                              child: CircularProgressIndicator(
+                                                color: Colors.white,
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : Text(
+                                              'List $totalQuantity Items',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                     ),
+                                  const SizedBox(height: 100),
+                                ],
+                              ),
                             ),
-                          const SizedBox(height: 100),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  ],
-                ),
-              ),
+                );
+              },
             ),
-          );
-        },
-      ),
-          BatchActionBar(
-            selectedCount: _selectedIndexes.length,
-            onClearSelection: () {
-              setState(() => _selectedIndexes.clear());
-            },
-            onEditPrice: _batchEditPrice,
-            onEditCondition: _batchEditCondition,
-            onDelete: _batchDelete,
-          ),
-        ],
-      ),
+            BatchActionBar(
+              selectedCount: _selectedIndexes.length,
+              onClearSelection: () {
+                setState(() => _selectedIndexes.clear());
+              },
+              onEditPrice: _batchEditPrice,
+              onEditCondition: _batchEditCondition,
+              onDelete: _batchDelete,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2203,10 +2466,13 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     try {
       final allItems = [..._queuedItems, ..._manualItems];
       for (final item in allItems) {
-        final data = item['data'] ?? {};
-        final results = data['results'] as List?;
-        final result = (results != null && results.isNotEmpty) ? results.first as Map : {};
-        
+        final data =
+            (item['data'] as Map<dynamic, dynamic>?) ?? <dynamic, dynamic>{};
+        final results = data['results'] as List<dynamic>?;
+        final result = (results != null && results.isNotEmpty)
+            ? results.first as Map<dynamic, dynamic>
+            : <dynamic, dynamic>{};
+
         final fullTitle = result['title'] as String? ?? 'Unknown Release';
         String parsedTitle = fullTitle;
         String parsedArtist = 'Unknown Artist';
@@ -2215,19 +2481,21 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           parsedArtist = parts.first.trim();
           parsedTitle = parts.sublist(1).join(' - ').trim();
         }
-        
+
         final title = item['title'] ?? parsedTitle;
         final artist = item['artist'] ?? parsedArtist;
 
         int? releaseYear;
         final yearStr = result['year']?.toString();
         if (yearStr != null) {
-           releaseYear = int.tryParse(yearStr);
+          releaseYear = int.tryParse(yearStr);
         }
-        
+
         final rawGenres = item['genres'] != null
-            ? List<dynamic>.from(item['genres'])
-            : (result['genre'] != null ? List<dynamic>.from(result['genre'] as List) : []);
+            ? List<dynamic>.from(item['genres'] as List<dynamic>)
+            : (result['genre'] != null
+                  ? List<dynamic>.from(result['genre'] as List<dynamic>)
+                  : <dynamic>[]);
         if (item['genres'] == null && result['style'] != null) {
           rawGenres.addAll(result['style'] as List);
         }
@@ -2235,30 +2503,35 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
         final discogsId = result['id'] as int?;
         final musicbrainzId = result['musicbrainz_id'] as String?;
         final coverArtUrl = result['cover_image'] as String?;
-        final priceCents = (double.parse(item['price']!.toString()) * 100).toInt();
+        final priceCents = (double.parse(item['price']!.toString()) * 100)
+            .toInt();
 
         List<String> imageUrls = [];
         if (item['custom_images'] != null) {
-          final customImages = List<String>.from(item['custom_images']);
+          final customImages = List<String>.from(
+            item['custom_images'] as List<dynamic>,
+          );
           for (int i = 0; i < customImages.length; i++) {
             final path = customImages[i];
             if (path.startsWith('http')) {
               imageUrls.add(path);
             } else {
               final file = File(path);
-              final fileName = '${DateTime.now().millisecondsSinceEpoch}_custom_$i.jpg';
+              final fileName =
+                  '${DateTime.now().millisecondsSinceEpoch}_custom_$i.jpg';
               final filePath = '$sellerId/$fileName';
-              await client.storage.from('listing_images').upload(
-                filePath,
-                file,
-              );
-              final url = client.storage.from('listing_images').getPublicUrl(filePath);
+              await client.storage
+                  .from('listing_images')
+                  .upload(filePath, file);
+              final url = client.storage
+                  .from('listing_images')
+                  .getPublicUrl(filePath);
               imageUrls.add(url);
             }
           }
         }
 
-        final int quantity = item['quantity'] ?? 1;
+        final int quantity = (item['quantity'] as int?) ?? 1;
         final List<Map<String, dynamic>> inserts = [];
         for (int q = 0; q < quantity; q++) {
           inserts.add({
@@ -2331,7 +2604,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
             final drafts = ScanDraftsService.instance.getDrafts();
 
             return ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
@@ -2339,13 +2614,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                     bottom: MediaQuery.of(context).viewInsets.bottom,
                     left: 20,
                     right: 20,
-                    top: 10, // Reduced from 24 to accommodate handle space nicely
+                    top:
+                        10, // Reduced from 24 to accommodate handle space nicely
                   ),
                   decoration: BoxDecoration(
-                    color: isDark 
-                        ? const Color(0xFF18181B).withValues(alpha: 0.85) 
+                    color: isDark
+                        ? const Color(0xFF18181B).withValues(alpha: 0.85)
                         : Colors.white.withValues(alpha: 0.85),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(16),
+                    ),
                     border: Border.all(
                       color: isDark ? Colors.white10 : Colors.black12,
                       width: 0.5,
@@ -2372,7 +2650,7 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                           child: Text(
                             'Draft Batches',
                             style: TextStyle(
-                              fontSize: 18, 
+                              fontSize: 18,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.5,
                             ),
@@ -2399,19 +2677,29 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   _activeDraftName = null;
                                   _isLoading = false;
                                 });
-                                await ScanDraftsService.instance.clearActiveSession();
+                                await ScanDraftsService.instance
+                                    .clearActiveSession();
                                 if (context.mounted) {
-                                  AppSnackBar.show(context, message: 'Draft updated successfully!');
+                                  AppSnackBar.show(
+                                    context,
+                                    message: 'Draft updated successfully!',
+                                  );
                                 }
                               },
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(LucideIcons.save, size: 18, color: Colors.white),
+                                  const Icon(
+                                    LucideIcons.save,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
                                   const SizedBox(width: 8),
                                   Text(
                                     'UPDATE "${_activeDraftName?.toUpperCase()}"',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -2438,21 +2726,31 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 _isDirty = false;
                                 _isLoading = false;
                               });
-                              await ScanDraftsService.instance.clearActiveSession();
+                              await ScanDraftsService.instance
+                                  .clearActiveSession();
                               if (context.mounted) {
-                                AppSnackBar.show(context, message: 'Saved as "$nextName"!');
+                                AppSnackBar.show(
+                                  context,
+                                  message: 'Saved as "$nextName"!',
+                                );
                               }
                             },
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(LucideIcons.folderPlus, size: 18, color: Colors.white),
+                                const Icon(
+                                  LucideIcons.folderPlus,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  _activeDraftId != null 
-                                      ? 'SAVE AS NEW BATCH' 
+                                  _activeDraftId != null
+                                      ? 'SAVE AS NEW BATCH'
                                       : 'SAVE CURRENT QUEUE AS DRAFT ($totalItems)',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
@@ -2478,14 +2776,16 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                 Container(
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
-                                    color: isDark 
-                                        ? Colors.white.withValues(alpha: 0.03) 
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.03)
                                         : Colors.black.withValues(alpha: 0.03),
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
                                     LucideIcons.folderOpen,
-                                    color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.3),
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.3)
+                                        : Colors.black.withValues(alpha: 0.3),
                                     size: 40,
                                   ),
                                 ),
@@ -2495,7 +2795,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white54 : Colors.black54,
+                                    color: isDark
+                                        ? Colors.white54
+                                        : Colors.black54,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -2503,7 +2805,9 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                   'Scanned queues you save will appear here.',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.3),
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.3)
+                                        : Colors.black.withValues(alpha: 0.3),
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
@@ -2513,7 +2817,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                         else
                           Container(
                             constraints: BoxConstraints(
-                              maxHeight: MediaQuery.of(context).size.height * 0.45,
+                              maxHeight:
+                                  MediaQuery.of(context).size.height * 0.45,
                             ),
                             child: ListView.builder(
                               shrinkWrap: true,
@@ -2521,25 +2826,46 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                               itemBuilder: (context, index) {
                                 final draft = drafts[index];
                                 final title = draft['name'] ?? 'Untitled Batch';
-                                final qItems = (draft['queued_items'] as List?)?.length ?? 0;
-                                final mItems = (draft['manual_items'] as List?)?.length ?? 0;
+                                final qItems =
+                                    (draft['queued_items'] as List?)?.length ??
+                                    0;
+                                final mItems =
+                                    (draft['manual_items'] as List?)?.length ??
+                                    0;
                                 final total = qItems + mItems;
-                                final updatedStr = draft['updated_at'] as String?;
-                                final updatedAt = updatedStr != null ? DateTime.tryParse(updatedStr) : null;
+                                final updatedStr =
+                                    draft['updated_at'] as String?;
+                                final updatedAt = updatedStr != null
+                                    ? DateTime.tryParse(updatedStr)
+                                    : null;
                                 final List<Map<String, dynamic>> allItems = [
-                                  ...((draft['queued_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? []),
-                                  ...((draft['manual_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)) ?? []),
+                                  ...((draft['queued_items'] as List?)?.map(
+                                        (e) =>
+                                            Map<String, dynamic>.from(e as Map),
+                                      ) ??
+                                      []),
+                                  ...((draft['manual_items'] as List?)?.map(
+                                        (e) =>
+                                            Map<String, dynamic>.from(e as Map),
+                                      ) ??
+                                      []),
                                 ];
 
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 10),
                                   decoration: BoxDecoration(
-                                    color: isDark 
-                                        ? const Color(0xFF27272A).withValues(alpha: 0.4) 
+                                    color: isDark
+                                        ? const Color(
+                                            0xFF27272A,
+                                          ).withValues(alpha: 0.4)
                                         : Colors.white.withValues(alpha: 0.4),
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
-                                      color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                                      color: isDark
+                                          ? Colors.white10
+                                          : Colors.black.withValues(
+                                              alpha: 0.05,
+                                            ),
                                       width: 1,
                                     ),
                                   ),
@@ -2555,19 +2881,27 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                           _loadDraft(draft);
                                         },
                                         child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 14,
+                                          ),
                                           child: Row(
                                             children: [
-                                              _buildDraftPreviewCollage(allItems, isDark),
+                                              _buildDraftPreviewCollage(
+                                                allItems,
+                                                isDark,
+                                              ),
                                               const SizedBox(width: 12),
                                               Expanded(
                                                 child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
-                                                      title,
+                                                      title as String,
                                                       style: const TextStyle(
-                                                        fontWeight: FontWeight.w700,
+                                                        fontWeight:
+                                                            FontWeight.w700,
                                                         fontSize: 14,
                                                         letterSpacing: -0.2,
                                                       ),
@@ -2577,25 +2911,43 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
                                                       '$total items • Saved ${updatedAt != null ? _formatTimestamp(updatedAt) : "unknown"}',
                                                       style: TextStyle(
                                                         fontSize: 12,
-                                                        color: isDark ? Colors.white60 : Colors.black54,
+                                                        color: isDark
+                                                            ? Colors.white60
+                                                            : Colors.black54,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
                                               ),
                                               IconButton(
-                                                icon: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 20),
+                                                icon: const Icon(
+                                                  LucideIcons.trash2,
+                                                  color: Colors.redAccent,
+                                                  size: 20,
+                                                ),
                                                 onPressed: () async {
                                                   HapticFeedback.mediumImpact();
-                                                  await ScanDraftsService.instance.deleteDraft(draft['id']);
+                                                  await ScanDraftsService
+                                                      .instance
+                                                      .deleteDraft(
+                                                        draft['id'] as String,
+                                                      );
                                                   if (mounted) {
-                                                    try { setSheetState(() {}); } catch (_) {}
+                                                    try {
+                                                      setSheetState(() {});
+                                                    } catch (_) {}
                                                   }
                                                 },
                                               ),
                                               Icon(
-                                                LucideIcons.chevronRight, 
-                                                color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.3),
+                                                LucideIcons.chevronRight,
+                                                color: isDark
+                                                    ? Colors.white.withValues(
+                                                        alpha: 0.3,
+                                                      )
+                                                    : Colors.black.withValues(
+                                                        alpha: 0.3,
+                                                      ),
                                                 size: 20,
                                               ),
                                             ],
@@ -2622,27 +2974,44 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
   }
 
   String _formatTimestamp(DateTime dt) {
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     final period = dt.hour >= 12 ? 'PM' : 'AM';
     final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
     final min = dt.minute.toString().padLeft(2, '0');
     return '${months[dt.month - 1]} ${dt.day}, $hour:$min $period';
   }
 
-
-
   void _loadDraft(Map<String, dynamic> draft) {
     setState(() {
       _queuedItems.clear();
       _queuedItems.addAll(
-        ((draft['queued_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? []),
+        ((draft['queued_items'] as List?)
+                ?.map((e) => Map<String, dynamic>.from(e as Map))
+                .toList() ??
+            []),
       );
       _manualItems.clear();
       _manualItems.addAll(
-        ((draft['manual_items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? []),
+        ((draft['manual_items'] as List?)
+                ?.map((e) => Map<String, dynamic>.from(e as Map))
+                .toList() ??
+            []),
       );
-      _activeDraftId = draft['id'];
-      _activeDraftName = draft['name'];
+      _activeDraftId = draft['id'] as String?;
+      _activeDraftName = draft['name'] as String?;
       _isDirty = false;
     });
     _autoSave(markDirty: false);
@@ -2659,7 +3028,8 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
           WidgetsBinding.instance.addPostFrameCallback((_) {
             AppSnackBar.show(
               context,
-              message: 'Note: loaded draft is over 14 days old. Double-check prices and condition grading.',
+              message:
+                  'Note: loaded draft is over 14 days old. Double-check prices and condition grading.',
             );
           });
         }
@@ -2667,7 +3037,10 @@ class _ScanListingScreenState extends State<ScanListingScreen> with SingleTicker
     }
   }
 
-  Widget _buildDraftPreviewCollage(List<Map<String, dynamic>> items, bool isDark) {
+  Widget _buildDraftPreviewCollage(
+    List<Map<String, dynamic>> items,
+    bool isDark,
+  ) {
     return ScanListingScreen.buildDraftPreviewCollage(items, isDark);
   }
 }
@@ -2676,19 +3049,16 @@ class ScannerOverlayPainter extends CustomPainter {
   final Rect scanBoxRect;
   final double borderRadius;
 
-  ScannerOverlayPainter({
-    required this.scanBoxRect,
-    this.borderRadius = 16.0,
-  });
+  ScannerOverlayPainter({required this.scanBoxRect, this.borderRadius = 16.0});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final backgroundPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final backgroundPath = Path()
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     final cutoutPath = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        scanBoxRect,
-        Radius.circular(borderRadius),
-      ));
+      ..addRRect(
+        RRect.fromRectAndRadius(scanBoxRect, Radius.circular(borderRadius)),
+      );
 
     // Combine them to get the background mask with a hole
     final maskPath = Path.combine(
@@ -2706,6 +3076,94 @@ class ScannerOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ScannerOverlayPainter oldDelegate) {
-    return oldDelegate.scanBoxRect != scanBoxRect || oldDelegate.borderRadius != borderRadius;
+    return oldDelegate.scanBoxRect != scanBoxRect ||
+        oldDelegate.borderRadius != borderRadius;
+  }
+}
+
+class _PriceInputSheet extends StatefulWidget {
+  const _PriceInputSheet({
+    required this.title,
+    required this.submitLabel,
+    this.initialValue,
+  });
+
+  final String title;
+  final String submitLabel;
+  final String? initialValue;
+
+  @override
+  State<_PriceInputSheet> createState() => _PriceInputSheetState();
+}
+
+class _PriceInputSheetState extends State<_PriceInputSheet> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+        left: 24,
+        right: 24,
+        top: 24,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF18181B) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              autofocus: true,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+              decoration: InputDecoration(
+                prefixText: '₱ ',
+                filled: true,
+                fillColor: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.03),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onSubmitted: (val) => Navigator.pop(context, val),
+            ),
+            const SizedBox(height: 24),
+            BouncingButton(
+              onPressed: () => Navigator.pop(context, _controller.text),
+              child: Text(widget.submitLabel),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
   }
 }

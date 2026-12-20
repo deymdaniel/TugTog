@@ -1,7 +1,8 @@
 import 'dart:async';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,20 +18,28 @@ import 'package:tugtog/screens/settings_screen.dart';
 import 'package:tugtog/screens/reviews_screen.dart';
 import 'package:tugtog/screens/order_status_screen.dart';
 import 'package:tugtog/screens/item_details_screen.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String? userId;
   final String? currentUserIdOverride;
-  final Future<Map<String, dynamic>?> Function(String userId)? fetchProfileOverride;
-  final Future<Map<String, dynamic>?> Function(String userId)? fetchStatsOverride;
-  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchActiveListingsOverride;
-  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchSoldListingsOverride;
-  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchSalesOverride;
-  final Future<List<dynamic>?> Function(String userId, int start, int end)? fetchPurchasesOverride;
+  final Future<Map<String, dynamic>?> Function(String userId)?
+  fetchProfileOverride;
+  final Future<Map<String, dynamic>?> Function(String userId)?
+  fetchStatsOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)?
+  fetchActiveListingsOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)?
+  fetchSoldListingsOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)?
+  fetchSalesOverride;
+  final Future<List<dynamic>?> Function(String userId, int start, int end)?
+  fetchPurchasesOverride;
   final Future<Set<String>?> Function(String userId)? fetchFavoritesOverride;
-  final Future<bool?> Function(String followerId, String targetUserId)? followCheckOverride;
+  final Future<bool?> Function(String followerId, String targetUserId)?
+  followCheckOverride;
   final Future<int?> Function(String userId)? reviewsCountOverride;
 
   const ProfileScreen({
@@ -52,7 +61,8 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
+class _ProfileScreenState extends State<ProfileScreen>
+    with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
   StreamSubscription<AuthState>? _authStateSubscription;
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
   StreamSubscription<int>? _navigationSubscription;
@@ -64,7 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     'followers': 0,
     'following': 0,
   };
-  
+
   int _reviewsCount = 0;
   List<dynamic> _activeListings = [];
   List<dynamic> _soldListings = [];
@@ -101,12 +111,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   String? _targetBio;
   String? _memberSince;
   bool _isFollowing = false;
-  
+
   late TabController _tabController;
   late ScrollController _scrollController;
 
   bool get _isSelf {
-    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ??
+        SupabaseService.instance.client.auth.currentUser?.id;
     return widget.userId == null || widget.userId == currentUserId;
   }
 
@@ -128,21 +140,26 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     });
 
     if (widget.currentUserIdOverride == null) {
-      _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
-        if (mounted) {
-          setState(() {});
-          _updateTabControllerIfNeeded();
-          if (data.session != null) {
-            _fetchProfileData();
-          } else {
-            _targetUsername = null;
-            _targetAvatarUrl = null;
-            _targetBio = null;
-            _memberSince = null;
-            _stats = {};
-          }
-        }
-      });
+      _authStateSubscription = SupabaseService
+          .instance
+          .client
+          .auth
+          .onAuthStateChange
+          .listen((data) {
+            if (mounted) {
+              setState(() {});
+              _updateTabControllerIfNeeded();
+              if (data.session != null) {
+                _fetchProfileData();
+              } else {
+                _targetUsername = null;
+                _targetAvatarUrl = null;
+                _targetBio = null;
+                _memberSince = null;
+                _stats = {};
+              }
+            }
+          });
     }
 
     _fetchProfileData();
@@ -154,7 +171,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     final expectedLength = _isSelf ? 3 : 2;
     if (_tabController.length != expectedLength) {
       _tabController.dispose();
-      _tabController = TabController(length: expectedLength, vsync: this, initialIndex: 0);
+      _tabController = TabController(
+        length: expectedLength,
+        vsync: this,
+        initialIndex: 0,
+      );
       _tabController.addListener(() {
         if (!_tabController.indexIsChanging && mounted) {
           setState(() {});
@@ -167,7 +188,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   @override
   void didUpdateWidget(ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.userId != oldWidget.userId || widget.currentUserIdOverride != oldWidget.currentUserIdOverride) {
+    if (widget.userId != oldWidget.userId ||
+        widget.currentUserIdOverride != oldWidget.currentUserIdOverride) {
       _updateTabControllerIfNeeded();
       _fetchProfileData();
     }
@@ -185,96 +207,109 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   }
 
   void _setupNavigationSubscription() {
-    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen((index) {
-      if (index == 3 && mounted && _scrollController.hasClients) {
-        _scrollController.animateTo(
-          0.0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
-    });
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen(
+      (index) {
+        if (index == 3 && mounted && _scrollController.hasClients) {
+          _scrollController.animateTo(
+            0.0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      },
+    );
   }
 
   void _setupListingUpdatesSubscription() {
-    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
-      if (!mounted) return;
-      final listingId = update['id'] as String?;
-      if (listingId == null) return;
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates
+        .listen((update) {
+          if (!mounted) return;
+          final listingId = update['id'] as String?;
+          if (listingId == null) return;
 
-      bool didChange = false;
+          bool didChange = false;
 
-      void updateInList(List<dynamic> list) {
-        for (var i = 0; i < list.length; i++) {
-          if (list[i]['id'] == listingId) {
-            final copy = Map<String, dynamic>.from(list[i]);
-            update.forEach((key, value) {
-              if (key != 'id' && key != 'is_favorited') {
-                copy[key] = value;
-              }
-            });
-            if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
-              final isFavorited = update['is_favorited'] as bool;
-              final wasFavorited = _favoritedIds.contains(listingId);
-              if (isFavorited != wasFavorited) {
-                final currentCount = copy['favorite_count'] as int? ?? 0;
-                copy['favorite_count'] = isFavorited ? currentCount + 1 : (currentCount - 1).clamp(0, double.infinity).toInt();
+          void updateInList(List<dynamic> list) {
+            for (var i = 0; i < list.length; i++) {
+              if (list[i]['id'] == listingId) {
+                final copy = Map<String, dynamic>.from(
+                  list[i] as Map<dynamic, dynamic>,
+                );
+                update.forEach((key, value) {
+                  if (key != 'id' && key != 'is_favorited') {
+                    copy[key] = value;
+                  }
+                });
+                if (update.containsKey('is_favorited') &&
+                    !update.containsKey('favorite_count')) {
+                  final isFavorited = update['is_favorited'] as bool;
+                  final wasFavorited = _favoritedIds.contains(listingId);
+                  if (isFavorited != wasFavorited) {
+                    final currentCount = copy['favorite_count'] as int? ?? 0;
+                    copy['favorite_count'] = isFavorited
+                        ? currentCount + 1
+                        : (currentCount - 1).clamp(0, double.infinity).toInt();
+                  }
+                }
+                list[i] = copy;
+                didChange = true;
               }
             }
-            list[i] = copy;
-            didChange = true;
           }
-        }
-      }
 
-      void updateInOrderList(List<dynamic> list) {
-        for (var i = 0; i < list.length; i++) {
-          final order = list[i];
-          final listingsList = order['listings'] as List?;
-          if (listingsList != null && listingsList.isNotEmpty) {
-            final listing = listingsList.first;
-            if (listing != null && listing['id'] == listingId) {
-              final copyListing = Map<String, dynamic>.from(listing);
-              update.forEach((key, value) {
-                if (key != 'id' && key != 'is_favorited') {
-                  copyListing[key] = value;
+          void updateInOrderList(List<dynamic> list) {
+            for (var i = 0; i < list.length; i++) {
+              final order = list[i];
+              final listingsList = order['listings'] as List?;
+              if (listingsList != null && listingsList.isNotEmpty) {
+                final listing = listingsList.first;
+                if (listing != null && listing['id'] == listingId) {
+                  final copyListing = Map<String, dynamic>.from(
+                    listing as Map<dynamic, dynamic>,
+                  );
+                  update.forEach((key, value) {
+                    if (key != 'id' && key != 'is_favorited') {
+                      copyListing[key] = value;
+                    }
+                  });
+                  final copyOrder = Map<String, dynamic>.from(
+                    order as Map<dynamic, dynamic>,
+                  );
+                  copyOrder['listings'] = [copyListing];
+                  list[i] = copyOrder;
+                  didChange = true;
                 }
-              });
-              final copyOrder = Map<String, dynamic>.from(order);
-              copyOrder['listings'] = [copyListing];
-              list[i] = copyOrder;
+              }
+            }
+          }
+
+          updateInList(_activeListings);
+          updateInList(_soldListings);
+          updateInOrderList(_salesHistory);
+          updateInOrderList(_orderHistory);
+
+          if (update.containsKey('is_favorited')) {
+            final isFavorited = update['is_favorited'] as bool;
+            final wasFavorited = _favoritedIds.contains(listingId);
+            if (isFavorited != wasFavorited) {
+              if (isFavorited) {
+                _favoritedIds.add(listingId);
+              } else {
+                _favoritedIds.remove(listingId);
+              }
               didChange = true;
             }
           }
-        }
-      }
 
-      updateInList(_activeListings);
-      updateInList(_soldListings);
-      updateInOrderList(_salesHistory);
-      updateInOrderList(_orderHistory);
-
-      if (update.containsKey('is_favorited')) {
-        final isFavorited = update['is_favorited'] as bool;
-        final wasFavorited = _favoritedIds.contains(listingId);
-        if (isFavorited != wasFavorited) {
-          if (isFavorited) {
-            _favoritedIds.add(listingId);
-          } else {
-            _favoritedIds.remove(listingId);
+          if (didChange) {
+            setState(() {});
           }
-          didChange = true;
-        }
-      }
-
-      if (didChange) {
-        setState(() {});
-      }
-    });
+        });
   }
 
   void _scrollListener() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
       _loadMoreForActiveTab();
     }
   }
@@ -355,27 +390,35 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       _activeListings = [];
       _isActiveListingsLoaded = false;
     }
-    
+
     if (_isLoadingActiveListings || !_activeHasMore) return;
-    
+
     setState(() {
       _isLoadingActiveListings = true;
     });
 
     final client = SupabaseService.instance.client;
-    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ?? client.auth.currentUser?.id;
     final targetUserId = widget.userId ?? currentUserId;
     if (targetUserId == null) return;
-    
+
     final start = _activePage * 20;
     final end = start + 19;
-    
+
     try {
       final List<dynamic> listings;
       if (widget.fetchActiveListingsOverride != null) {
-        listings = await widget.fetchActiveListingsOverride!(targetUserId, start, end) ?? [];
+        listings =
+            await widget.fetchActiveListingsOverride!(
+              targetUserId,
+              start,
+              end,
+            ) ??
+            [];
       } else {
-        final response = await client.from('listings')
+        final response = await client
+            .from('listings')
             .select('*, profiles:seller_id(username, avatar_url)')
             .eq('seller_id', targetUserId)
             .eq('is_sold', false)
@@ -383,7 +426,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             .range(start, end);
         listings = response as List<dynamic>;
       }
-      
+
       if (mounted) {
         setState(() {
           _activeListings.addAll(listings);
@@ -409,27 +452,31 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       _soldListings = [];
       _isSoldListingsLoaded = false;
     }
-    
+
     if (_isLoadingSoldListings || !_soldHasMore) return;
-    
+
     setState(() {
       _isLoadingSoldListings = true;
     });
 
     final client = SupabaseService.instance.client;
-    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ?? client.auth.currentUser?.id;
     final targetUserId = widget.userId ?? currentUserId;
     if (targetUserId == null) return;
-    
+
     final start = _soldPage * 20;
     final end = start + 19;
-    
+
     try {
       final List<dynamic> listings;
       if (widget.fetchSoldListingsOverride != null) {
-        listings = await widget.fetchSoldListingsOverride!(targetUserId, start, end) ?? [];
+        listings =
+            await widget.fetchSoldListingsOverride!(targetUserId, start, end) ??
+            [];
       } else {
-        final response = await client.from('listings')
+        final response = await client
+            .from('listings')
             .select('*, profiles:seller_id(username, avatar_url)')
             .eq('seller_id', targetUserId)
             .eq('is_sold', true)
@@ -437,7 +484,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             .range(start, end);
         listings = response as List<dynamic>;
       }
-      
+
       if (mounted) {
         setState(() {
           _soldListings.addAll(listings);
@@ -463,27 +510,30 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       _salesHistory = [];
       _isSalesHistoryLoaded = false;
     }
-    
+
     if (_isLoadingSalesHistory || !_salesHasMore) return;
-    
+
     setState(() {
       _isLoadingSalesHistory = true;
     });
 
     final client = SupabaseService.instance.client;
-    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ?? client.auth.currentUser?.id;
     if (currentUserId == null) return;
     final targetUserId = widget.userId ?? currentUserId;
-    
+
     final start = _salesPage * 20;
     final end = start + 19;
-    
+
     try {
       final List<dynamic> sales;
       if (widget.fetchSalesOverride != null) {
-        sales = await widget.fetchSalesOverride!(targetUserId, start, end) ?? [];
+        sales =
+            await widget.fetchSalesOverride!(targetUserId, start, end) ?? [];
       } else {
-        final response = await client.from('orders')
+        final response = await client
+            .from('orders')
             .select('*, listings(*)')
             .eq('seller_id', targetUserId)
             .neq('status', 'cancelled_abandoned')
@@ -491,7 +541,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             .range(start, end);
         sales = response as List<dynamic>;
       }
-      
+
       if (mounted) {
         setState(() {
           _salesHistory.addAll(sales);
@@ -517,27 +567,31 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       _orderHistory = [];
       _isOrderHistoryLoaded = false;
     }
-    
+
     if (_isLoadingOrderHistory || !_orderHasMore) return;
-    
+
     setState(() {
       _isLoadingOrderHistory = true;
     });
 
     final client = SupabaseService.instance.client;
-    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ?? client.auth.currentUser?.id;
     if (currentUserId == null) return;
     final targetUserId = widget.userId ?? currentUserId;
-    
+
     final start = _orderPage * 20;
     final end = start + 19;
-    
+
     try {
       final List<dynamic> orders;
       if (widget.fetchPurchasesOverride != null) {
-        orders = await widget.fetchPurchasesOverride!(targetUserId, start, end) ?? [];
+        orders =
+            await widget.fetchPurchasesOverride!(targetUserId, start, end) ??
+            [];
       } else {
-        final response = await client.from('orders')
+        final response = await client
+            .from('orders')
             .select('*, listings(*)')
             .eq('buyer_id', targetUserId)
             .neq('status', 'cancelled_abandoned')
@@ -545,7 +599,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             .range(start, end);
         orders = response as List<dynamic>;
       }
-      
+
       if (mounted) {
         setState(() {
           _orderHistory.addAll(orders);
@@ -565,7 +619,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   }
 
   Future<void> _fetchFavorites() async {
-    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ??
+        SupabaseService.instance.client.auth.currentUser?.id;
     if (currentUserId == null) return;
 
     if (widget.fetchFavoritesOverride != null) {
@@ -585,20 +641,25 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           .eq('user_id', currentUserId);
       if (mounted) {
         setState(() {
-          _favoritedIds = List<Map<String, dynamic>>.from(response)
-              .map((item) => item['listing_id'] as String)
-              .toSet();
+          _favoritedIds = List<Map<String, dynamic>>.from(
+            response,
+          ).map((item) => item['listing_id'] as String).toSet();
         });
       }
     } catch (_) {}
   }
 
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
-    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ??
+        SupabaseService.instance.client.auth.currentUser?.id;
     if (currentUserId == null) {
-      AuthBottomSheet.show(context, onSuccess: () {
-        _fetchProfileData();
-      });
+      AuthBottomSheet.show(
+        context,
+        onSuccess: () {
+          _fetchProfileData();
+        },
+      );
       return;
     }
 
@@ -617,18 +678,26 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       if (isAlreadyFavorited) {
         _favoritedIds.remove(listingId);
         for (var l in _activeListings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
         for (var l in _soldListings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
       } else {
         _favoritedIds.add(listingId);
         for (var l in _activeListings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         }
         for (var l in _soldListings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         }
       }
     });
@@ -653,7 +722,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       }
       _fetchProfileData();
     } catch (e) {
-      if (!isAlreadyFavorited && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
+      if (!isAlreadyFavorited &&
+          (e.toString().contains('23505') ||
+              e.toString().contains('unique constraint'))) {
         if (mounted) {
           setState(() {
             _favoritedIds.add(listingId);
@@ -670,18 +741,26 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
           for (var l in _activeListings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            }
           }
           for (var l in _soldListings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            }
           }
         } else {
           _favoritedIds.remove(listingId);
           for (var l in _activeListings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            }
           }
           for (var l in _soldListings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            }
           }
         }
       });
@@ -694,7 +773,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
   Future<void> _fetchProfileData() async {
     final client = SupabaseService.instance.client;
-    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ?? client.auth.currentUser?.id;
     final targetUserId = widget.userId ?? currentUserId;
     if (targetUserId == null) return;
 
@@ -726,7 +806,20 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             if (data['created_at'] != null) {
               final date = DateTime.tryParse(data['created_at'] as String);
               if (date != null) {
-                final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                final months = [
+                  'Jan',
+                  'Feb',
+                  'Mar',
+                  'Apr',
+                  'May',
+                  'Jun',
+                  'Jul',
+                  'Aug',
+                  'Sep',
+                  'Oct',
+                  'Nov',
+                  'Dec',
+                ];
                 _memberSince = '${months[date.month - 1]} ${date.year}';
               }
             }
@@ -740,7 +833,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       try {
         final bool isFollowing;
         if (widget.followCheckOverride != null) {
-          isFollowing = await widget.followCheckOverride!(currentUserId, targetUserId) ?? false;
+          isFollowing =
+              await widget.followCheckOverride!(currentUserId, targetUserId) ??
+              false;
         } else {
           final followCheck = await client
               .from('follows')
@@ -779,11 +874,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     try {
       // Fetch stats
-      final statsResponse;
+      final dynamic statsResponse;
       if (widget.fetchStatsOverride != null) {
         statsResponse = await widget.fetchStatsOverride!(targetUserId);
       } else {
-        statsResponse = await client.rpc('get_profile_stats', params: {'target_user_id': targetUserId});
+        statsResponse = await client.rpc<dynamic>(
+          'get_profile_stats',
+          params: {'target_user_id': targetUserId},
+        );
       }
       if (mounted && statsResponse != null) {
         setState(() {
@@ -796,14 +894,14 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
     try {
       await _fetchFavorites();
-      
+
       if (mounted) {
         setState(() {
           _isLoadingTabs = false;
           _hasFetched = true;
         });
       }
-      
+
       await _fetchActiveTab(refresh: true);
       _markOtherTabsNeedsLoad();
     } catch (e) {
@@ -818,13 +916,17 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
 
   Future<void> _toggleFollow() async {
     final client = SupabaseService.instance.client;
-    final currentUserId = widget.currentUserIdOverride ?? client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ?? client.auth.currentUser?.id;
     if (_isSelf) return;
 
     if (currentUserId == null) {
-      AuthBottomSheet.show(context, onSuccess: () {
-        _fetchProfileData();
-      });
+      AuthBottomSheet.show(
+        context,
+        onSuccess: () {
+          _fetchProfileData();
+        },
+      );
       return;
     }
 
@@ -888,7 +990,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             offset: const Offset(0, 6),
           ),
         ],
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.1),
+          width: 1,
+        ),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -928,8 +1033,10 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                       fit: BoxFit.cover,
                       memCacheWidth: 120,
                       memCacheHeight: 120,
-                      placeholder: (context, url) => const CircularProgressIndicator(),
-                      errorWidget: (context, url, err) => _buildInitialsLabel(username),
+                      placeholder: (context, url) =>
+                          const CircularProgressIndicator(),
+                      errorWidget: (context, url, err) =>
+                          _buildInitialsLabel(username),
                     )
                   : _buildInitialsLabel(username),
             ),
@@ -959,8 +1066,6 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
       ),
     );
   }
-
-
 
   Widget _buildStatusBadge(String status, bool isDark) {
     Color color;
@@ -1028,11 +1133,13 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: _isFollowing ? (isDark ? Colors.white10 : Colors.black12) : activeColor,
+          color: _isFollowing
+              ? (isDark ? Colors.white10 : Colors.black12)
+              : activeColor,
           borderRadius: BorderRadius.circular(100),
           border: Border.all(
-            color: _isFollowing 
-                ? (isDark ? Colors.white24 : Colors.black26) 
+            color: _isFollowing
+                ? (isDark ? Colors.white24 : Colors.black26)
                 : Colors.transparent,
             width: 1,
           ),
@@ -1040,8 +1147,8 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         child: Text(
           _isFollowing ? 'Following' : 'Follow',
           style: TextStyle(
-            color: _isFollowing 
-                ? (isDark ? Colors.white70 : Colors.black87) 
+            color: _isFollowing
+                ? (isDark ? Colors.white70 : Colors.black87)
                 : Colors.white,
             fontWeight: FontWeight.bold,
             fontSize: 12,
@@ -1056,52 +1163,69 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     super.build(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final currentUserId = widget.currentUserIdOverride ?? SupabaseService.instance.client.auth.currentUser?.id;
+    final currentUserId =
+        widget.currentUserIdOverride ??
+        SupabaseService.instance.client.auth.currentUser?.id;
     final targetUserId = widget.userId ?? currentUserId;
 
     if (targetUserId != null) {
       final String username = _targetUsername ?? 'Collector';
-      final String bio = _targetBio ?? 'Avid music collector and TugTog member.';
+      final String bio =
+          _targetBio ?? 'Avid music collector and TugTog member.';
       final String? avatarUrl = _targetAvatarUrl;
-      
+
       final rating = (_stats['avg_rating'] as num?)?.toDouble() ?? 0.0;
       final likes = _stats['likes'] as int? ?? 0;
       final followers = _stats['followers'] as int? ?? 0;
       final following = _stats['following'] as int? ?? 0;
 
       return Scaffold(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : AppColors.background,
         appBar: AppBar(
-          backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+          backgroundColor: isDark
+              ? AppColors.darkBackground
+              : AppColors.background,
           elevation: 0,
           scrolledUnderElevation: 0,
-          leading: !_isSelf ? IconButton(
-            icon: const Icon(LucideIcons.arrowLeft, size: 24),
-            onPressed: () => Navigator.of(context).pop(),
-          ) : null,
+          leading: !_isSelf
+              ? IconButton(
+                  icon: const Icon(LucideIcons.arrowLeft, size: 24),
+                  onPressed: () => Navigator.of(context).pop(),
+                )
+              : null,
           title: Text(
-            _isSelf ? 'Profile' : "$username's Profile", 
+            _isSelf ? 'Profile' : "$username's Profile",
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
           ),
-          actions: _isSelf ? [
-            IconButton(
-              icon: const Icon(LucideIcons.settings, size: 24),
-              onPressed: () async {
-                final result = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-                if (result == true) {
-                  _fetchProfileData();
-                }
-              },
-            ),
-            const SizedBox(width: 8),
-          ] : null,
+          actions: _isSelf
+              ? [
+                  IconButton(
+                    icon: const Icon(LucideIcons.settings, size: 24),
+                    onPressed: () async {
+                      final result = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute<bool>(
+                          builder: (_) => const SettingsScreen(),
+                        ),
+                      );
+                      if (result == true) {
+                        _fetchProfileData();
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ]
+              : null,
         ),
         body: RefreshIndicator(
           color: AppColors.primary,
           onRefresh: _fetchProfileData,
           child: CustomScrollView(
             controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
@@ -1112,9 +1236,15 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildVinylAvatar(avatarUrl, username, isDark)
-                              .animate()
-                              .scale(delay: 100.ms, duration: 300.ms, curve: Curves.easeOutBack),
+                          _buildVinylAvatar(
+                            avatarUrl,
+                            username,
+                            isDark,
+                          ).animate().scale(
+                            delay: 100.ms,
+                            duration: 300.ms,
+                            curve: Curves.easeOutBack,
+                          ),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -1125,23 +1255,30 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                   children: [
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             username,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.titleLarge?.copyWith(
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: -0.5,
-                                            ),
+                                            style: theme.textTheme.titleLarge
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: -0.5,
+                                                ),
                                           ),
                                           const SizedBox(height: 2),
                                           GestureDetector(
                                             onTap: () {
-                                              Navigator.of(context).push(MaterialPageRoute(
-                                                builder: (_) => ReviewsScreen(userId: targetUserId, username: username),
-                                              ));
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute<void>(
+                                                  builder: (_) => ReviewsScreen(
+                                                    userId: targetUserId,
+                                                    username: username,
+                                                  ),
+                                                ),
+                                              );
                                             },
                                             behavior: HitTestBehavior.opaque,
                                             child: Row(
@@ -1154,7 +1291,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                                   style: TextStyle(
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.bold,
-                                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                                    color: isDark
+                                                        ? AppColors.darkPrimary
+                                                        : AppColors.primary,
                                                   ),
                                                 ),
                                               ],
@@ -1174,42 +1313,61 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                                   children: [
                                     Text(
                                       '$followers',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'followers',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600,
                                       ),
                                     ),
                                     const SizedBox(width: 12),
                                     Text(
                                       '$following',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'following',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600,
                                       ),
                                     ),
                                     const Spacer(),
-                                    Icon(LucideIcons.heart, size: 14, color: Colors.redAccent),
+                                    const Icon(
+                                      LucideIcons.heart,
+                                      size: 14,
+                                      color: Colors.redAccent,
+                                    ),
                                     const SizedBox(width: 4),
                                     Text(
                                       '$likes',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'likes',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600,
                                       ),
                                     ),
                                   ],
@@ -1224,7 +1382,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                         bio,
                         style: TextStyle(
                           fontSize: 13,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.textSecondary,
                           height: 1.4,
                         ),
                       ),
@@ -1232,7 +1392,11 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Icon(LucideIcons.calendar, size: 14, color: isDark ? Colors.white54 : Colors.black54),
+                            Icon(
+                              LucideIcons.calendar,
+                              size: 14,
+                              color: isDark ? Colors.white54 : Colors.black54,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               'Member since $_memberSince',
@@ -1254,7 +1418,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                 delegate: _SliverAppBarDelegate(
                   ProfileTabBar(
                     controller: _tabController,
-                    tabs: _isSelf ? const ['Listings', 'Sales', 'Purchases'] : const ['Listings', 'Sold'],
+                    tabs: _isSelf
+                        ? const ['Listings', 'Sales', 'Purchases']
+                        : const ['Listings', 'Sold'],
                   ),
                 ),
               ),
@@ -1270,7 +1436,9 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text(
@@ -1282,12 +1450,16 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         child: EmptyStateView(
           icon: LucideIcons.user,
           title: 'Sign In Required',
-          message: 'Create an account to track orders, save your favorite listings, and start selling your media.',
+          message:
+              'Create an account to track orders, save your favorite listings, and start selling your media.',
           buttonText: 'Log In',
           onButtonPressed: () {
-            AuthBottomSheet.show(context, onSuccess: () {
-              _fetchProfileData();
-            });
+            AuthBottomSheet.show(
+              context,
+              onSuccess: () {
+                _fetchProfileData();
+              },
+            );
           },
         ),
       ),
@@ -1315,7 +1487,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         child: Center(child: CircularProgressIndicator()),
       );
     }
-    
+
     final index = _tabController.index;
     if (_isSelf) {
       if (index == 0) return _buildListingsSliver(_activeListings);
@@ -1331,29 +1503,31 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
     final index = _tabController.index;
     bool show = false;
     if (_isSelf) {
-      if (index == 0) show = _isLoadingActiveListings && _activeListings.isNotEmpty;
+      if (index == 0) {
+        show = _isLoadingActiveListings && _activeListings.isNotEmpty;
+      }
       if (index == 1) show = _isLoadingSalesHistory && _salesHistory.isNotEmpty;
       if (index == 2) show = _isLoadingOrderHistory && _orderHistory.isNotEmpty;
     } else {
-      if (index == 0) show = _isLoadingActiveListings && _activeListings.isNotEmpty;
+      if (index == 0) {
+        show = _isLoadingActiveListings && _activeListings.isNotEmpty;
+      }
       if (index == 1) show = _isLoadingSoldListings && _soldListings.isNotEmpty;
     }
-    
+
     if (!show) return const SliverToBoxAdapter(child: SizedBox.shrink());
-    
+
     return const SliverToBoxAdapter(
       child: Padding(
         padding: EdgeInsets.only(bottom: 120),
-        child: Center(
-          child: CircularProgressIndicator(),
-        ),
+        child: Center(child: CircularProgressIndicator()),
       ),
     );
   }
 
   Widget _buildListingsSliver(List<dynamic> listings) {
     final index = _tabController.index;
-    final isLoading = _isSelf 
+    final isLoading = _isSelf
         ? (index == 0 ? _isLoadingActiveListings : false)
         : (index == 0 ? _isLoadingActiveListings : _isLoadingSoldListings);
 
@@ -1374,7 +1548,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         ),
       );
     }
-    
+
     return SliverPadding(
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
       sliver: SliverGrid(
@@ -1384,33 +1558,41 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
         ),
-        delegate: SliverChildBuilderDelegate(
-          (context, index) {
-            final item = listings[index];
-            final listingId = item['id'] as String;
-            final isFavorited = _favoritedIds.contains(listingId);
-            
-            int favoriteCount = item['favorite_count'] as int? ?? 0;
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final item = listings[index] as Map<String, dynamic>;
+          final listingId = item['id'] as String;
+          final isFavorited = _favoritedIds.contains(listingId);
 
-            return ListingCard(
-              listing: item,
-              heroTag: 'profile_listing_${item['id']}',
-              isFavorited: isFavorited,
-              favoriteCount: favoriteCount,
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  Theme.of(context).platform == TargetPlatform.iOS
-                      ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}'))
-                      : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: item, heroTag: 'profile_listing_${item['id']}')),
-                );
-                _fetchProfileData();
-              },
-              onFavoriteTap: () => _toggleFavorite(listingId, item['seller_id'] as String?),
-            );
-          },
-          childCount: listings.length,
-        ),
+          int favoriteCount = item['favorite_count'] as int? ?? 0;
+
+          return ListingCard(
+            listing: item,
+            heroTag: 'profile_listing_${item['id']}',
+            isFavorited: isFavorited,
+            favoriteCount: favoriteCount,
+            onTap: () async {
+              await Navigator.push<void>(
+                context,
+                Theme.of(context).platform == TargetPlatform.iOS
+                    ? CupertinoPageRoute<void>(
+                        builder: (context) => ItemDetailsScreen(
+                          listing: item,
+                          heroTag: 'profile_listing_${item['id']}',
+                        ),
+                      )
+                    : MaterialPageRoute<void>(
+                        builder: (context) => ItemDetailsScreen(
+                          listing: item,
+                          heroTag: 'profile_listing_${item['id']}',
+                        ),
+                      ),
+              );
+              _fetchProfileData();
+            },
+            onFavoriteTap: () =>
+                _toggleFavorite(listingId, item['seller_id'] as String?),
+          );
+        }, childCount: listings.length),
       ),
     );
   }
@@ -1430,162 +1612,195 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
           child: EmptyStateView(
             icon: LucideIcons.package,
             title: isSales ? 'No sales yet' : 'No order history',
-            message: isSales ? 'Your ongoing and completed sales will appear here.' : 'Your ongoing and completed purchases will appear here.',
+            message: isSales
+                ? 'Your ongoing and completed sales will appear here.'
+                : 'Your ongoing and completed purchases will appear here.',
           ),
         ),
       );
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return SliverPadding(
       padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
       sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (context, index) {
-            final order = orders[index];
-            final total = (order['total_price_cents'] as int) / 100;
-            final listingsList = order['listings'] as List?;
-            final listing = (listingsList != null && listingsList.isNotEmpty) ? listingsList.first : null;
-            
-            final String title = listing?['title'] as String? ?? 'Physical Media';
-            final String artist = listing?['artist'] as String? ?? 'Various Artists';
-            final String? coverUrl = listing?['cover_art_url'] as String?;
-            final String mediaType = listing?['media_type'] as String? ?? 'CD';
-            final String status = order['status'] as String? ?? 'pending_payment';
-            
-            final resolvedCover = coverUrl != null ? SupabaseService.instance.getImageUrl(coverUrl) : null;
-            final imageHeaders = SupabaseService.instance.authHeaders;
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final order = orders[index];
+          final total = (order['total_price_cents'] as int) / 100;
+          final listingsList = order['listings'] as List?;
+          final listing = (listingsList != null && listingsList.isNotEmpty)
+              ? listingsList.first
+              : null;
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12.0),
-              child: InteractiveCard(
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    Theme.of(context).platform == TargetPlatform.iOS
-                        ? CupertinoPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id']))
-                        : MaterialPageRoute(builder: (_) => OrderStatusScreen(orderId: order['id'])),
-                  );
-                  _fetchProfileData();
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+          final String title = listing?['title'] as String? ?? 'Physical Media';
+          final String artist =
+              listing?['artist'] as String? ?? 'Various Artists';
+          final String? coverUrl = listing?['cover_art_url'] as String?;
+          final String mediaType = listing?['media_type'] as String? ?? 'CD';
+          final String status = order['status'] as String? ?? 'pending_payment';
+
+          final resolvedCover = coverUrl != null
+              ? SupabaseService.instance.getImageUrl(coverUrl)
+              : null;
+          final imageHeaders = SupabaseService.instance.authHeaders;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12.0),
+            child: InteractiveCard(
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  Theme.of(context).platform == TargetPlatform.iOS
+                      ? CupertinoPageRoute<void>(
+                          builder: (_) =>
+                              OrderStatusScreen(orderId: order['id'] as String),
+                        )
+                      : MaterialPageRoute<void>(
+                          builder: (_) =>
+                              OrderStatusScreen(orderId: order['id'] as String),
+                        ),
+                );
+                _fetchProfileData();
+              },
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.darkSurface : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isDark ? Colors.white10 : Colors.black12,
                   ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          width: 60,
-                          height: 60,
-                          color: isDark ? Colors.white10 : Colors.black12,
-                          child: resolvedCover != null
-                              ? CachedNetworkImage(
-                                  imageUrl: resolvedCover,
-                                  httpHeaders: imageHeaders,
-                                  fit: BoxFit.cover,
-                                  memCacheWidth: 150,
-                                  memCacheHeight: 150,
-                                  errorWidget: (context, url, err) => SvgPicture.asset(
-                                    mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
-                                    width: 30,
-                                    height: 30,
-                                    colorFilter: ColorFilter.mode(
-                                      isDark ? Colors.white30 : Colors.black26,
-                                      BlendMode.srcIn,
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 60,
+                        height: 60,
+                        color: isDark ? Colors.white10 : Colors.black12,
+                        child: resolvedCover != null
+                            ? CachedNetworkImage(
+                                imageUrl: resolvedCover,
+                                httpHeaders: imageHeaders,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 150,
+                                memCacheHeight: 150,
+                                errorWidget: (context, url, err) =>
+                                    SvgPicture.asset(
+                                      mediaType == 'Vinyl'
+                                          ? 'assets/svg/vinyl.svg'
+                                          : 'assets/svg/cd.svg',
+                                      width: 30,
+                                      height: 30,
+                                      colorFilter: ColorFilter.mode(
+                                        isDark
+                                            ? Colors.white30
+                                            : Colors.black26,
+                                        BlendMode.srcIn,
+                                      ),
                                     ),
-                                  ),
-                                )
-                              : SvgPicture.asset(
-                                  mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
-                                  width: 30,
-                                  height: 30,
-                                  colorFilter: ColorFilter.mode(
-                                    isDark ? Colors.white30 : Colors.black26,
-                                    BlendMode.srcIn,
-                                  ),
+                              )
+                            : SvgPicture.asset(
+                                mediaType == 'Vinyl'
+                                    ? 'assets/svg/vinyl.svg'
+                                    : 'assets/svg/cd.svg',
+                                width: 30,
+                                height: 30,
+                                colorFilter: ColorFilter.mode(
+                                  isDark ? Colors.white30 : Colors.black26,
+                                  BlendMode.srcIn,
                                 ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                            ),
-                            Text(
-                              artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                _buildStatusBadge(status, isDark),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    mediaType,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
                       ),
-                      const SizedBox(width: 8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '₱${total.toStringAsFixed(2)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
                             ),
                           ),
-                          const SizedBox(height: 4),
                           Text(
-                            '#${order['id'].toString().substring(0, 6).toUpperCase()}',
+                            artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 9,
-                              color: isDark ? Colors.white30 : Colors.black38,
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600,
                             ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              _buildStatusBadge(status, isDark),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.black.withValues(alpha: 0.05),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  mediaType,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark
+                                        ? Colors.grey.shade300
+                                        : Colors.grey.shade700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '₱${total.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                            color: isDark
+                                ? AppColors.darkPrimary
+                                : AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '#${order['id'].toString().substring(0, 6).toUpperCase()}',
+                          style: TextStyle(
+                            fontSize: 9,
+                            color: isDark ? Colors.white30 : Colors.black38,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            );
-          },
-          childCount: orders.length,
-        ),
+            ),
+          );
+        }, childCount: orders.length),
       ),
     );
   }
@@ -1595,7 +1810,11 @@ class ProfileTabBar extends StatefulWidget {
   final TabController controller;
   final List<String> tabs;
 
-  const ProfileTabBar({super.key, required this.controller, required this.tabs});
+  const ProfileTabBar({
+    super.key,
+    required this.controller,
+    required this.tabs,
+  });
 
   @override
   State<ProfileTabBar> createState() => _ProfileTabBarState();
@@ -1640,10 +1859,14 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.03),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.black.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(100),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.05),
           width: 1.0,
         ),
       ),
@@ -1651,14 +1874,17 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
         builder: (context, constraints) {
           final itemWidth = constraints.maxWidth / widget.tabs.length;
           final selectedIndex = widget.controller.index;
-          final animationValue = widget.controller.animation?.value ?? selectedIndex.toDouble();
+          final animationValue =
+              widget.controller.animation?.value ?? selectedIndex.toDouble();
 
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragDown: (_) => setState(() => _isPressed = true),
             onHorizontalDragStart: (_) => setState(() => _isPressed = true),
             onHorizontalDragUpdate: (details) {
-              final index = (details.localPosition.dx / itemWidth).floor().clamp(0, widget.tabs.length - 1);
+              final index = (details.localPosition.dx / itemWidth)
+                  .floor()
+                  .clamp(0, widget.tabs.length - 1);
               if (widget.controller.index != index) {
                 HapticFeedback.selectionClick();
                 widget.controller.animateTo(index);
@@ -1686,7 +1912,7 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                             color: activeColor.withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
-                          )
+                          ),
                         ],
                       ),
                     ),
@@ -1716,8 +1942,14 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                               widget.tabs[index],
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade600),
                               ),
                             ),
                           ),
@@ -1746,7 +1978,11 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => 48.0 + 16.0;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       color: isDark ? AppColors.darkBackground : AppColors.background,

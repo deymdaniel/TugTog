@@ -1,5 +1,6 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -58,113 +59,137 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.username.toUpperCase()} REVIEWS'),
-      ),
+      appBar: AppBar(title: Text('${widget.username.toUpperCase()} REVIEWS')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text('Error loading reviews: $_error'))
-              : _reviews.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No reviews yet.',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16.0),
-                      itemCount: _reviews.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final review = _reviews[index];
-                        final reviewer = review['reviewer'] as Map<String, dynamic>?;
-                        final reviewerName = reviewer?['username'] as String? ?? 'User';
-                        final rating = (review['rating'] as num?)?.toDouble() ?? 0.0;
-                        final gradingAccuracy = (review['grading_accuracy'] as num?)?.toDouble() ?? 0.0;
-                        final comment = review['comment'] as String?;
-                        final createdAt = DateTime.tryParse(review['created_at']?.toString() ?? '');
+          ? Center(child: Text('Error loading reviews: $_error'))
+          : _reviews.isEmpty
+          ? const Center(
+              child: Text(
+                'No reviews yet.',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16.0),
+              itemCount: _reviews.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final review = _reviews[index];
+                final reviewer = review['reviewer'] as Map<String, dynamic>?;
+                final reviewerName = reviewer?['username'] as String? ?? 'User';
+                final rating = (review['rating'] as num?)?.toDouble() ?? 0.0;
+                final gradingAccuracy =
+                    (review['grading_accuracy'] as num?)?.toDouble() ?? 0.0;
+                final comment = review['comment'] as String?;
+                final createdAt = DateTime.tryParse(
+                  review['created_at']?.toString() ?? '',
+                );
 
-                        return Card(
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 16,
-                                      backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                      child: Text(
-                                        reviewerName.substring(0, 1).toUpperCase(),
-                                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            reviewerName,
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                          ),
-                                          if (createdAt != null)
-                                            Text(
-                                              timeago.format(createdAt),
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    _buildStarRating(rating),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                if (comment != null && comment.isNotEmpty) ...[
-                                  Text(
-                                    comment,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                  const SizedBox(height: 12),
-                                ],
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(LucideIcons.checkCircle, size: 12, color: isDark ? Colors.grey.shade300 : Colors.grey.shade700),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Grading Accuracy: $gradingAccuracy/5',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                return Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: isDark ? Colors.white10 : Colors.black12,
                     ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 16,
+                              backgroundColor: isDark
+                                  ? AppColors.darkPrimary
+                                  : AppColors.primary,
+                              child: Text(
+                                reviewerName.substring(0, 1).toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    reviewerName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  if (createdAt != null)
+                                    Text(
+                                      timeago.format(createdAt),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            _buildStarRating(rating),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (comment != null && comment.isNotEmpty) ...[
+                          Text(comment, style: const TextStyle(fontSize: 13)),
+                          const SizedBox(height: 12),
+                        ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white10
+                                : Colors.black.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.checkCircle,
+                                size: 12,
+                                color: isDark
+                                    ? Colors.grey.shade300
+                                    : Colors.grey.shade700,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Grading Accuracy: $gradingAccuracy/5',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.grey.shade300
+                                      : Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 

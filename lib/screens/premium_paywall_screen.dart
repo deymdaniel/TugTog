@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
-import '../theme/app_theme.dart';
-import '../services/revenuecat_service.dart';
+import 'package:tugtog/services/revenuecat_service.dart';
 
 class PremiumPaywallScreen extends StatefulWidget {
   const PremiumPaywallScreen({super.key});
@@ -27,19 +26,22 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
       'icon': Icons.speed_outlined,
       'label': 'High-Velocity',
       'title': 'High-Velocity Bulk Listing',
-      'desc': 'Pre-configure condition, price, and notes before scanning to instantly build your inventory without typing.',
+      'desc':
+          'Pre-configure condition, price, and notes before scanning to instantly build your inventory without typing.',
     },
     {
       'icon': Icons.checklist_rtl_outlined,
       'label': 'Batch Actions',
       'title': 'Batch Action Engine',
-      'desc': 'Multi-select dozens of scanned items at once to apply global price cuts or condition tags instantly.',
+      'desc':
+          'Multi-select dozens of scanned items at once to apply global price cuts or condition tags instantly.',
     },
     {
       'icon': Icons.edit_note_outlined,
       'label': 'Quick Edits',
       'title': 'Inline Quick Edits',
-      'desc': 'Tap directly on a queue item to instantly adjust price or condition without opening the full listing form.',
+      'desc':
+          'Tap directly on a queue item to instantly adjust price or condition without opening the full listing form.',
     },
   ];
 
@@ -63,7 +65,10 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
     });
   }
 
-  Future<bool> _showDevBypassDialog(BuildContext context, String errorDetails) async {
+  Future<bool> _showDevBypassDialog(
+    BuildContext context,
+    String errorDetails,
+  ) async {
     final supabase = Supabase.instance.client;
     final userId = supabase.auth.currentUser?.id;
     if (userId == null) return false;
@@ -84,12 +89,20 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
             children: [
               const Text(
                 'The RevenueCat SDK failed to fetch products from App Store Connect. This is normal during local development if product IDs or StoreKit profiles are not fully configured yet.',
-                style: TextStyle(fontSize: 13, height: 1.4, color: Colors.white70),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: Colors.white70,
+                ),
               ),
               const SizedBox(height: 12),
               const Text(
                 'Original Error:',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.redAccent,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -99,7 +112,12 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
               const SizedBox(height: 16),
               const Text(
                 'Would you like to bypass this and force-upgrade your account to PRO locally using the database dev RPC?',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, height: 1.4, color: Colors.white),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  height: 1.4,
+                  color: Colors.white,
+                ),
               ),
             ],
           ),
@@ -107,12 +125,18 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('CANCEL', style: TextStyle(color: Colors.white54)),
+            child: const Text(
+              'CANCEL',
+              style: TextStyle(color: Colors.white54),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
               try {
-                await supabase.rpc('dev_upgrade_user_to_pro', params: {'target_user_id': userId});
+                await supabase.rpc<void>(
+                  'dev_upgrade_user_to_pro',
+                  params: {'target_user_id': userId},
+                );
                 if (context.mounted) {
                   Navigator.pop(context, true);
                 }
@@ -152,20 +176,28 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
 
       if (!RevenueCatService.instance.isInitialized) {
         if (kDebugMode) {
-          await supabase.rpc('dev_upgrade_user_to_pro', params: {'target_user_id': userId});
+          await supabase.rpc<void>(
+            'dev_upgrade_user_to_pro',
+            params: {'target_user_id': userId},
+          );
           setState(() {
-            _successMessage = 'Successfully upgraded to PRO via dev RPC! Restarting flow...';
+            _successMessage =
+                'Successfully upgraded to PRO via dev RPC! Restarting flow...';
           });
-          await Future.delayed(const Duration(seconds: 2));
+          await Future<void>.delayed(const Duration(seconds: 2));
           if (mounted) {
             Navigator.pop(context, true);
           }
           return;
         }
-        throw Exception('Dev bypass removed for security. Please manually change your role to "seller_pro" in the "profiles" table via Supabase Studio (http://127.0.0.1:54323) for local testing.');
+        throw Exception(
+          'Dev bypass removed for security. Please manually change your role to "seller_pro" in the "profiles" table via Supabase Studio (http://127.0.0.1:54323) for local testing.',
+        );
       }
 
-      final success = await RevenueCatService.instance.purchaseProPackage(_isYearly);
+      final success = await RevenueCatService.instance.purchaseProPackage(
+        _isYearly,
+      );
       if (!success) {
         throw Exception('Purchase cancelled or entitlement not activated.');
       }
@@ -175,25 +207,26 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
       });
 
       // Provide a brief pause so they can see the success message
-      await Future.delayed(const Duration(seconds: 2));
+      await Future<void>.delayed(const Duration(seconds: 2));
 
       if (mounted) {
         Navigator.pop(context, true); // Return true to indicate success
       }
     } catch (e) {
-      if (kDebugMode) {
+      if (kDebugMode && mounted) {
         final bypassed = await _showDevBypassDialog(context, e.toString());
         if (bypassed && mounted) {
           setState(() {
             _successMessage = 'Successfully upgraded to PRO via dev RPC!';
           });
-          await Future.delayed(const Duration(seconds: 1));
+          await Future<void>.delayed(const Duration(seconds: 1));
           if (mounted) {
             Navigator.pop(context, true);
           }
           return;
         }
       }
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'Upgrade failed: ${e.toString()}';
       });
@@ -210,9 +243,8 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // Force dark mode for the paywall as per the design
-    final isDark = true;
-    final backgroundColor = Color(0xFF0F1115); // Deep dark blue/black
-    final surfaceColor = Color(0xFF1A1D24);
+    const backgroundColor = Color(0xFF0F1115); // Deep dark blue/black
+    const surfaceColor = Color(0xFF1A1D24);
     final primaryColor = theme.colorScheme.primary;
 
     return Scaffold(
@@ -239,15 +271,18 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          _features[_currentFeatureIndex]['icon'],
+                          _features[_currentFeatureIndex]['icon'] as IconData?,
                           size: 64,
-                          color: primaryColor.withOpacity(0.5),
+                          color: primaryColor.withValues(alpha: 0.5),
                         ),
                         const SizedBox(height: 16),
                         Text(
                           'Add Image Here\n(${_features[_currentFeatureIndex]['label']})',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
@@ -260,7 +295,7 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                   right: 0,
                   height: 250,
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -293,7 +328,10 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           border: Border.all(color: Colors.white, width: 1.5),
                           borderRadius: BorderRadius.circular(8),
@@ -316,7 +354,7 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
                     child: Text(
-                      _features[_currentFeatureIndex]['desc'],
+                      _features[_currentFeatureIndex]['desc'] as String,
                       key: ValueKey<int>(_currentFeatureIndex),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -350,13 +388,13 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                           child: Column(
                             children: [
                               Icon(
-                                _features[index]['icon'],
+                                _features[index]['icon'] as IconData?,
                                 color: Colors.white,
                                 size: 28,
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                _features[index]['label'],
+                                _features[index]['label'] as String,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -377,13 +415,20 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.05),
+                      color: Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        width: 1,
+                      ),
                     ),
                     child: const Text(
                       'DEV NOTICE: Clicking below invokes database RPC to bypass iOS sandbox IAP for immediate testing.',
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white54),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white54,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -400,27 +445,34 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 16,
+                              horizontal: 12,
+                            ),
                             decoration: BoxDecoration(
-                              color: !_isYearly ? primaryColor.withOpacity(0.1) : surfaceColor,
+                              color: !_isYearly
+                                  ? primaryColor.withValues(alpha: 0.1)
+                                  : surfaceColor,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: !_isYearly ? primaryColor : Colors.white.withOpacity(0.2),
+                                color: !_isYearly
+                                    ? primaryColor
+                                    : Colors.white.withValues(alpha: 0.2),
                                 width: 2,
                               ),
                             ),
-                            child: Column(
+                            child: const Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Monthly',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                const Text(
+                                SizedBox(height: 8),
+                                Text(
                                   '₱399',
                                   style: TextStyle(
                                     fontSize: 22,
@@ -428,10 +480,13 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                                     color: Colors.white,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                const Text(
+                                SizedBox(height: 4),
+                                Text(
                                   'Billed Monthly',
-                                  style: TextStyle(fontSize: 11, color: Colors.white70),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                  ),
                                 ),
                               ],
                             ),
@@ -448,12 +503,19 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 16,
+                              horizontal: 12,
+                            ),
                             decoration: BoxDecoration(
-                              color: _isYearly ? primaryColor.withOpacity(0.1) : surfaceColor,
+                              color: _isYearly
+                                  ? primaryColor.withValues(alpha: 0.1)
+                                  : surfaceColor,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: _isYearly ? primaryColor : Colors.white.withOpacity(0.2),
+                                color: _isYearly
+                                    ? primaryColor
+                                    : Colors.white.withValues(alpha: 0.2),
                                 width: 2,
                               ),
                             ),
@@ -481,14 +543,23 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: Colors.white.withOpacity(0.15),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.15,
+                                        ),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: const Text(
                                         'Save ₱998',
-                                        style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -497,7 +568,11 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                                   Positioned(
                                     top: -5,
                                     right: -5,
-                                    child: Icon(Icons.star, color: Colors.yellow.shade600, size: 20),
+                                    child: Icon(
+                                      Icons.star,
+                                      color: Colors.yellow.shade600,
+                                      size: 20,
+                                    ),
                                   ),
                               ],
                             ),
@@ -519,7 +594,10 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                       ),
                       child: Text(
                         _successMessage!,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -534,7 +612,10 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                       ),
                       child: Text(
                         _errorMessage!,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -552,14 +633,17 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                       ),
                     ),
                     child: _isUpgrading
-                        ? SizedBox(
+                        ? const SizedBox(
                             height: 24,
                             width: 24,
-                            child: CircularProgressIndicator(color: backgroundColor, strokeWidth: 3),
+                            child: CircularProgressIndicator(
+                              color: backgroundColor,
+                              strokeWidth: 3,
+                            ),
                           )
-                        : Row(
+                        : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
-                            children: const [
+                            children: [
                               Text(
                                 'Unlock Pro Seller',
                                 style: TextStyle(
@@ -575,14 +659,23 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                   const SizedBox(height: 24),
 
                   // Bottom Links
-                  Row(
+                  const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('Terms of Use', style: TextStyle(color: Colors.white54, fontSize: 10)),
-                      const SizedBox(width: 24),
-                      Text('Restore', style: TextStyle(color: Colors.white54, fontSize: 10)),
-                      const SizedBox(width: 24),
-                      Text('Privacy Policy', style: TextStyle(color: Colors.white54, fontSize: 10)),
+                      Text(
+                        'Terms of Use',
+                        style: TextStyle(color: Colors.white54, fontSize: 10),
+                      ),
+                      SizedBox(width: 24),
+                      Text(
+                        'Restore',
+                        style: TextStyle(color: Colors.white54, fontSize: 10),
+                      ),
+                      SizedBox(width: 24),
+                      Text(
+                        'Privacy Policy',
+                        style: TextStyle(color: Colors.white54, fontSize: 10),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 40),

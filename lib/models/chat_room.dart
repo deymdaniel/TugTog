@@ -5,8 +5,8 @@ class ChatRoom {
   final String sellerId;
   final DateTime createdAt;
   final DateTime updatedAt;
-  final Map<String, dynamic>? listing; 
-  final Map<String, dynamic>? otherMember; 
+  final Map<String, dynamic>? listing;
+  final Map<String, dynamic>? otherMember;
   final String? lastMessageContent;
   final DateTime? lastMessageAt;
   int unreadCount;

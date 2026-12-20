@@ -17,7 +17,7 @@ class MockMetadataService {
 void main() {
   group('ScanQueueItem Domain Model', () {
     test('serialization toMap and fromMap works correctly', () {
-      final item = ScanQueueItem(
+      const item = ScanQueueItem(
         id: 'item_123',
         barcode: '501234567890',
         mediaType: 'Vinyl',
@@ -25,8 +25,8 @@ void main() {
         price: 750.0,
         conditionGrade: 'VG+',
         isPlayTested: true,
-        customImages: const ['/path/to/img1.jpg'],
-        metadata: const {'title': 'Abbey Road', 'artist': 'The Beatles'},
+        customImages: ['/path/to/img1.jpg'],
+        metadata: {'title': 'Abbey Road', 'artist': 'The Beatles'},
       );
 
       final map = item.toMap();
@@ -45,7 +45,7 @@ void main() {
     });
 
     test('copyWith creates modified clone', () {
-      final item = ScanQueueItem(
+      const item = ScanQueueItem(
         id: 'item_1',
         barcode: '123',
         quantity: 1,
@@ -65,11 +65,13 @@ void main() {
     setUp(() {
       engine = ScanQueueEngine();
       engine.debounceWindow = const Duration(milliseconds: 100);
-      engine.updateDefaults(ScanDefaults(
-        price: '500',
-        condition: 'VG+',
-        gradingMethod: 'Visual Grade Only',
-      ));
+      engine.updateDefaults(
+        ScanDefaults(
+          price: '500',
+          condition: 'VG+',
+          gradingMethod: 'Visual Grade Only',
+        ),
+      );
     });
 
     test('debounces identical barcode scanned within window', () async {
@@ -81,22 +83,25 @@ void main() {
       expect(engine.queuedItems.length, 1);
     });
 
-    test('auto-groups duplicate barcode after debounce window expires', () async {
-      await engine.handleBarcodeScanned('22222');
+    test(
+      'auto-groups duplicate barcode after debounce window expires',
+      () async {
+        await engine.handleBarcodeScanned('22222');
 
-      // Wait for debounce window to pass
-      await Future.delayed(const Duration(milliseconds: 150));
+        // Wait for debounce window to pass
+        await Future<void>.delayed(const Duration(milliseconds: 150));
 
-      await engine.handleBarcodeScanned('22222');
+        await engine.handleBarcodeScanned('22222');
 
-      expect(engine.queuedItems.length, 1);
-      expect(engine.queuedItems.first.quantity, 2);
-      expect(engine.totalCopyQuantity, 2);
-    });
+        expect(engine.queuedItems.length, 1);
+        expect(engine.queuedItems.first.quantity, 2);
+        expect(engine.totalCopyQuantity, 2);
+      },
+    );
 
     test('splits grouped copies into separate queue items', () async {
       await engine.handleBarcodeScanned('33333');
-      await Future.delayed(const Duration(milliseconds: 150));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
       await engine.handleBarcodeScanned('33333');
 
       expect(engine.queuedItems.first.quantity, 2);
@@ -112,7 +117,7 @@ void main() {
 
     test('executes atomic batch price and condition updates', () async {
       await engine.handleBarcodeScanned('AAAA');
-      await Future.delayed(const Duration(milliseconds: 150));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
       await engine.handleBarcodeScanned('BBBB');
 
       final ids = engine.queuedItems.map((i) => i.id).toList();
@@ -135,7 +140,7 @@ void main() {
 
     test('deletes selected items in batch', () async {
       await engine.handleBarcodeScanned('XXXX');
-      await Future.delayed(const Duration(milliseconds: 150));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
       await engine.handleBarcodeScanned('YYYY');
 
       expect(engine.queuedItems.length, 2);

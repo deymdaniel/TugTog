@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/theme/app_theme.dart';
@@ -28,17 +29,21 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.03),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.black.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(100),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.05),
           width: 1.0,
         ),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final itemWidth = constraints.maxWidth / 3;
-          final types = const ['All', 'CD', 'Vinyl'];
+          const types = ['All', 'CD', 'Vinyl'];
           final selectedIndex = types.indexOf(widget.selectedType);
 
           return GestureDetector(
@@ -46,7 +51,9 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
             onHorizontalDragDown: (_) => setState(() => _isPressed = true),
             onHorizontalDragStart: (_) => setState(() => _isPressed = true),
             onHorizontalDragUpdate: (details) {
-              final index = (details.localPosition.dx / itemWidth).floor().clamp(0, 2);
+              final index = (details.localPosition.dx / itemWidth)
+                  .floor()
+                  .clamp(0, 2);
               if (widget.selectedType != types[index]) {
                 HapticFeedback.selectionClick();
                 widget.onChanged(types[index]);
@@ -76,7 +83,7 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
                             color: activeColor.withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
-                          )
+                          ),
                         ],
                       ),
                     ),
@@ -104,8 +111,14 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
                             type == 'All' ? 'All' : '${type}s',
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                              color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w600,
+                              color: isSelected
+                                  ? Colors.white
+                                  : (isDark
+                                        ? Colors.grey.shade400
+                                        : Colors.grey.shade600),
                             ),
                           ),
                         ),

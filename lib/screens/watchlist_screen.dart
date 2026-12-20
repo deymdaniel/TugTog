@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:tugtog/models/saved_search.dart';
 import 'package:tugtog/screens/item_details_screen.dart';
@@ -17,10 +18,7 @@ import 'package:tugtog/widgets/listing_card.dart';
 class WatchlistScreen extends StatefulWidget {
   final List<SavedSearch> savedSearches;
 
-  const WatchlistScreen({
-    super.key,
-    required this.savedSearches,
-  });
+  const WatchlistScreen({super.key, required this.savedSearches});
 
   @override
   State<WatchlistScreen> createState() => _WatchlistScreenState();
@@ -47,53 +45,55 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   }
 
   void _setupListingUpdatesSubscription() {
-    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
-      if (!mounted) return;
-      final listingId = update['id'] as String?;
-      if (listingId == null) return;
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates
+        .listen((update) {
+          if (!mounted) return;
+          final listingId = update['id'] as String?;
+          if (listingId == null) return;
 
-      bool didChange = false;
+          bool didChange = false;
 
-      for (var i = 0; i < _listings.length; i++) {
-        if (_listings[i]['id'] == listingId) {
-          final copy = Map<String, dynamic>.from(_listings[i]);
-          update.forEach((key, value) {
-            if (key != 'id' && key != 'is_favorited') {
-              copy[key] = value;
+          for (var i = 0; i < _listings.length; i++) {
+            if (_listings[i]['id'] == listingId) {
+              final copy = Map<String, dynamic>.from(_listings[i]);
+              update.forEach((key, value) {
+                if (key != 'id' && key != 'is_favorited') {
+                  copy[key] = value;
+                }
+              });
+              if (update.containsKey('is_favorited') &&
+                  !update.containsKey('favorite_count')) {
+                final isFavorited = update['is_favorited'] as bool;
+                final wasFavorited = _favoritedIds.contains(listingId);
+                if (isFavorited != wasFavorited) {
+                  final currentCount = copy['favorite_count'] as int? ?? 0;
+                  copy['favorite_count'] = isFavorited
+                      ? currentCount + 1
+                      : (currentCount - 1).clamp(0, double.infinity).toInt();
+                }
+              }
+              _listings[i] = copy;
+              didChange = true;
             }
-          });
-          if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
+          }
+
+          if (update.containsKey('is_favorited')) {
             final isFavorited = update['is_favorited'] as bool;
             final wasFavorited = _favoritedIds.contains(listingId);
             if (isFavorited != wasFavorited) {
-              final currentCount = copy['favorite_count'] as int? ?? 0;
-              copy['favorite_count'] = isFavorited
-                  ? currentCount + 1
-                  : (currentCount - 1).clamp(0, double.infinity).toInt();
+              if (isFavorited) {
+                _favoritedIds.add(listingId);
+              } else {
+                _favoritedIds.remove(listingId);
+              }
+              didChange = true;
             }
           }
-          _listings[i] = copy;
-          didChange = true;
-        }
-      }
 
-      if (update.containsKey('is_favorited')) {
-        final isFavorited = update['is_favorited'] as bool;
-        final wasFavorited = _favoritedIds.contains(listingId);
-        if (isFavorited != wasFavorited) {
-          if (isFavorited) {
-            _favoritedIds.add(listingId);
-          } else {
-            _favoritedIds.remove(listingId);
+          if (didChange) {
+            setState(() {});
           }
-          didChange = true;
-        }
-      }
-
-      if (didChange) {
-        setState(() {});
-      }
-    });
+        });
   }
 
   Future<void> _fetchWatchlist() async {
@@ -121,12 +121,15 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
           .select('listing_id')
           .eq('user_id', user.id);
 
-      final tempFavorites = List<Map<String, dynamic>>.from(favoritesResponse)
-          .map((item) => item['listing_id'] as String)
-          .toSet();
+      final tempFavorites = List<Map<String, dynamic>>.from(
+        favoritesResponse,
+      ).map((item) => item['listing_id'] as String).toSet();
 
       // 2. Fetch Saved Search listings concurrently
-      final thirtyDaysAgoIso = DateTime.now().subtract(const Duration(days: 30)).toUtc().toIso8601String();
+      final thirtyDaysAgoIso = DateTime.now()
+          .subtract(const Duration(days: 30))
+          .toUtc()
+          .toIso8601String();
 
       final futures = widget.savedSearches.map((savedSearch) async {
         if (savedSearch.isGenre) {
@@ -141,14 +144,16 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
           return List<Map<String, dynamic>>.from(response);
         } else {
           final response = await client
-              .rpc(
+              .rpc<List<dynamic>>(
                 'search_listings',
                 params: {
                   'search_query': savedSearch.searchQuery,
                   'include_sold': false,
                 },
               )
-              .select('*, profiles:seller_id(username, avatar_url, last_seen_at)')
+              .select(
+                '*, profiles:seller_id(username, avatar_url, last_seen_at)',
+              )
               .limit(30);
           return List<Map<String, dynamic>>.from(response);
         }
@@ -195,9 +200,12 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context, onSuccess: () {
-        _fetchWatchlist();
-      });
+      AuthBottomSheet.show(
+        context,
+        onSuccess: () {
+          _fetchWatchlist();
+        },
+      );
       return;
     }
 
@@ -284,7 +292,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -303,10 +313,10 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
         child: _isLoading
             ? _buildShimmerLoader(isDark)
             : _errorMessage != null
-                ? _buildErrorView()
-                : _listings.isEmpty
-                    ? _buildEmptyState()
-                    : _buildGrid(isIOS),
+            ? _buildErrorView()
+            : _listings.isEmpty
+            ? _buildEmptyState()
+            : _buildGrid(isIOS),
       ),
     );
   }
@@ -345,7 +355,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
             child: Text(
               _errorMessage!,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.redAccent,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -366,7 +376,8 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
           padding: const EdgeInsets.all(24.0),
           child: EmptyStateView(
             title: 'No watchlisted items',
-            message: 'Create or update your saved searches in the Explore page to automatically populate your personalized watchlist.',
+            message:
+                'Create or update your saved searches in the Explore page to automatically populate your personalized watchlist.',
             icon: LucideIcons.eyeOff,
             buttonText: 'Back to Explore',
             onButtonPressed: () => Navigator.pop(context),
@@ -401,13 +412,13 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
             await Navigator.push(
               context,
               isIOS
-                  ? CupertinoPageRoute(
+                  ? CupertinoPageRoute<void>(
                       builder: (context) => ItemDetailsScreen(
                         listing: listing,
                         heroTag: 'watchlist_grid_cover_${listing['id']}',
                       ),
                     )
-                  : MaterialPageRoute(
+                  : MaterialPageRoute<void>(
                       builder: (context) => ItemDetailsScreen(
                         listing: listing,
                         heroTag: 'watchlist_grid_cover_${listing['id']}',
@@ -416,10 +427,8 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
             );
             _fetchWatchlist();
           },
-          onFavoriteTap: () => _toggleFavorite(
-            listingId,
-            listing['seller_id'] as String?,
-          ),
+          onFavoriteTap: () =>
+              _toggleFavorite(listingId, listing['seller_id'] as String?),
         );
       },
     );

@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
 
 class AppSnackBar {
@@ -39,7 +40,9 @@ class AppSnackBar {
         backgroundColor: Colors.transparent,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         padding: EdgeInsets.zero,
-        duration: const Duration(seconds: 4), // slightly longer to allow action interaction
+        duration: const Duration(
+          seconds: 4,
+        ), // slightly longer to allow action interaction
         content: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: BackdropFilter(
@@ -87,11 +90,20 @@ class AppSnackBar {
                         ScaffoldMessenger.of(context).clearSnackBars();
                       },
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        foregroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                        textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 0.5),
+                        foregroundColor: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                       child: Text(actionLabel.toUpperCase()),
                     ),
@@ -138,14 +150,19 @@ class AppSnackBar {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: backgroundColor,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: borderColor, width: 1.0),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.25 : 0.08,
+                        ),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -155,7 +172,9 @@ class AppSnackBar {
                     children: [
                       Icon(
                         LucideIcons.bellRing,
-                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        color: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
                         size: 24,
                       ),
                       const SizedBox(width: 12),
@@ -187,7 +206,11 @@ class AppSnackBar {
                         ),
                       ),
                       IconButton(
-                        icon: Icon(LucideIcons.x, size: 20, color: textColor.withValues(alpha: 0.5)),
+                        icon: Icon(
+                          LucideIcons.x,
+                          size: 20,
+                          color: textColor.withValues(alpha: 0.5),
+                        ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: () {

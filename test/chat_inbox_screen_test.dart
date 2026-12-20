@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tugtog/screens/chat_inbox_screen.dart';
@@ -28,7 +29,9 @@ void main() {
     );
   });
 
-  testWidgets('ChatInboxScreen displays empty state when no chats exist', (WidgetTester tester) async {
+  testWidgets('ChatInboxScreen displays empty state when no chats exist', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,

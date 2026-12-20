@@ -20,11 +20,11 @@ class MetadataSearchRequest {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'barcode': barcode,
-        'query': query,
-        'catno': catno,
-      };
+    'id': id,
+    'barcode': barcode,
+    'query': query,
+    'catno': catno,
+  };
 }
 
 class MetadataSearchResponse {
@@ -49,7 +49,8 @@ class MetadataSearchResponse {
 }
 
 class MetadataEngineService {
-  static final MetadataEngineService instance = MetadataEngineService._internal();
+  static final MetadataEngineService instance =
+      MetadataEngineService._internal();
 
   MetadataEngineService._internal();
 
@@ -57,14 +58,29 @@ class MetadataEngineService {
   SendPort? _isolateSendPort;
   ReceivePort? _receivePort;
   Box<String>? _queueBox;
-  final StreamController<MetadataSearchResponse> _resultController =
+  StreamController<MetadataSearchResponse> _resultController =
       StreamController<MetadataSearchResponse>.broadcast();
 
-  Stream<MetadataSearchResponse> get results => _resultController.stream;
+  Stream<MetadataSearchResponse> get results {
+    if (_resultController.isClosed) {
+      _resultController = StreamController<MetadataSearchResponse>.broadcast();
+    }
+    return _resultController.stream;
+  }
+
+  void _emitResult(MetadataSearchResponse response) {
+    if (!_resultController.isClosed) {
+      _resultController.add(response);
+    }
+  }
+
   bool get isInitialized => _isolate != null;
 
   Future<void> initialize() async {
     if (isInitialized) return;
+    if (_resultController.isClosed) {
+      _resultController = StreamController<MetadataSearchResponse>.broadcast();
+    }
 
     if (Hive.isBoxOpen('metadata_queue')) {
       _queueBox = Hive.box<String>('metadata_queue');
@@ -85,37 +101,48 @@ class MetadataEngineService {
           // Step C: Fallback to Discogs Edge Function if MusicBrainz failed
           if (!message.success && message.barcode != null) {
             try {
-              final cleanBarcode = message.barcode!.replaceAll(RegExp(r'[^0-9]'), '');
-              final fallback = await SupabaseService.instance.client.functions.invoke(
-                'discogs-fallback',
-                body: {'barcode': cleanBarcode},
+              final cleanBarcode = message.barcode!.replaceAll(
+                RegExp(r'[^0-9]'),
+                '',
               );
+              final fallback = await SupabaseService.instance.client.functions
+                  .invoke('discogs-fallback', body: {'barcode': cleanBarcode});
               if (fallback.data != null && fallback.data['success'] == true) {
-                final discogsData = fallback.data['data'];
+                final discogsData =
+                    fallback.data['data'] as Map<String, dynamic>?;
                 final newRes = MetadataSearchResponse(
                   id: message.id,
                   barcode: message.barcode,
                   success: true,
                   data: discogsData,
                 );
-                
+
                 // Cache Discogs result (Step D)
                 try {
-                  await SupabaseService.instance.client.from('musicbrainz_cache').insert({
-                    'barcode': cleanBarcode,
-                    'title': discogsData['title'],
-                    'artist': discogsData['artist'],
-                    'format': discogsData['format'],
-                    'cover_image': discogsData['cover_image'],
-                    'genres': discogsData['genre'],
-                    'discovered_by': SupabaseService.instance.client.auth.currentUser?.id,
-                  });
+                  if (discogsData != null) {
+                    await SupabaseService.instance.client
+                        .from('musicbrainz_cache')
+                        .insert({
+                          'barcode': cleanBarcode,
+                          'title': discogsData['title'],
+                          'artist': discogsData['artist'],
+                          'format': discogsData['format'],
+                          'cover_image': discogsData['cover_image'],
+                          'genres': discogsData['genre'],
+                          'discovered_by': SupabaseService
+                              .instance
+                              .client
+                              .auth
+                              .currentUser
+                              ?.id,
+                        });
+                  }
                 } catch (e) {
                   // Ignore cache insertion errors
                 }
 
                 await _queueBox?.delete(newRes.id);
-                _resultController.add(newRes);
+                _emitResult(newRes);
                 return; // Discogs fallback succeeded, skip emitting original failure
               }
             } catch (fallbackErr) {
@@ -124,25 +151,33 @@ class MetadataEngineService {
           }
 
           await _queueBox?.delete(message.id);
-          
+
           // If it was a successful external fetch via barcode, cache it permanently in Supabase
-          if (message.success && message.data != null && message.barcode != null) {
+          if (message.success &&
+              message.data != null &&
+              message.barcode != null) {
             try {
               final results = message.data!['results'];
-              final genres = (results is List && results.isNotEmpty) 
-                  ? results[0]['genre'] 
+              final genres = (results is List && results.isNotEmpty)
+                  ? results[0]['genre']
                   : null;
-              final cleanBarcode = message.barcode!.replaceAll(RegExp(r'[^0-9]'), '');
-              await SupabaseService.instance.client.from('musicbrainz_cache').insert({
-                'barcode': cleanBarcode,
-                'musicbrainz_id': message.data!['musicbrainz_id'],
-                'title': message.data!['title'],
-                'artist': message.data!['artist'],
-                'format': message.data!['format'],
-                'cover_image': message.data!['cover_image'],
-                'genres': genres,
-                'discovered_by': SupabaseService.instance.client.auth.currentUser?.id,
-              });
+              final cleanBarcode = message.barcode!.replaceAll(
+                RegExp(r'[^0-9]'),
+                '',
+              );
+              await SupabaseService.instance.client
+                  .from('musicbrainz_cache')
+                  .insert({
+                    'barcode': cleanBarcode,
+                    'musicbrainz_id': message.data!['musicbrainz_id'],
+                    'title': message.data!['title'],
+                    'artist': message.data!['artist'],
+                    'format': message.data!['format'],
+                    'cover_image': message.data!['cover_image'],
+                    'genres': genres,
+                    'discovered_by':
+                        SupabaseService.instance.client.auth.currentUser?.id,
+                  });
             } catch (e) {
               // Already cached or insert failed due to duplicate PK, safe to ignore
             }
@@ -151,7 +186,7 @@ class MetadataEngineService {
           // Safety net: catch ANY unexpected error in the handler
         } finally {
           // ALWAYS emit the response — never let any error block the scanner UI
-          _resultController.add(message);
+          _emitResult(message);
         }
       }
     });
@@ -163,13 +198,15 @@ class MetadataEngineService {
         final jsonString = _queueBox!.get(key);
         if (jsonString != null) {
           try {
-            final Map<String, dynamic> map = jsonDecode(jsonString);
-            _isolateSendPort!.send(MetadataSearchRequest(
-              id: map['id'],
-              barcode: map['barcode'],
-              query: map['query'],
-              catno: map['catno'],
-            ));
+            final map = jsonDecode(jsonString) as Map<String, dynamic>;
+            _isolateSendPort!.send(
+              MetadataSearchRequest(
+                id: map['id'] as String,
+                barcode: map['barcode'] as String?,
+                query: map['query'] as String?,
+                catno: map['catno'] as String?,
+              ),
+            );
           } catch (e) {
             await _queueBox!.delete(key);
           }
@@ -218,14 +255,14 @@ class MetadataEngineService {
                 'artist': cached['artist'],
                 'format': [cached['format']],
                 'cover_image': cached['cover_image'],
-                'genre': cached['genres'] ?? [],
-                'id': null, 
+                'genre': cached['genres'] ?? <String>[],
+                'id': null,
                 'musicbrainz_id': cached['musicbrainz_id'],
-              }
-            ]
+              },
+            ],
           },
         );
-        _resultController.add(response);
+        _emitResult(response);
         return;
       }
     } catch (e) {
@@ -260,6 +297,9 @@ class MetadataEngineService {
     _isolateSendPort = null;
     await _queueBox?.close();
     _queueBox = null;
+    if (!_resultController.isClosed) {
+      await _resultController.close();
+    }
   }
 
   static void _isolateEntry(SendPort mainSendPort) {
@@ -283,7 +323,7 @@ class MetadataEngineService {
             final elapsed = now.difference(lastRequestTime);
             const minInterval = Duration(milliseconds: 1050);
             if (elapsed < minInterval) {
-              await Future.delayed(minInterval - elapsed);
+              await Future<void>.delayed(minInterval - elapsed);
             }
 
             lastRequestTime = DateTime.now();
@@ -296,7 +336,9 @@ class MetadataEngineService {
     });
   }
 
-  static Future<MetadataSearchResponse> _fetchFromMusicBrainz(MetadataSearchRequest request) async {
+  static Future<MetadataSearchResponse> _fetchFromMusicBrainz(
+    MetadataSearchRequest request,
+  ) async {
     try {
       String queryStr = '';
       if (request.barcode != null) {
@@ -320,68 +362,82 @@ class MetadataEngineService {
         'query': queryStr,
         'fmt': 'json',
       });
-      final response = await http.get(url, headers: {
-        'User-Agent': 'TugTogApp/1.0.0 ( contact@tugtog.com )'
-      });
+      final response = await http.get(
+        url,
+        headers: {'User-Agent': 'TugTogApp/1.0.0 ( contact@tugtog.com )'},
+      );
 
       if (response.statusCode == 200) {
-        final Map<String, dynamic> data = json.decode(response.body);
-        final releases = data['releases'] as List?;
-        
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final releases = data['releases'] as List<dynamic>?;
+
         if (releases != null && releases.isNotEmpty) {
-          final firstRelease = releases[0];
-          
-          final artistCredits = firstRelease['artist-credit'] as List?;
+          final firstRelease = releases[0] as Map<String, dynamic>;
+
+          final artistCredits = firstRelease['artist-credit'] as List<dynamic>?;
           String artistName = 'Unknown Artist';
           if (artistCredits != null && artistCredits.isNotEmpty) {
-            artistName = artistCredits[0]['name'] ?? 'Unknown Artist';
-          }
-          
-          final title = firstRelease['title'] ?? 'Unknown Title';
-          final mbId = firstRelease['id'];
-          
-          String formatName = 'CD';
-          final media = firstRelease['media'] as List?;
-          if (media != null && media.isNotEmpty) {
-             formatName = media[0]['format'] ?? 'CD';
+            final firstCredit = artistCredits[0] as Map<String, dynamic>;
+            artistName = firstCredit['name'] as String? ?? 'Unknown Artist';
           }
 
-          final releaseGroup = firstRelease['release-group'];
+          final title = firstRelease['title'] as String? ?? 'Unknown Title';
+          final mbId = firstRelease['id'];
+
+          String formatName = 'CD';
+          final media = firstRelease['media'] as List<dynamic>?;
+          if (media != null && media.isNotEmpty) {
+            final firstMedia = media[0] as Map<String, dynamic>;
+            formatName = firstMedia['format'] as String? ?? 'CD';
+          }
+
+          final releaseGroup =
+              firstRelease['release-group'] as Map<String, dynamic>?;
           String? coverImageUrl;
           if (releaseGroup != null && releaseGroup['id'] != null) {
-              coverImageUrl = 'https://coverartarchive.org/release-group/${releaseGroup['id']}/front';
+            coverImageUrl =
+                'https://coverartarchive.org/release-group/${releaseGroup['id']}/front';
           } else if (mbId != null) {
-              coverImageUrl = 'https://coverartarchive.org/release/$mbId/front';
+            coverImageUrl = 'https://coverartarchive.org/release/$mbId/front';
           }
 
           // Delay to respect MusicBrainz rate limit of 1 request per second
           final searchElapsed = DateTime.now().difference(searchStartTime);
           if (searchElapsed < const Duration(milliseconds: 1050)) {
-            await Future.delayed(const Duration(milliseconds: 1050) - searchElapsed);
+            await Future<void>.delayed(
+              const Duration(milliseconds: 1050) - searchElapsed,
+            );
           }
 
           final List<String> genres = [];
           if (releaseGroup != null && releaseGroup['id'] != null) {
             try {
-              final lookupUrl = Uri.https('musicbrainz.org', '/ws/2/release-group/${releaseGroup['id']}', {
-                'inc': 'genres+tags',
-                'fmt': 'json',
-              });
-              final lookupRes = await http.get(lookupUrl, headers: {
-                'User-Agent': 'TugTogApp/1.0.0 ( contact@tugtog.com )'
-              });
+              final lookupUrl = Uri.https(
+                'musicbrainz.org',
+                '/ws/2/release-group/${releaseGroup['id']}',
+                {'inc': 'genres+tags', 'fmt': 'json'},
+              );
+              final lookupRes = await http.get(
+                lookupUrl,
+                headers: {
+                  'User-Agent': 'TugTogApp/1.0.0 ( contact@tugtog.com )',
+                },
+              );
               if (lookupRes.statusCode == 200) {
-                final Map<String, dynamic> lookupData = json.decode(lookupRes.body);
-                if (lookupData['genres'] != null) {
-                  for (var g in lookupData['genres']) {
-                    if (g['name'] != null) {
+                final lookupData =
+                    json.decode(lookupRes.body) as Map<String, dynamic>;
+                final lookupGenres = lookupData['genres'] as List<dynamic>?;
+                if (lookupGenres != null) {
+                  for (final g in lookupGenres) {
+                    if (g is Map && g['name'] != null) {
                       genres.add(g['name'].toString());
                     }
                   }
                 }
-                if (lookupData['tags'] != null) {
-                  for (var t in lookupData['tags']) {
-                    if (t['name'] != null) {
+                final lookupTags = lookupData['tags'] as List<dynamic>?;
+                if (lookupTags != null) {
+                  for (final t in lookupTags) {
+                    if (t is Map && t['name'] != null) {
                       genres.add(t['name'].toString());
                     }
                   }
@@ -394,25 +450,32 @@ class MetadataEngineService {
 
           if (genres.isEmpty && mbId != null) {
             try {
-              final lookupUrl = Uri.https('musicbrainz.org', '/ws/2/release/$mbId', {
-                'inc': 'genres+tags',
-                'fmt': 'json',
-              });
-              final lookupRes = await http.get(lookupUrl, headers: {
-                'User-Agent': 'TugTogApp/1.0.0 ( contact@tugtog.com )'
-              });
+              final lookupUrl = Uri.https(
+                'musicbrainz.org',
+                '/ws/2/release/$mbId',
+                {'inc': 'genres+tags', 'fmt': 'json'},
+              );
+              final lookupRes = await http.get(
+                lookupUrl,
+                headers: {
+                  'User-Agent': 'TugTogApp/1.0.0 ( contact@tugtog.com )',
+                },
+              );
               if (lookupRes.statusCode == 200) {
-                final Map<String, dynamic> lookupData = json.decode(lookupRes.body);
-                if (lookupData['genres'] != null) {
-                  for (var g in lookupData['genres']) {
-                    if (g['name'] != null) {
+                final lookupData =
+                    json.decode(lookupRes.body) as Map<String, dynamic>;
+                final lookupGenres = lookupData['genres'] as List<dynamic>?;
+                if (lookupGenres != null) {
+                  for (final g in lookupGenres) {
+                    if (g is Map && g['name'] != null) {
                       genres.add(g['name'].toString());
                     }
                   }
                 }
-                if (lookupData['tags'] != null) {
-                  for (var t in lookupData['tags']) {
-                    if (t['name'] != null) {
+                final lookupTags = lookupData['tags'] as List<dynamic>?;
+                if (lookupTags != null) {
+                  for (final t in lookupTags) {
+                    if (t is Map && t['name'] != null) {
                       genres.add(t['name'].toString());
                     }
                   }
@@ -424,11 +487,11 @@ class MetadataEngineService {
           }
 
           final mappedData = {
-              'title': title,
-              'artist': artistName,
-              'format': formatName,
-              'cover_image': coverImageUrl,
-              'musicbrainz_id': mbId,
+            'title': title,
+            'artist': artistName,
+            'format': formatName,
+            'cover_image': coverImageUrl,
+            'musicbrainz_id': mbId,
           };
 
           return MetadataSearchResponse(
@@ -440,19 +503,19 @@ class MetadataEngineService {
             data: {
               ...mappedData,
               'results': [
-                 {
-                    'title': title,
-                    'artist': artistName,
-                    'format': [formatName],
-                    'cover_image': coverImageUrl,
-                    'genre': genres,
-                    'musicbrainz_id': mbId,
-                 }
-              ]
+                {
+                  'title': title,
+                  'artist': artistName,
+                  'format': [formatName],
+                  'cover_image': coverImageUrl,
+                  'genre': genres,
+                  'musicbrainz_id': mbId,
+                },
+              ],
             },
           );
         } else {
-           return MetadataSearchResponse(
+          return MetadataSearchResponse(
             id: request.id,
             barcode: request.barcode,
             query: request.query,
@@ -482,10 +545,13 @@ class MetadataEngineService {
   /// Verifies standard Modulo 10 check digit for EAN-13, UPC-A, EAN-8, GTIN-14
   static bool isValidBarcodeChecksum(String barcode) {
     final clean = barcode.replaceAll(RegExp(r'[^0-9]'), '');
-    if (clean.length != 8 && clean.length != 12 && clean.length != 13 && clean.length != 14) {
+    if (clean.length != 8 &&
+        clean.length != 12 &&
+        clean.length != 13 &&
+        clean.length != 14) {
       return false;
     }
-    
+
     int sum = 0;
     final reversedDigits = clean.split('').reversed.toList();
     for (int i = 0; i < reversedDigits.length; i++) {
@@ -502,11 +568,11 @@ class MetadataEngineService {
   /// Computes and appends missing check digit if validation passes, otherwise returns null
   static String? tryToHealOrValidateBarcode(String barcode) {
     final clean = barcode.replaceAll(RegExp(r'[^0-9]'), '');
-    
+
     if (isValidBarcodeChecksum(clean)) {
       return clean;
     }
-    
+
     // Try to heal missing check digit:
     // If length is 11, it might be UPC-A missing its check digit
     if (clean.length == 11) {
@@ -514,14 +580,14 @@ class MetadataEngineService {
       final healed = '$clean$checkDigit';
       if (isValidBarcodeChecksum(healed)) return healed;
     }
-    
+
     // If length is 12, and it wasn't valid as UPC-A, it might be EAN-13 missing its check digit
     if (clean.length == 12) {
       final checkDigit = _calculateModulo10CheckDigit(clean);
       final healed = '$clean$checkDigit';
       if (isValidBarcodeChecksum(healed)) return healed;
     }
-    
+
     // If length is 7, it might be EAN-8 missing its check digit
     if (clean.length == 7) {
       final checkDigit = _calculateModulo10CheckDigit(clean);
@@ -535,7 +601,7 @@ class MetadataEngineService {
       final healed = '$clean$checkDigit';
       if (isValidBarcodeChecksum(healed)) return healed;
     }
-    
+
     return null;
   }
 

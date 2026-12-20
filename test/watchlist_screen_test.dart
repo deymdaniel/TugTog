@@ -1,7 +1,7 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tugtog/models/saved_search.dart';
 import 'package:tugtog/screens/watchlist_screen.dart';
 
 class MockGotrueAsyncStorage extends GotrueAsyncStorage {
@@ -28,11 +28,11 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('WatchlistScreen renders correctly with empty searches', (WidgetTester tester) async {
+  testWidgets('WatchlistScreen renders correctly with empty searches', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: WatchlistScreen(savedSearches: []),
-      ),
+      const MaterialApp(home: WatchlistScreen(savedSearches: [])),
     );
 
     // Initial state check

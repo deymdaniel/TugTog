@@ -1,12 +1,14 @@
 import 'dart:io' show Platform;
 import 'dart:async';
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:shimmer/shimmer.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/screens/item_details_screen.dart';
@@ -18,8 +20,7 @@ import 'package:tugtog/widgets/app_snackbar.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
 import 'package:tugtog/utils/device_performance.dart';
 import 'package:tugtog/services/feed_cache_service.dart';
-import 'notifications_screen.dart';
-import 'favorites_screen.dart';
+import 'package:tugtog/screens/favorites_screen.dart';
 
 class MarketplaceFeedScreen extends StatefulWidget {
   const MarketplaceFeedScreen({super.key});
@@ -28,12 +29,13 @@ class MarketplaceFeedScreen extends StatefulWidget {
   State<MarketplaceFeedScreen> createState() => _MarketplaceFeedScreenState();
 }
 
-class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with AutomaticKeepAliveClientMixin {
+class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
+    with AutomaticKeepAliveClientMixin {
   String _selectedMediaType = 'All'; // 'All', 'CD', 'Vinyl'
   List<Map<String, dynamic>> _listings = [];
   List<Map<String, dynamic>> _staffPicks = [];
   Set<String> _favoritedIds = {};
-  
+
   // Pagination & Loading States
   bool _isLoading = true;
   bool _isFeedsLoading = true;
@@ -42,7 +44,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   int _page = 0;
   final int _pageSize = 20;
   bool _hasMore = true;
-  
+
   final ScrollController _scrollController = ScrollController();
 
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
@@ -71,78 +73,84 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   }
 
   void _setupNavigationSubscription() {
-    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen((index) {
-      if (index == 0 && mounted && _scrollController.hasClients) {
-        _scrollController.animateTo(
-          0.0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
-    });
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen(
+      (index) {
+        if (index == 0 && mounted && _scrollController.hasClients) {
+          _scrollController.animateTo(
+            0.0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      },
+    );
   }
 
   void _setupListingUpdatesSubscription() {
-    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
-      if (!mounted) return;
-      final listingId = update['id'] as String?;
-      if (listingId == null) return;
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates
+        .listen((update) {
+          if (!mounted) return;
+          final listingId = update['id'] as String?;
+          if (listingId == null) return;
 
-      bool didChange = false;
+          bool didChange = false;
 
-      void updateInList(List<Map<String, dynamic>> list) {
-        for (var i = 0; i < list.length; i++) {
-          if (list[i]['id'] == listingId) {
-            final copy = Map<String, dynamic>.from(list[i]);
-            
-            update.forEach((key, value) {
-              if (key != 'id' && key != 'is_favorited') {
-                copy[key] = value;
-              }
-            });
+          void updateInList(List<Map<String, dynamic>> list) {
+            for (var i = 0; i < list.length; i++) {
+              if (list[i]['id'] == listingId) {
+                final copy = Map<String, dynamic>.from(list[i]);
 
-            if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
-              final isFavorited = update['is_favorited'] as bool;
-              final wasFavorited = _favoritedIds.contains(listingId);
-              if (isFavorited != wasFavorited) {
-                final currentCount = copy['favorite_count'] as int? ?? 0;
-                copy['favorite_count'] = isFavorited ? currentCount + 1 : (currentCount - 1).clamp(0, double.infinity).toInt();
+                update.forEach((key, value) {
+                  if (key != 'id' && key != 'is_favorited') {
+                    copy[key] = value;
+                  }
+                });
+
+                if (update.containsKey('is_favorited') &&
+                    !update.containsKey('favorite_count')) {
+                  final isFavorited = update['is_favorited'] as bool;
+                  final wasFavorited = _favoritedIds.contains(listingId);
+                  if (isFavorited != wasFavorited) {
+                    final currentCount = copy['favorite_count'] as int? ?? 0;
+                    copy['favorite_count'] = isFavorited
+                        ? currentCount + 1
+                        : (currentCount - 1).clamp(0, double.infinity).toInt();
+                  }
+                }
+
+                list[i] = copy;
+                didChange = true;
               }
             }
-
-            list[i] = copy;
-            didChange = true;
           }
-        }
-      }
 
-      updateInList(_listings);
-      updateInList(_staffPicks);
+          updateInList(_listings);
+          updateInList(_staffPicks);
 
-      if (update.containsKey('is_favorited')) {
-        final isFavorited = update['is_favorited'] as bool;
-        final wasFavorited = _favoritedIds.contains(listingId);
-        if (isFavorited != wasFavorited) {
-          if (isFavorited) {
-            _favoritedIds.add(listingId);
-          } else {
-            _favoritedIds.remove(listingId);
+          if (update.containsKey('is_favorited')) {
+            final isFavorited = update['is_favorited'] as bool;
+            final wasFavorited = _favoritedIds.contains(listingId);
+            if (isFavorited != wasFavorited) {
+              if (isFavorited) {
+                _favoritedIds.add(listingId);
+              } else {
+                _favoritedIds.remove(listingId);
+              }
+              didChange = true;
+            }
           }
-          didChange = true;
-        }
-      }
 
-      if (didChange) {
-        setState(() {});
-      }
-    });
+          if (didChange) {
+            setState(() {});
+          }
+        });
   }
 
   void _scrollListener() {
     if (!_scrollController.hasClients) return;
     final maxScroll = _scrollController.position.maxScrollExtent;
     final currentScroll = _scrollController.position.pixels;
-    
+
     // Load next page when reaching 85% of scroll limits
     if (currentScroll >= maxScroll * 0.85) {
       _loadMore();
@@ -182,12 +190,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
           .from('favorites')
           .select('listing_id')
           .eq('user_id', user.id);
-      
+
       if (mounted) {
         setState(() {
-          _favoritedIds = List<Map<String, dynamic>>.from(response)
-              .map((item) => item['listing_id'] as String)
-              .toSet();
+          _favoritedIds = List<Map<String, dynamic>>.from(
+            response,
+          ).map((item) => item['listing_id'] as String).toSet();
         });
       }
     } catch (_) {
@@ -198,9 +206,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context, onSuccess: () {
-        _fetchFavorites();
-      });
+      AuthBottomSheet.show(
+        context,
+        onSuccess: () {
+          _fetchFavorites();
+        },
+      );
       return;
     }
 
@@ -220,18 +231,26 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
       if (isAlreadyFavorited) {
         _favoritedIds.remove(listingId);
         for (var l in _listings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
         for (var l in _staffPicks) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
       } else {
         _favoritedIds.add(listingId);
         for (var l in _listings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         }
         for (var l in _staffPicks) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         }
       }
     });
@@ -255,7 +274,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         });
       }
     } catch (e) {
-      if (!isAlreadyFavorited && (e.toString().contains('23505') || e.toString().contains('unique constraint'))) {
+      if (!isAlreadyFavorited &&
+          (e.toString().contains('23505') ||
+              e.toString().contains('unique constraint'))) {
         if (mounted) {
           setState(() {
             _favoritedIds.add(listingId);
@@ -271,18 +292,26 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
           for (var l in _listings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            }
           }
           for (var l in _staffPicks) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            }
           }
         } else {
           _favoritedIds.remove(listingId);
           for (var l in _listings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            }
           }
           for (var l in _staffPicks) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            }
           }
         }
       });
@@ -291,7 +320,11 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
         'is_favorited': isAlreadyFavorited,
       });
       if (mounted) {
-        AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
+        AppSnackBar.show(
+          context,
+          message: 'Failed to update favorite: $e',
+          isError: true,
+        );
       }
     }
   }
@@ -301,7 +334,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     setState(() => _isFeedsLoading = true);
     try {
       final client = SupabaseService.instance.client;
-      final thirtyDaysAgoIso = DateTime.now().subtract(const Duration(days: 30)).toUtc().toIso8601String();
+      final thirtyDaysAgoIso = DateTime.now()
+          .subtract(const Duration(days: 30))
+          .toUtc()
+          .toIso8601String();
       final staffResponse = await client
           .from('listings')
           .select('*, profiles!inner(username, avatar_url, last_seen_at)')
@@ -310,9 +346,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
           .gte('profiles.last_seen_at', thirtyDaysAgoIso)
           .order('created_at', ascending: false)
           .limit(10);
-      
+
       final castedResponse = List<Map<String, dynamic>>.from(staffResponse);
-      
+
       // Cache staff picks locally
       await FeedCacheService.instance.cacheStaffPicks(castedResponse);
 
@@ -331,12 +367,13 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
 
   Future<void> _fetchListings({bool isRefresh = false}) async {
     if (!mounted) return;
-    
+
     if (isRefresh) {
       setState(() {
         _page = 0;
         _hasMore = true;
-        _isLoading = _listings.isEmpty; // Only show main shimmer on fresh cold opens
+        _isLoading =
+            _listings.isEmpty; // Only show main shimmer on fresh cold opens
         _errorMessage = null;
       });
     } else {
@@ -350,19 +387,17 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
       final client = SupabaseService.instance.client;
       final int startRange = _page * _pageSize;
       final int endRange = startRange + _pageSize - 1;
-      
+
       final response = await client
-          .rpc(
+          .rpc<List<dynamic>>(
             'get_personalized_feed',
-            params: {
-              'filter_media_type': _selectedMediaType,
-            },
+            params: {'filter_media_type': _selectedMediaType},
           )
           .select('*, profiles!inner(username, avatar_url, last_seen_at)')
           .range(startRange, endRange);
-          
+
       final fetchedListings = List<Map<String, dynamic>>.from(response);
-      
+
       if (isRefresh) {
         await _fetchFavorites();
         await _fetchFeeds();
@@ -410,17 +445,23 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
-    
+
     // Only display full-page skeletons on fresh load with empty lists
-    final showInitialShimmer = (_isLoading || _isFeedsLoading) && _listings.isEmpty;
+    final showInitialShimmer =
+        (_isLoading || _isFeedsLoading) && _listings.isEmpty;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: const Text('Browse', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
+        title: const Text(
+          'Browse',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24),
+        ),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.heart, size: 24),
@@ -432,8 +473,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                 Navigator.push(
                   context,
                   isIOS
-                      ? CupertinoPageRoute(builder: (context) => const FavoritesScreen())
-                      : MaterialPageRoute(builder: (context) => const FavoritesScreen()),
+                      ? CupertinoPageRoute<void>(
+                          builder: (context) => const FavoritesScreen(),
+                        )
+                      : MaterialPageRoute<void>(
+                          builder: (context) => const FavoritesScreen(),
+                        ),
                 );
               }
             },
@@ -476,9 +521,23 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Row(
                           children: [
-                            Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                            ),
                             const SizedBox(width: 8),
-                            Container(width: 120, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                            Container(
+                              width: 120,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -501,9 +560,23 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Row(
                           children: [
-                            Container(width: 20, height: 20, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white)),
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                            ),
                             const SizedBox(width: 8),
-                            Container(width: 140, height: 20, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                            Container(
+                              width: 140,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -512,14 +585,16 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 0.62,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.62,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
                         itemCount: 4,
-                        itemBuilder: (context, index) => const ListingSkeletonCard(),
+                        itemBuilder: (context, index) =>
+                            const ListingSkeletonCard(),
                       ),
                     ],
                   ),
@@ -544,15 +619,23 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
                         child: Row(
                           children: [
-                            const Icon(LucideIcons.star, size: 20, color: Colors.amber),
-                            const SizedBox(width: 8),
-                            const Text(
+                            Icon(
+                              LucideIcons.star,
+                              size: 20,
+                              color: Colors.amber,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
                               'STAFF PICKS',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ],
                         ),
@@ -567,9 +650,12 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                           itemBuilder: (context, index) {
                             final l = _staffPicks[index];
                             final listingId = l['id'] as String;
-                            final isFavorited = _favoritedIds.contains(listingId);
-                            final favoriteCount = l['favorite_count'] as int? ?? 0;
-                            
+                            final isFavorited = _favoritedIds.contains(
+                              listingId,
+                            );
+                            final favoriteCount =
+                                l['favorite_count'] as int? ?? 0;
+
                             final card = ListingCard(
                               listing: l,
                               heroTag: 'staff_pick_${l['id']}',
@@ -579,27 +665,51 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                                 await Navigator.push(
                                   context,
                                   isIOS
-                                      ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'staff_pick_${l['id']}'))
-                                      : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'staff_pick_${l['id']}')),
+                                      ? CupertinoPageRoute<void>(
+                                          builder: (context) =>
+                                              ItemDetailsScreen(
+                                                listing: l,
+                                                heroTag:
+                                                    'staff_pick_${l['id']}',
+                                              ),
+                                        )
+                                      : MaterialPageRoute<void>(
+                                          builder: (context) =>
+                                              ItemDetailsScreen(
+                                                listing: l,
+                                                heroTag:
+                                                    'staff_pick_${l['id']}',
+                                              ),
+                                        ),
                                 );
                                 _fetchFavorites();
                               },
-                              onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
+                              onFavoriteTap: () => _toggleFavorite(
+                                listingId,
+                                l['seller_id'] as String?,
+                              ),
                             );
 
                             if (DevicePerformance.isLowPerformanceDevice) {
                               return Container(
                                 width: 170,
-                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
                                 child: card,
                               );
                             }
 
                             return Container(
-                              width: 170,
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              child: card,
-                            ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.05);
+                                  width: 170,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: card,
+                                )
+                                .animate()
+                                .fadeIn(duration: 200.ms)
+                                .slideY(begin: 0.05);
                           },
                         ),
                       ),
@@ -615,11 +725,21 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.sparkles, size: 20, color: isDark ? AppColors.darkPrimary : AppColors.primary),
+                      Icon(
+                        LucideIcons.sparkles,
+                        size: 20,
+                        color: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
+                      ),
                       const SizedBox(width: 8),
                       const Text(
                         'FOR YOU',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ],
                   ),
@@ -634,7 +754,8 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                     padding: EdgeInsets.symmetric(vertical: 48.0),
                     child: EmptyStateView(
                       title: 'Your feed is empty',
-                      message: 'Try following some sellers or adjusting your filters.',
+                      message:
+                          'Try following some sellers or adjusting your filters.',
                     ),
                   ),
                 )
@@ -642,45 +763,60 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 0.62,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final l = _listings[index];
-                        final listingId = l['id'] as String;
-                        final isFavorited = _favoritedIds.contains(listingId);
-                        final favoriteCount = l['favorite_count'] as int? ?? 0;
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.62,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final l = _listings[index];
+                      final listingId = l['id'] as String;
+                      final isFavorited = _favoritedIds.contains(listingId);
+                      final favoriteCount = l['favorite_count'] as int? ?? 0;
 
-                        final card = ListingCard(
-                          listing: l,
-                          heroTag: 'just_dropped_${l['id']}',
-                          isFavorited: isFavorited,
-                          favoriteCount: favoriteCount,
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              isIOS
-                                  ? CupertinoPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'just_dropped_${l['id']}'))
-                                  : MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: l, heroTag: 'just_dropped_${l['id']}')),
-                            );
-                            _fetchFavorites();
-                          },
-                          onFavoriteTap: () => _toggleFavorite(listingId, l['seller_id'] as String?),
-                        );
+                      final card = ListingCard(
+                        listing: l,
+                        heroTag: 'just_dropped_${l['id']}',
+                        isFavorited: isFavorited,
+                        favoriteCount: favoriteCount,
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            isIOS
+                                ? CupertinoPageRoute<void>(
+                                    builder: (context) => ItemDetailsScreen(
+                                      listing: l,
+                                      heroTag: 'just_dropped_${l['id']}',
+                                    ),
+                                  )
+                                : MaterialPageRoute<void>(
+                                    builder: (context) => ItemDetailsScreen(
+                                      listing: l,
+                                      heroTag: 'just_dropped_${l['id']}',
+                                    ),
+                                  ),
+                          );
+                          _fetchFavorites();
+                        },
+                        onFavoriteTap: () => _toggleFavorite(
+                          listingId,
+                          l['seller_id'] as String?,
+                        ),
+                      );
 
-                        // Disable entrance animations for low performance devices or items beyond the first screen to save resources
-                        if (DevicePerformance.isLowPerformanceDevice || index >= 10) {
-                          return card;
-                        }
+                      // Disable entrance animations for low performance devices or items beyond the first screen to save resources
+                      if (DevicePerformance.isLowPerformanceDevice ||
+                          index >= 10) {
+                        return card;
+                      }
 
-                        return card.animate().fadeIn(duration: 200.ms).slideY(begin: 0.05);
-                      },
-                      childCount: _listings.length,
-                    ),
+                      return card
+                          .animate()
+                          .fadeIn(duration: 200.ms)
+                          .slideY(begin: 0.05);
+                    }, childCount: _listings.length),
                   ),
                 ),
 
@@ -695,7 +831,9 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen> with Auto
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(isDark ? AppColors.darkPrimary : AppColors.primary),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            isDark ? AppColors.darkPrimary : AppColors.primary,
+                          ),
                         ),
                       ),
                     ),

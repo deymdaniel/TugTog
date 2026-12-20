@@ -1,7 +1,8 @@
 import 'dart:async';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/models/chat_message.dart';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/services/supabase_service.dart';
@@ -104,16 +105,19 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
       if (widget.onRespondToOfferOverride != null) {
         await widget.onRespondToOfferOverride!(accept);
       } else {
-        await SupabaseService.instance.respondToOffer(widget.message.id, accept);
+        await SupabaseService.instance.respondToOffer(
+          widget.message.id,
+          accept,
+        );
       }
       if (widget.onOfferUpdated != null) {
         widget.onOfferUpdated!();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update offer: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to update offer: $e')));
       }
     }
   }
@@ -131,9 +135,9 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to retract offer: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to retract offer: $e')));
       }
     }
   }
@@ -144,8 +148,10 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
     final isDark = theme.brightness == Brightness.dark;
     final offerAmount = widget.message.offerAmountCents ?? 0;
     final formattedPrice = '₱${(offerAmount / 100).toStringAsFixed(2)}';
-    
-    final status = _isExpired ? 'expired' : (widget.message.offerStatus ?? 'pending');
+
+    final status = _isExpired
+        ? 'expired'
+        : (widget.message.offerStatus ?? 'pending');
     final isSeller = widget.currentUserId == widget.room.sellerId;
     final isBuyer = widget.currentUserId == widget.room.buyerId;
 
@@ -189,7 +195,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
               ],
             ),
             const SizedBox(height: 12),
-            
+
             // Inner Content Box (Concentric inner corner radius: 16 - 8 = 8)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
@@ -197,7 +203,9 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                 color: isDark ? Colors.black26 : Colors.white,
                 borderRadius: BorderRadius.circular(8.0),
                 border: Border.all(
-                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                  color: isDark
+                      ? Colors.white10
+                      : Colors.black.withValues(alpha: 0.05),
                   width: 0.5,
                 ),
               ),
@@ -223,9 +231,10 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                 ],
               ),
             ),
-            
+
             // Expiry/Countdown section
-            if (status == 'accepted' && widget.message.offerExpiresAt != null) ...[
+            if (status == 'accepted' &&
+                widget.message.offerExpiresAt != null) ...[
               const SizedBox(height: 8),
               Center(
                 child: Row(
@@ -262,17 +271,25 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                         backgroundColor: Colors.redAccent,
                         borderRadius: 10,
                         onPressed: () => _respondToOffer(false),
-                        child: const Text('Decline', style: TextStyle(fontSize: 13)),
+                        child: const Text(
+                          'Decline',
+                          style: TextStyle(fontSize: 13),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: BouncingButton(
                         padding: const EdgeInsets.symmetric(vertical: 10),
-                        backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        backgroundColor: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
                         borderRadius: 10,
                         onPressed: () => _respondToOffer(true),
-                        child: const Text('Accept', style: TextStyle(fontSize: 13)),
+                        child: const Text(
+                          'Accept',
+                          style: TextStyle(fontSize: 13),
+                        ),
                       ),
                     ),
                   ],
@@ -281,11 +298,16 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                 const SizedBox(height: 12),
                 BouncingButton(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                  backgroundColor: isDark
+                      ? Colors.white10
+                      : Colors.black.withValues(alpha: 0.05),
                   foregroundColor: isDark ? Colors.white70 : Colors.black87,
                   borderRadius: 10,
                   onPressed: _retractOffer,
-                  child: const Text('Retract Offer', style: TextStyle(fontSize: 13)),
+                  child: const Text(
+                    'Retract Offer',
+                    style: TextStyle(fontSize: 13),
+                  ),
                 ),
               ],
             ],
@@ -294,13 +316,15 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
               const SizedBox(height: 12),
               BouncingButton(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                backgroundColor: isDark
+                    ? AppColors.darkPrimary
+                    : AppColors.primary,
                 borderRadius: 10,
                 onPressed: () {
                   HapticFeedback.lightImpact();
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
+                    MaterialPageRoute<void>(
                       builder: (context) => CheckoutScreen(
                         listing: widget.room.listing!,
                         offerPriceCents: offerAmount,
@@ -370,11 +394,15 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
         textColor = Colors.red.shade700;
         break;
       case 'expired':
-        bgColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
+        bgColor = isDark
+            ? Colors.white10
+            : Colors.black.withValues(alpha: 0.05);
         textColor = isDark ? Colors.white38 : Colors.black38;
         break;
       case 'retracted':
-        bgColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
+        bgColor = isDark
+            ? Colors.white10
+            : Colors.black.withValues(alpha: 0.05);
         textColor = isDark ? Colors.white38 : Colors.black38;
         break;
       default:

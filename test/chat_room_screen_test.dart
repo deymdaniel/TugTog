@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -36,10 +37,17 @@ void main() {
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
     otherMember: {'username': 'seller_alice'},
-    listing: {'id': 'listing-456', 'title': 'Thriller', 'price_cents': 150000, 'media_type': 'CD'},
+    listing: {
+      'id': 'listing-456',
+      'title': 'Thriller',
+      'price_cents': 150000,
+      'media_type': 'CD',
+    },
   );
 
-  testWidgets('ChatRoomScreen renders correct header elements', (WidgetTester tester) async {
+  testWidgets('ChatRoomScreen renders correct header elements', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -55,7 +63,9 @@ void main() {
     expect(find.text('Thriller'), findsOneWidget);
   });
 
-  testWidgets('ChatRoomScreen displays Tag button for buyer if offer count < 3', (WidgetTester tester) async {
+  testWidgets('ChatRoomScreen displays Tag button for buyer if offer count < 3', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -72,56 +82,70 @@ void main() {
     expect(find.byKey(const Key('make_offer_button')), findsOneWidget);
   });
 
-  testWidgets('Pressing Tag button opens Make an Offer modal sheet and validates input', (WidgetTester tester) async {
-    int? sentCents;
+  testWidgets(
+    'Pressing Tag button opens Make an Offer modal sheet and validates input',
+    (WidgetTester tester) async {
+      int? sentCents;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: ChatRoomScreen(
-          room: room,
-          messagesStreamOverride: Stream.value([]),
-          currentUserIdOverride: 'buyer-789',
-          onSendOfferOverride: (cents) async {
-            sentCents = cents;
-          },
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: ChatRoomScreen(
+            room: room,
+            messagesStreamOverride: Stream.value([]),
+            currentUserIdOverride: 'buyer-789',
+            onSendOfferOverride: (cents) async {
+              sentCents = cents;
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Tap the Tag button
-    await tester.tap(find.byKey(const Key('make_offer_button')));
-    await tester.pumpAndSettle();
+      // Tap the Tag button
+      await tester.tap(find.byKey(const Key('make_offer_button')));
+      await tester.pumpAndSettle();
 
-    // Bottom sheet is now open
-    expect(find.text('Make an Offer'), findsOneWidget);
-    expect(find.text('Minimum Offer (70%):'), findsOneWidget);
-    expect(find.text('₱1050.00'), findsOneWidget); // 70% of 150000 cents (1500.00) = 1050.00
+      // Bottom sheet is now open
+      expect(find.text('Make an Offer'), findsOneWidget);
+      expect(find.text('Minimum Offer (70%):'), findsOneWidget);
+      expect(
+        find.text('₱1050.00'),
+        findsOneWidget,
+      ); // 70% of 150000 cents (1500.00) = 1050.00
 
-    // Try submitting empty/invalid
-    await tester.tap(find.text('Submit Offer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Please enter an offer amount'), findsOneWidget);
+      // Try submitting empty/invalid
+      await tester.tap(find.text('Submit Offer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter an offer amount'), findsOneWidget);
 
-    // Enter a lowball offer
-    await tester.enterText(find.byType(TextFormField).last, '1000.00'); // ₱1,000.00 < ₱1,050.00
-    await tester.tap(find.text('Submit Offer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Offer must be at least ₱1050.00'), findsOneWidget);
-    expect(sentCents, isNull);
+      // Enter a lowball offer
+      await tester.enterText(
+        find.byType(TextFormField).last,
+        '1000.00',
+      ); // ₱1,000.00 < ₱1,050.00
+      await tester.tap(find.text('Submit Offer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Offer must be at least ₱1050.00'), findsOneWidget);
+      expect(sentCents, isNull);
 
-    // Enter a valid offer
-    await tester.enterText(find.byType(TextFormField).last, '1200.00'); // ₱1,200.00
-    await tester.tap(find.text('Submit Offer'));
-    await tester.pumpAndSettle();
-    
-    // The sheet should close and sentCents should have 120000
-    expect(find.text('Make an Offer'), findsNothing);
-    expect(sentCents, equals(120000));
-  });
+      // Enter a valid offer
+      await tester.enterText(
+        find.byType(TextFormField).last,
+        '1200.00',
+      ); // ₱1,200.00
+      await tester.tap(find.text('Submit Offer'));
+      await tester.pumpAndSettle();
 
-  testWidgets('ChatRoomScreen does NOT display Tag button for seller', (WidgetTester tester) async {
+      // The sheet should close and sentCents should have 120000
+      expect(find.text('Make an Offer'), findsNothing);
+      expect(sentCents, equals(120000));
+    },
+  );
+
+  testWidgets('ChatRoomScreen does NOT display Tag button for seller', (
+    WidgetTester tester,
+  ) async {
     final sellerRoom = ChatRoom(
       id: 'room-123',
       listingId: 'listing-456',
@@ -130,7 +154,12 @@ void main() {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       otherMember: {'username': 'buyer_bob'},
-      listing: {'id': 'listing-456', 'title': 'Thriller', 'price_cents': 150000, 'media_type': 'CD'},
+      listing: {
+        'id': 'listing-456',
+        'title': 'Thriller',
+        'price_cents': 150000,
+        'media_type': 'CD',
+      },
     );
 
     await tester.pumpWidget(
@@ -149,7 +178,9 @@ void main() {
     expect(find.byKey(const Key('make_offer_button')), findsNothing);
   });
 
-  testWidgets('ChatRoomScreen hides Tag button if offer count >= 3', (WidgetTester tester) async {
+  testWidgets('ChatRoomScreen hides Tag button if offer count >= 3', (
+    WidgetTester tester,
+  ) async {
     final messages = [
       ChatMessage(
         id: 'msg-1',

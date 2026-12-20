@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/models/chat_message.dart';
+import 'package:tugtog/utils/app_logger.dart';
 
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -12,22 +13,48 @@ class SupabaseService {
 
   SupabaseClient get client => Supabase.instance.client;
 
-  final StreamController<Map<String, dynamic>> _listingUpdatesController =
+  StreamController<Map<String, dynamic>> _listingUpdatesController =
       StreamController<Map<String, dynamic>>.broadcast();
+  StreamController<int> _navigationTabTapsController =
+      StreamController<int>.broadcast();
+  StreamSubscription<AuthState>? _authStateSubscription;
 
-  Stream<Map<String, dynamic>> get listingUpdates => _listingUpdatesController.stream;
-
-  void notifyListingUpdated(Map<String, dynamic> data) {
-    _listingUpdatesController.add(data);
+  Stream<Map<String, dynamic>> get listingUpdates {
+    if (_listingUpdatesController.isClosed) {
+      _listingUpdatesController =
+          StreamController<Map<String, dynamic>>.broadcast();
+    }
+    return _listingUpdatesController.stream;
   }
 
-  final StreamController<int> _navigationTabTapsController =
-      StreamController<int>.broadcast();
+  void notifyListingUpdated(Map<String, dynamic> data) {
+    if (!_listingUpdatesController.isClosed) {
+      _listingUpdatesController.add(data);
+    }
+  }
 
-  Stream<int> get navigationTabTaps => _navigationTabTapsController.stream;
+  Stream<int> get navigationTabTaps {
+    if (_navigationTabTapsController.isClosed) {
+      _navigationTabTapsController = StreamController<int>.broadcast();
+    }
+    return _navigationTabTapsController.stream;
+  }
 
   void notifyNavigationTabTapped(int index) {
-    _navigationTabTapsController.add(index);
+    if (!_navigationTabTapsController.isClosed) {
+      _navigationTabTapsController.add(index);
+    }
+  }
+
+  Future<void> dispose() async {
+    await _authStateSubscription?.cancel();
+    _authStateSubscription = null;
+    if (!_listingUpdatesController.isClosed) {
+      await _listingUpdatesController.close();
+    }
+    if (!_navigationTabTapsController.isClosed) {
+      await _navigationTabTapsController.close();
+    }
   }
 
   /// Resolves the Supabase URL, checking for '--dart-define' / environment parameters first.
@@ -54,13 +81,11 @@ class SupabaseService {
 
     if (envAnonKey.isEmpty) {
       throw Exception(
-          'SUPABASE_ANON_KEY is missing. Pass it via --dart-define-from-file=.env or --dart-define-from-file=.env.production');
+        'SUPABASE_ANON_KEY is missing. Pass it via --dart-define-from-file=.env or --dart-define-from-file=.env.production',
+      );
     }
 
-    await Supabase.initialize(
-      url: resolvedUrl,
-      anonKey: envAnonKey,
-    );
+    await Supabase.initialize(url: resolvedUrl, anonKey: envAnonKey);
 
     // Update last_seen_at when the app launches if a session exists
     if (client.auth.currentSession != null) {
@@ -68,7 +93,8 @@ class SupabaseService {
     }
 
     // Update last_seen_at on auth state transitions
-    client.auth.onAuthStateChange.listen((data) {
+    await _authStateSubscription?.cancel();
+    _authStateSubscription = client.auth.onAuthStateChange.listen((data) {
       final event = data.event;
       if (event == AuthChangeEvent.signedIn ||
           event == AuthChangeEvent.tokenRefreshed ||
@@ -86,8 +112,12 @@ class SupabaseService {
           .from('profiles')
           .update({'last_seen_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', currentUserId);
-    } catch (e) {
-      debugPrint('Failed to update last_seen_at: $e');
+    } catch (e, st) {
+      AppLogger.error(
+        'Failed to update last_seen_at',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -142,12 +172,19 @@ class SupabaseService {
               capitalized = 'J-Pop';
             } else {
               // Title case logic that preserves spaces and hyphens
-              capitalized = cleaned.split(RegExp(r'\s+')).map((w) {
-                return w.split('-').map((sub) {
-                  if (sub.isEmpty) return '';
-                  return sub[0].toUpperCase() + sub.substring(1).toLowerCase();
-                }).join('-');
-              }).join(' ');
+              capitalized = cleaned
+                  .split(RegExp(r'\s+'))
+                  .map((w) {
+                    return w
+                        .split('-')
+                        .map((sub) {
+                          if (sub.isEmpty) return '';
+                          return sub[0].toUpperCase() +
+                              sub.substring(1).toLowerCase();
+                        })
+                        .join('-');
+                  })
+                  .join(' ');
             }
             normalized.add(capitalized);
           }
@@ -157,7 +194,11 @@ class SupabaseService {
     return normalized.toList();
   }
 
-  Future<void> updateListing(String listingId, Map<String, dynamic> data, List<String>? currentImageUrls) async {
+  Future<void> updateListing(
+    String listingId,
+    Map<String, dynamic> data,
+    List<String>? currentImageUrls,
+  ) async {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) throw Exception("User not authenticated");
 
@@ -171,10 +212,13 @@ class SupabaseService {
           finalImageUrls.add(path);
         } else {
           final file = File(path);
-          final fileName = '${DateTime.now().millisecondsSinceEpoch}_custom_$i.jpg';
+          final fileName =
+              '${DateTime.now().millisecondsSinceEpoch}_custom_$i.jpg';
           final filePath = '$currentUserId/$fileName';
           await client.storage.from('listing_images').upload(filePath, file);
-          final url = client.storage.from('listing_images').getPublicUrl(filePath);
+          final url = client.storage
+              .from('listing_images')
+              .getPublicUrl(filePath);
           finalImageUrls.add(url);
         }
       }
@@ -182,7 +226,9 @@ class SupabaseService {
 
     // Cleanup logic for orphaned images
     if (currentImageUrls != null) {
-      final urlsToDelete = currentImageUrls.where((url) => !finalImageUrls.contains(url)).toList();
+      final urlsToDelete = currentImageUrls
+          .where((url) => !finalImageUrls.contains(url))
+          .toList();
       if (urlsToDelete.isNotEmpty) {
         // Extract paths from URLs
         // URL format: .../storage/v1/object/public/listing_images/seller_id/filename.jpg
@@ -216,7 +262,9 @@ class SupabaseService {
       'title': data['title'],
       'artist': data['artist'],
       'media_type': data['media_type'],
-      'genre': normalizeGenres(List<dynamic>.from(data['genres'] ?? [])),
+      'genre': normalizeGenres(
+        List<dynamic>.from((data['genres'] as List<dynamic>?) ?? <dynamic>[]),
+      ),
       'image_urls': finalImageUrls.isNotEmpty ? finalImageUrls : null,
     };
 
@@ -239,12 +287,15 @@ class SupabaseService {
         .or('buyer_id.eq.$currentUserId,seller_id.eq.$currentUserId')
         .order('updated_at', ascending: false);
 
-    return (response as List)
-        .map((r) => ChatRoom.fromJson(r, currentUserId))
+    return (response as List<dynamic>)
+        .map((r) => ChatRoom.fromJson(r as Map<String, dynamic>, currentUserId))
         .toList();
   }
 
-  Future<ChatRoom> getOrCreateChatRoom(String listingId, String sellerId) async {
+  Future<ChatRoom> getOrCreateChatRoom(
+    String listingId,
+    String sellerId,
+  ) async {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) throw Exception("User not authenticated");
 
@@ -292,19 +343,30 @@ class SupabaseService {
   }
 
   // Anti-Leakage Filters
-  static final _phonePattern = RegExp(r'(?:\+?6[\s\-\.]*3[\s\-\.]*9|0[\s\-\.]*9)(?:[\s\-\.]*\d){9}');
-  static final _paymentPattern = RegExp(r'\b(g\s*cash|gcash|maya|paymaya|bdo|bpi|ubp|union\s*bank|metrobank|rcbc|pnb|bank\s*transfer|deposit)\b', caseSensitive: false);
-  static final _socialPattern = RegExp(r'\b(fb|facebook|ig|instagram|viber|whatsapp|tg|telegram|messenger|discord|line|wechat)\b', caseSensitive: false);
-  static final _urlPattern = RegExp(r'(https?:\/\/[^\s]+)|(www\.[^\s]+)', caseSensitive: false);
+  static final _phonePattern = RegExp(
+    r'(?:\+?6[\s\-\.]*3[\s\-\.]*9|0[\s\-\.]*9)(?:[\s\-\.]*\d){9}',
+  );
+  static final _paymentPattern = RegExp(
+    r'\b(g\s*cash|gcash|maya|paymaya|bdo|bpi|ubp|union\s*bank|metrobank|rcbc|pnb|bank\s*transfer|deposit)\b',
+    caseSensitive: false,
+  );
+  static final _socialPattern = RegExp(
+    r'\b(fb|facebook|ig|instagram|viber|whatsapp|tg|telegram|messenger|discord|line|wechat)\b',
+    caseSensitive: false,
+  );
+  static final _urlPattern = RegExp(
+    r'(https?:\/\/[^\s]+)|(www\.[^\s]+)',
+    caseSensitive: false,
+  );
 
   Future<void> sendMessage(String roomId, String content) async {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) throw Exception("User not authenticated");
 
     final trimmedContent = content.trim();
-    if (_phonePattern.hasMatch(trimmedContent) || 
-        _paymentPattern.hasMatch(trimmedContent) || 
-        _socialPattern.hasMatch(trimmedContent) || 
+    if (_phonePattern.hasMatch(trimmedContent) ||
+        _paymentPattern.hasMatch(trimmedContent) ||
+        _socialPattern.hasMatch(trimmedContent) ||
         _urlPattern.hasMatch(trimmedContent)) {
       throw Exception('anti_leakage_violation');
     }
@@ -320,9 +382,11 @@ class SupabaseService {
     final currentUserId = client.auth.currentUser?.id;
     if (currentUserId == null) return;
 
-    await client.rpc('mark_chat_room_as_read', params: {'room_uuid': roomId});
+    await client.rpc<void>(
+      'mark_chat_room_as_read',
+      params: {'room_uuid': roomId},
+    );
   }
-
 
   Future<void> sendOffer(String roomId, int amountCents) async {
     final currentUserId = client.auth.currentUser?.id;
@@ -340,36 +404,36 @@ class SupabaseService {
   Future<void> respondToOffer(String messageId, bool isAccepted) async {
     await client
         .from('messages')
-        .update({
-          'offer_status': isAccepted ? 'accepted' : 'declined',
-        })
+        .update({'offer_status': isAccepted ? 'accepted' : 'declined'})
         .eq('id', messageId);
   }
 
   Future<void> retractOffer(String messageId) async {
     await client
         .from('messages')
-        .update({
-          'offer_status': 'retracted',
-        })
+        .update({'offer_status': 'retracted'})
         .eq('id', messageId);
   }
 
   Future<int> getOfferCount(String roomId) async {
-    final response = await client
+    final List<dynamic> response = await client
         .from('messages')
         .select('id')
         .eq('room_id', roomId)
         .not('offer_amount_cents', 'is', null);
-    
-    return (response as List).length;
+
+    return response.length;
   }
 
   Future<void> requestPasswordReset(String email) async {
     await client.auth.resetPasswordForEmail(email);
   }
 
-  Future<void> verifyOtpAndResetPassword(String email, String token, String newPassword) async {
+  Future<void> verifyOtpAndResetPassword(
+    String email,
+    String token,
+    String newPassword,
+  ) async {
     // If the user already verified the OTP in a previous attempt (but the password update failed
     // due to being too weak or matching the old password), they will already have an active session.
     // We can just update their password directly.
@@ -381,7 +445,7 @@ class SupabaseService {
       } catch (e) {
         // If it fails with a password validation error, we want to throw it to the UI.
         // If it fails for another reason, we fall through and try verifying the OTP again.
-        if (e.toString().contains('different from the old password') || 
+        if (e.toString().contains('different from the old password') ||
             e.toString().contains('same password') ||
             e.toString().contains('weak_password') ||
             e.toString().contains('Password should contain')) {
@@ -398,8 +462,6 @@ class SupabaseService {
     );
 
     // Now that the session is established, update the password.
-    await client.auth.updateUser(
-      UserAttributes(password: newPassword),
-    );
+    await client.auth.updateUser(UserAttributes(password: newPassword));
   }
 }

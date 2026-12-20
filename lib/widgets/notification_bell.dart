@@ -1,5 +1,6 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/screens/notifications_screen.dart';
@@ -40,7 +41,7 @@ class _NotificationBellState extends State<NotificationBell> {
           .select('id')
           .eq('user_id', user.id)
           .eq('is_read', false);
-      
+
       if (mounted) {
         setState(() {
           _unreadCount = (response as List).length;
@@ -53,32 +54,34 @@ class _NotificationBellState extends State<NotificationBell> {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) return;
 
-    _channel = SupabaseService.instance.client.channel('public:in_app_notifications');
-    _channel!.onPostgresChanges(
-      event: PostgresChangeEvent.insert,
-      schema: 'public',
-      table: 'in_app_notifications',
-      filter: PostgresChangeFilter(
-        type: PostgresChangeFilterType.eq,
-        column: 'user_id',
-        value: user.id,
-      ),
-      callback: (payload) {
-        if (mounted) {
-          setState(() {
-            _unreadCount++;
-          });
-          final newRecord = payload.newRecord;
-          if (newRecord != null) {
-            AppSnackBar.showTopNotification(
-              context, 
-              title: newRecord['title'] ?? 'Notification',
-              message: newRecord['message'] ?? '', 
-            );
-          }
-        }
-      },
-    ).subscribe();
+    _channel = SupabaseService.instance.client.channel(
+      'public:in_app_notifications',
+    );
+    _channel!
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'in_app_notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (payload) {
+            if (mounted) {
+              setState(() {
+                _unreadCount++;
+              });
+              final newRecord = payload.newRecord;
+              AppSnackBar.showTopNotification(
+                context,
+                title: newRecord['title'] as String? ?? 'Notification',
+                message: newRecord['message'] as String? ?? '',
+              );
+            }
+          },
+        )
+        .subscribe();
   }
 
   @override
@@ -89,9 +92,11 @@ class _NotificationBellState extends State<NotificationBell> {
         IconButton(
           icon: Icon(LucideIcons.bell, size: 24, color: widget.color),
           onPressed: () async {
-            await Navigator.push(
+            await Navigator.push<void>(
               context,
-              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+              MaterialPageRoute<void>(
+                builder: (_) => const NotificationsScreen(),
+              ),
             );
             // Refresh count when coming back, in case they read them
             if (mounted) _fetchUnreadCount();
@@ -106,7 +111,10 @@ class _NotificationBellState extends State<NotificationBell> {
               decoration: BoxDecoration(
                 color: Colors.redAccent,
                 shape: BoxShape.circle,
-                border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                border: Border.all(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  width: 2,
+                ),
               ),
               constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
               child: Center(

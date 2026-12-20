@@ -11,7 +11,7 @@ void main() {
         ),
         isTrue,
       );
-      
+
       expect(
         DevicePerformance.checkIsLowPerformance(
           operatingSystem: 'android',
@@ -19,7 +19,7 @@ void main() {
         ),
         isFalse,
       );
-      
+
       expect(
         DevicePerformance.checkIsLowPerformance(
           operatingSystem: 'android',
@@ -37,7 +37,7 @@ void main() {
         ),
         isTrue,
       );
-      
+
       expect(
         DevicePerformance.checkIsLowPerformance(
           operatingSystem: 'ios',
@@ -50,7 +50,7 @@ void main() {
     test('respects manual force override setting', () {
       DevicePerformance.setForceLowPerformance(true);
       expect(DevicePerformance.isLowPerformanceDevice, isTrue);
-      
+
       DevicePerformance.setForceLowPerformance(false);
       // Should fall back to host device detection, which is false in test environments
       expect(DevicePerformance.isLowPerformanceDevice, isFalse);

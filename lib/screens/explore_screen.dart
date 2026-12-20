@@ -1,19 +1,21 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:ui' show ImageFilter;
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/empty_state_view.dart';
-import 'item_details_screen.dart';
-import 'watchlist_screen.dart';
+import 'package:tugtog/screens/item_details_screen.dart';
+import 'package:tugtog/screens/watchlist_screen.dart';
 import 'package:tugtog/widgets/listing_card.dart';
 import 'package:tugtog/models/saved_search.dart';
 import 'package:tugtog/widgets/media_type_selector.dart';
@@ -21,11 +23,11 @@ import 'package:tugtog/widgets/interactive_card.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/app_snackbar.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/widgets/notification_bell.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tugtog/utils/app_logger.dart';
 import 'package:tugtog/utils/device_performance.dart';
-import 'profile_screen.dart';
-import 'notifications_screen.dart';
+import 'package:tugtog/screens/profile_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -108,7 +110,7 @@ class ExploreScreenState extends State<ExploreScreen>
   bool _isLoadingTrending = false;
   bool _isLoadingNewReleases = false;
   bool _isLoadingSellers = false;
-  StreamSubscription? _authSubscription;
+  StreamSubscription<AuthState>? _authSubscription;
   StreamSubscription<Map<String, dynamic>>? _listingUpdatesSubscription;
   StreamSubscription<int>? _navigationSubscription;
 
@@ -132,10 +134,17 @@ class ExploreScreenState extends State<ExploreScreen>
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
-      if (!_isLoading && !_isFetchingMore && _hasMore && _searchController.text.isNotEmpty) {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!_isLoading &&
+          !_isFetchingMore &&
+          _hasMore &&
+          _searchController.text.isNotEmpty) {
         _loadMoreListings();
-      } else if (!_isLoading && !_isFetchingMore && _hasMore && _isBrowsingGenre) {
+      } else if (!_isLoading &&
+          !_isFetchingMore &&
+          _hasMore &&
+          _isBrowsingGenre) {
         _loadMoreListings();
       }
     }
@@ -161,77 +170,83 @@ class ExploreScreenState extends State<ExploreScreen>
   }
 
   void _setupNavigationSubscription() {
-    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen((index) {
-      if (index == 1 && mounted) {
-        if (_scrollController.hasClients && _scrollController.offset > 0) {
-          _scrollController.animateTo(
-            0.0,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-          );
-        } else {
-          resetFilters();
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen(
+      (index) {
+        if (index == 1 && mounted) {
+          if (_scrollController.hasClients && _scrollController.offset > 0) {
+            _scrollController.animateTo(
+              0.0,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+            );
+          } else {
+            resetFilters();
+          }
         }
-      }
-    });
+      },
+    );
   }
 
   void _setupListingUpdatesSubscription() {
-    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates.listen((update) {
-      if (!mounted) return;
-      final listingId = update['id'] as String?;
-      if (listingId == null) return;
+    _listingUpdatesSubscription = SupabaseService.instance.listingUpdates
+        .listen((update) {
+          if (!mounted) return;
+          final listingId = update['id'] as String?;
+          if (listingId == null) return;
 
-      bool didChange = false;
+          bool didChange = false;
 
-      void updateInList(List<Map<String, dynamic>> list) {
-        for (var i = 0; i < list.length; i++) {
-          if (list[i]['id'] == listingId) {
-            final copy = Map<String, dynamic>.from(list[i]);
-            update.forEach((key, value) {
-              if (key != 'id' && key != 'is_favorited') {
-                copy[key] = value;
-              }
-            });
-            if (update.containsKey('is_favorited') && !update.containsKey('favorite_count')) {
-              final isFavorited = update['is_favorited'] as bool;
-              final wasFavorited = _favoritedIds.contains(listingId);
-              if (isFavorited != wasFavorited) {
-                final currentCount = copy['favorite_count'] as int? ?? 0;
-                copy['favorite_count'] = isFavorited ? currentCount + 1 : (currentCount - 1).clamp(0, double.infinity).toInt();
+          void updateInList(List<Map<String, dynamic>> list) {
+            for (var i = 0; i < list.length; i++) {
+              if (list[i]['id'] == listingId) {
+                final copy = Map<String, dynamic>.from(list[i]);
+                update.forEach((key, value) {
+                  if (key != 'id' && key != 'is_favorited') {
+                    copy[key] = value;
+                  }
+                });
+                if (update.containsKey('is_favorited') &&
+                    !update.containsKey('favorite_count')) {
+                  final isFavorited = update['is_favorited'] as bool;
+                  final wasFavorited = _favoritedIds.contains(listingId);
+                  if (isFavorited != wasFavorited) {
+                    final currentCount = copy['favorite_count'] as int? ?? 0;
+                    copy['favorite_count'] = isFavorited
+                        ? currentCount + 1
+                        : (currentCount - 1).clamp(0, double.infinity).toInt();
+                  }
+                }
+                list[i] = copy;
+                didChange = true;
               }
             }
-            list[i] = copy;
-            didChange = true;
           }
-        }
-      }
 
-      updateInList(_listings);
-      updateInList(_trendingListings);
-      updateInList(_recentlySoldListings);
+          updateInList(_listings);
+          updateInList(_trendingListings);
+          updateInList(_recentlySoldListings);
 
-      _savedSearchListings.forEach((searchId, list) {
-        updateInList(list);
-      });
+          _savedSearchListings.forEach((searchId, list) {
+            updateInList(list);
+          });
 
-      if (update.containsKey('is_favorited')) {
-        final isFavorited = update['is_favorited'] as bool;
-        final wasFavorited = _favoritedIds.contains(listingId);
-        if (isFavorited != wasFavorited) {
-          if (isFavorited) {
-            _favoritedIds.add(listingId);
-          } else {
-            _favoritedIds.remove(listingId);
+          if (update.containsKey('is_favorited')) {
+            final isFavorited = update['is_favorited'] as bool;
+            final wasFavorited = _favoritedIds.contains(listingId);
+            if (isFavorited != wasFavorited) {
+              if (isFavorited) {
+                _favoritedIds.add(listingId);
+              } else {
+                _favoritedIds.remove(listingId);
+              }
+              didChange = true;
+            }
           }
-          didChange = true;
-        }
-      }
 
-      if (didChange) {
-        setState(() {});
-      }
-    });
+          if (didChange) {
+            setState(() {});
+          }
+        });
   }
 
   Future<void> _initData() async {
@@ -317,8 +332,12 @@ class ExploreScreenState extends State<ExploreScreen>
         });
         _fetchSavedSearchListings();
       }
-    } catch (e) {
-      debugPrint('Error fetching saved searches: $e');
+    } catch (e, st) {
+      AppLogger.error(
+        'Error fetching saved searches',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -337,12 +356,13 @@ class ExploreScreenState extends State<ExploreScreen>
       final futures = _savedSearches.map((savedSearch) async {
         final key = _getSavedSearchKey(savedSearch);
         if (savedSearch.isGenre) {
-          final thirtyDaysAgoIso = DateTime.now().subtract(const Duration(days: 30)).toUtc().toIso8601String();
+          final thirtyDaysAgoIso = DateTime.now()
+              .subtract(const Duration(days: 30))
+              .toUtc()
+              .toIso8601String();
           final response = await client
               .from('listings')
-              .select(
-                '*, profiles!inner(username, avatar_url, last_seen_at)',
-              )
+              .select('*, profiles!inner(username, avatar_url, last_seen_at)')
               .eq('is_sold', false)
               .contains('genre', [savedSearch.searchQuery])
               .gte('profiles.last_seen_at', thirtyDaysAgoIso)
@@ -351,7 +371,7 @@ class ExploreScreenState extends State<ExploreScreen>
           return MapEntry(key, List<Map<String, dynamic>>.from(response));
         } else {
           final response = await client
-              .rpc(
+              .rpc<List<dynamic>>(
                 'search_listings',
                 params: {
                   'search_query': savedSearch.searchQuery,
@@ -387,14 +407,18 @@ class ExploreScreenState extends State<ExploreScreen>
   Future<void> _addSavedSearch(String type, String value) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AppSnackBar.show(context, message: 'Please sign in to personalize your feed.');
+      AppSnackBar.show(
+        context,
+        message: 'Please sign in to personalize your feed.',
+      );
       return;
     }
 
     if (_savedSearches.length >= 3) {
       AppSnackBar.show(
         context,
-        message: 'You can only have up to 3 saved searches. Delete one to add another.',
+        message:
+            'You can only have up to 3 saved searches. Delete one to add another.',
         isError: true,
       );
       return;
@@ -406,7 +430,11 @@ class ExploreScreenState extends State<ExploreScreen>
           c.searchQuery.toLowerCase() == value.toLowerCase(),
     );
     if (isDuplicate) {
-      AppSnackBar.show(context, message: 'This saved search already exists.', isError: true);
+      AppSnackBar.show(
+        context,
+        message: 'This saved search already exists.',
+        isError: true,
+      );
       return;
     }
 
@@ -419,7 +447,11 @@ class ExploreScreenState extends State<ExploreScreen>
       await _fetchSavedSearches();
     } catch (e) {
       if (!mounted) return;
-      AppSnackBar.show(context, message: 'Failed to save search: $e', isError: true);
+      AppSnackBar.show(
+        context,
+        message: 'Failed to save search: $e',
+        isError: true,
+      );
     }
   }
 
@@ -432,7 +464,11 @@ class ExploreScreenState extends State<ExploreScreen>
       await _fetchSavedSearches();
     } catch (e) {
       if (!mounted) return;
-      AppSnackBar.show(context, message: 'Failed to delete saved search: $e', isError: true);
+      AppSnackBar.show(
+        context,
+        message: 'Failed to delete saved search: $e',
+        isError: true,
+      );
     }
   }
 
@@ -452,8 +488,8 @@ class ExploreScreenState extends State<ExploreScreen>
           _isLoadingNewReleases = false;
         });
       }
-    } catch (e) {
-      debugPrint('Error fetching new releases: $e');
+    } catch (e, st) {
+      AppLogger.error('Error fetching new releases', error: e, stackTrace: st);
       if (mounted) {
         setState(() => _isLoadingNewReleases = false);
       }
@@ -466,18 +502,21 @@ class ExploreScreenState extends State<ExploreScreen>
       final client = SupabaseService.instance.client;
       final response = await client
           .from('listings')
-          .select('*, profiles:seller_id(id, username, avatar_url, last_seen_at)')
+          .select(
+            '*, profiles:seller_id(id, username, avatar_url, last_seen_at)',
+          )
           .eq('is_sold', false)
           .order('created_at', ascending: false)
           .limit(60);
 
-      final List<Map<String, dynamic>> listings = List<Map<String, dynamic>>.from(response);
+      final List<Map<String, dynamic>> listings =
+          List<Map<String, dynamic>>.from(response);
       final Map<String, Map<String, dynamic>> sellerMap = {};
-      
+
       for (var listing in listings) {
         final sellerProfile = listing['profiles'] as Map<String, dynamic>?;
         if (sellerProfile == null) continue;
-        
+
         final sellerId = sellerProfile['id'] as String;
         if (!sellerMap.containsKey(sellerId)) {
           sellerMap[sellerId] = {
@@ -488,28 +527,37 @@ class ExploreScreenState extends State<ExploreScreen>
             'listings': <Map<String, dynamic>>[],
           };
         }
-        
-        final sellerListings = sellerMap[sellerId]!['listings'] as List<Map<String, dynamic>>;
+
+        final sellerListings =
+            sellerMap[sellerId]!['listings'] as List<Map<String, dynamic>>;
         if (sellerListings.length < 3) {
           sellerListings.add(listing);
         }
       }
-      
+
       final sellersList = sellerMap.values.toList();
       sellersList.sort((a, b) {
-        final aTime = DateTime.tryParse(a['last_seen_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bTime = DateTime.tryParse(b['last_seen_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final aTime =
+            DateTime.tryParse(a['last_seen_at'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime =
+            DateTime.tryParse(b['last_seen_at'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
         return bTime.compareTo(aTime);
       });
-      
+
       if (mounted) {
         setState(() {
           _recommendedSellers = sellersList.take(5).toList();
           _isLoadingSellers = false;
         });
       }
-    } catch (e) {
-      debugPrint('Error fetching recommended sellers: $e');
+    } catch (e, st) {
+      AppLogger.error(
+        'Error fetching recommended sellers',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         setState(() => _isLoadingSellers = false);
       }
@@ -520,10 +568,8 @@ class ExploreScreenState extends State<ExploreScreen>
     if (mounted) setState(() => _isLoadingTrending = true);
     try {
       final response = await SupabaseService.instance.client
-          .rpc('get_trending_listings')
-          .select(
-            '*, profiles:seller_id(username, avatar_url, last_seen_at)',
-          );
+          .rpc<List<dynamic>>('get_trending_listings')
+          .select('*, profiles:seller_id(username, avatar_url, last_seen_at)');
 
       if (mounted) {
         setState(() {
@@ -531,8 +577,12 @@ class ExploreScreenState extends State<ExploreScreen>
           _isLoadingTrending = false;
         });
       }
-    } catch (e) {
-      debugPrint('Error fetching trending listings: $e');
+    } catch (e, st) {
+      AppLogger.error(
+        'Error fetching trending listings',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         setState(() => _isLoadingTrending = false);
       }
@@ -544,9 +594,7 @@ class ExploreScreenState extends State<ExploreScreen>
     try {
       final response = await client
           .from('listings')
-          .select(
-            '*, profiles:seller_id(username, avatar_url, last_seen_at)',
-          )
+          .select('*, profiles:seller_id(username, avatar_url, last_seen_at)')
           .eq('is_sold', true)
           .order('updated_at', ascending: false)
           .limit(6);
@@ -590,9 +638,12 @@ class ExploreScreenState extends State<ExploreScreen>
   Future<void> _toggleFavorite(String listingId, String? sellerId) async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) {
-      AuthBottomSheet.show(context, onSuccess: () {
-        _fetchFavorites();
-      });
+      AuthBottomSheet.show(
+        context,
+        onSuccess: () {
+          _fetchFavorites();
+        },
+      );
       return;
     }
 
@@ -612,18 +663,26 @@ class ExploreScreenState extends State<ExploreScreen>
       if (isAlreadyFavorited) {
         _favoritedIds.remove(listingId);
         for (var l in _listings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
         for (var l in _trendingListings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+          }
         }
       } else {
         _favoritedIds.add(listingId);
         for (var l in _listings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         }
         for (var l in _trendingListings) {
-          if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          if (l['id'] == listingId) {
+            l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+          }
         }
       }
     });
@@ -665,18 +724,26 @@ class ExploreScreenState extends State<ExploreScreen>
         if (isAlreadyFavorited) {
           _favoritedIds.add(listingId);
           for (var l in _listings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            }
           }
           for (var l in _trendingListings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) + 1;
+            }
           }
         } else {
           _favoritedIds.remove(listingId);
           for (var l in _listings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            }
           }
           for (var l in _trendingListings) {
-            if (l['id'] == listingId) l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            if (l['id'] == listingId) {
+              l['favorite_count'] = (l['favorite_count'] as int? ?? 0) - 1;
+            }
           }
         }
       });
@@ -685,7 +752,11 @@ class ExploreScreenState extends State<ExploreScreen>
         'is_favorited': isAlreadyFavorited,
       });
       if (mounted) {
-        AppSnackBar.show(context, message: 'Failed to update favorite: $e', isError: true);
+        AppSnackBar.show(
+          context,
+          message: 'Failed to update favorite: $e',
+          isError: true,
+        );
       }
     }
   }
@@ -709,7 +780,7 @@ class ExploreScreenState extends State<ExploreScreen>
       final queryText = _searchController.text.trim();
 
       final response = await client
-          .rpc(
+          .rpc<List<dynamic>>(
             'search_listings',
             params: {
               'search_query': queryText.isEmpty ? null : queryText,
@@ -722,15 +793,13 @@ class ExploreScreenState extends State<ExploreScreen>
               'p_offset': page * 20,
             },
           )
-          .select(
-            '*, profiles:seller_id(username, avatar_url, last_seen_at)',
-          );
+          .select('*, profiles:seller_id(username, avatar_url, last_seen_at)');
 
       await _fetchFavorites();
 
       final elapsed = DateTime.now().difference(fetchStart);
       if (showSkeleton && page == 0 && elapsed.inMilliseconds < 300) {
-        await Future.delayed(
+        await Future<void>.delayed(
           Duration(milliseconds: 300 - elapsed.inMilliseconds),
         );
       }
@@ -768,9 +837,7 @@ class ExploreScreenState extends State<ExploreScreen>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
-    final showHomepage =
-        _searchController.text.isEmpty &&
-        !_isBrowsingGenre;
+    final showHomepage = _searchController.text.isEmpty && !_isBrowsingGenre;
 
     return Scaffold(
       appBar: AppBar(
@@ -833,18 +900,20 @@ class ExploreScreenState extends State<ExploreScreen>
                                     ),
                                     decoration: BoxDecoration(
                                       color: isDark
-                                          ? AppColors.darkPrimary.withOpacity(
-                                              0.15,
+                                          ? AppColors.darkPrimary.withValues(
+                                              alpha: 0.15,
                                             )
-                                          : AppColors.primary.withOpacity(0.1),
+                                          : AppColors.primary.withValues(
+                                              alpha: 0.1,
+                                            ),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: isDark
-                                            ? AppColors.darkPrimary.withOpacity(
-                                                0.3,
+                                            ? AppColors.darkPrimary.withValues(
+                                                alpha: 0.3,
                                               )
-                                            : AppColors.primary.withOpacity(
-                                                0.2,
+                                            : AppColors.primary.withValues(
+                                                alpha: 0.2,
                                               ),
                                         width: 0.5,
                                       ),
@@ -897,7 +966,7 @@ class ExploreScreenState extends State<ExploreScreen>
                       filled: true,
                       fillColor: isDark
                           ? Colors.white10
-                          : Colors.black.withOpacity(0.04),
+                          : Colors.black.withValues(alpha: 0.04),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(30),
                         borderSide: BorderSide.none,
@@ -915,7 +984,7 @@ class ExploreScreenState extends State<ExploreScreen>
                     decoration: BoxDecoration(
                       color: isDark
                           ? Colors.white10
-                          : Colors.black.withOpacity(0.04),
+                          : Colors.black.withValues(alpha: 0.04),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -1034,61 +1103,60 @@ class ExploreScreenState extends State<ExploreScreen>
                                     mainAxisSpacing: 12,
                                     childAspectRatio: 0.68,
                                   ),
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  final listing = _listings[index];
-                                  final listingId = listing['id'] as String;
-                                  final isFavorited = _favoritedIds.contains(
+                              delegate: SliverChildBuilderDelegate((
+                                context,
+                                index,
+                              ) {
+                                final listing = _listings[index];
+                                final listingId = listing['id'] as String;
+                                final isFavorited = _favoritedIds.contains(
+                                  listingId,
+                                );
+
+                                int favoriteCount =
+                                    listing['favorite_count'] as int? ?? 0;
+
+                                return ListingCard(
+                                  listing: listing,
+                                  heroTag: 'explore_cover_${listing['id']}',
+                                  isFavorited: isFavorited,
+                                  favoriteCount: favoriteCount,
+                                  onTap: () async {
+                                    await Navigator.push(
+                                      context,
+                                      isIOS
+                                          ? CupertinoPageRoute<void>(
+                                              builder: (context) =>
+                                                  ItemDetailsScreen(
+                                                    listing: listing,
+                                                    heroTag:
+                                                        'explore_cover_${listing['id']}',
+                                                  ),
+                                            )
+                                          : MaterialPageRoute<void>(
+                                              builder: (context) =>
+                                                  ItemDetailsScreen(
+                                                    listing: listing,
+                                                    heroTag:
+                                                        'explore_cover_${listing['id']}',
+                                                  ),
+                                            ),
+                                    );
+                                    _fetchFavorites();
+                                  },
+                                  onFavoriteTap: () => _toggleFavorite(
                                     listingId,
-                                  );
-
-                                  int favoriteCount = listing['favorite_count'] as int? ?? 0;
-
-                                  return ListingCard(
-                                    listing: listing,
-                                    heroTag: 'explore_cover_${listing['id']}',
-                                    isFavorited: isFavorited,
-                                    favoriteCount: favoriteCount,
-                                    onTap: () async {
-                                      await Navigator.push(
-                                        context,
-                                        isIOS
-                                            ? CupertinoPageRoute(
-                                                builder: (context) =>
-                                                    ItemDetailsScreen(
-                                                      listing: listing,
-                                                      heroTag:
-                                                          'explore_cover_${listing['id']}',
-                                                    ),
-                                              )
-                                            : MaterialPageRoute(
-                                                builder: (context) =>
-                                                    ItemDetailsScreen(
-                                                      listing: listing,
-                                                      heroTag:
-                                                          'explore_cover_${listing['id']}',
-                                                    ),
-                                              ),
-                                      );
-                                      _fetchFavorites();
-                                    },
-                                    onFavoriteTap: () => _toggleFavorite(
-                                      listingId,
-                                      listing['seller_id'] as String?,
-                                    ),
-                                  );
-                                },
-                                childCount: _listings.length,
-                              ),
+                                    listing['seller_id'] as String?,
+                                  ),
+                                );
+                              }, childCount: _listings.length),
                             ),
                           ),
                         if (_isFetchingMore)
                           const SliverToBoxAdapter(
                             child: Padding(
                               padding: EdgeInsets.only(top: 24, bottom: 24),
-                              child: Center(
-                                child: CircularProgressIndicator(),
-                              ),
+                              child: Center(child: CircularProgressIndicator()),
                             ),
                           ),
                         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -1226,8 +1294,11 @@ class ExploreScreenState extends State<ExploreScreen>
         border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
         gradient: LinearGradient(
           colors: isDark
-              ? [AppColors.darkPrimary.withOpacity(0.1), Colors.transparent]
-              : [AppColors.primary.withOpacity(0.05), Colors.transparent],
+              ? [
+                  AppColors.darkPrimary.withValues(alpha: 0.1),
+                  Colors.transparent,
+                ]
+              : [AppColors.primary.withValues(alpha: 0.05), Colors.transparent],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -1351,13 +1422,13 @@ class ExploreScreenState extends State<ExploreScreen>
                     await Navigator.push(
                       context,
                       isIOS
-                          ? CupertinoPageRoute(
+                          ? CupertinoPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'trending_cover_${listing['id']}',
                               ),
                             )
-                          : MaterialPageRoute(
+                          : MaterialPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'trending_cover_${listing['id']}',
@@ -1415,11 +1486,13 @@ class ExploreScreenState extends State<ExploreScreen>
                 Navigator.push(
                   context,
                   isIOS
-                      ? CupertinoPageRoute(
-                          builder: (context) => WatchlistScreen(savedSearches: _savedSearches),
+                      ? CupertinoPageRoute<void>(
+                          builder: (context) =>
+                              WatchlistScreen(savedSearches: _savedSearches),
                         )
-                      : MaterialPageRoute(
-                          builder: (context) => WatchlistScreen(savedSearches: _savedSearches),
+                      : MaterialPageRoute<void>(
+                          builder: (context) =>
+                              WatchlistScreen(savedSearches: _savedSearches),
                         ),
                 ).then((_) {
                   _initData();
@@ -1478,13 +1551,13 @@ class ExploreScreenState extends State<ExploreScreen>
                     await Navigator.push(
                       context,
                       isIOS
-                          ? CupertinoPageRoute(
+                          ? CupertinoPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'watchlist_cover_${listing['id']}',
                               ),
                             )
-                          : MaterialPageRoute(
+                          : MaterialPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'watchlist_cover_${listing['id']}',
@@ -1558,13 +1631,13 @@ class ExploreScreenState extends State<ExploreScreen>
                     await Navigator.push(
                       context,
                       isIOS
-                          ? CupertinoPageRoute(
+                          ? CupertinoPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'sold_shelf_cover_${listing['id']}',
                               ),
                             )
-                          : MaterialPageRoute(
+                          : MaterialPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'sold_shelf_cover_${listing['id']}',
@@ -1646,13 +1719,13 @@ class ExploreScreenState extends State<ExploreScreen>
                     await Navigator.push(
                       context,
                       isIOS
-                          ? CupertinoPageRoute(
+                          ? CupertinoPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'new_release_cover_${listing['id']}',
                               ),
                             )
-                          : MaterialPageRoute(
+                          : MaterialPageRoute<void>(
                               builder: (context) => ItemDetailsScreen(
                                 listing: listing,
                                 heroTag: 'new_release_cover_${listing['id']}',
@@ -1720,7 +1793,8 @@ class ExploreScreenState extends State<ExploreScreen>
               final sellerId = seller['id'] as String;
               final username = seller['username'] as String? ?? 'seller';
               final avatarUrl = seller['avatar_url'] as String?;
-              final sellerListings = seller['listings'] as List<Map<String, dynamic>>? ?? [];
+              final sellerListings =
+                  seller['listings'] as List<Map<String, dynamic>>? ?? [];
 
               return Card(
                 elevation: 0,
@@ -1729,7 +1803,9 @@ class ExploreScreenState extends State<ExploreScreen>
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(
-                    color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                    color: isDark
+                        ? Colors.white10
+                        : Colors.black.withValues(alpha: 0.06),
                   ),
                 ),
                 child: Container(
@@ -1745,11 +1821,13 @@ class ExploreScreenState extends State<ExploreScreen>
                           Navigator.push(
                             context,
                             isIOS
-                                ? CupertinoPageRoute(
-                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                ? CupertinoPageRoute<void>(
+                                    builder: (context) =>
+                                        ProfileScreen(userId: sellerId),
                                   )
-                                : MaterialPageRoute(
-                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                : MaterialPageRoute<void>(
+                                    builder: (context) =>
+                                        ProfileScreen(userId: sellerId),
                                   ),
                           ).then((_) => _initData());
                         },
@@ -1759,16 +1837,25 @@ class ExploreScreenState extends State<ExploreScreen>
                             // Centered Avatar
                             CircleAvatar(
                               radius: 24,
-                              backgroundColor: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
-                              backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+                              backgroundColor: isDark
+                                  ? Colors.white10
+                                  : Colors.black.withValues(alpha: 0.04),
+                              backgroundImage:
+                                  avatarUrl != null && avatarUrl.isNotEmpty
                                   ? CachedNetworkImageProvider(avatarUrl)
                                   : null,
                               child: avatarUrl == null || avatarUrl.isEmpty
-                                  ? Icon(LucideIcons.user, size: 24, color: isDark ? Colors.white60 : Colors.black54)
+                                  ? Icon(
+                                      LucideIcons.user,
+                                      size: 24,
+                                      color: isDark
+                                          ? Colors.white60
+                                          : Colors.black54,
+                                    )
                                   : null,
                             ),
                             const SizedBox(height: 8),
-                            
+
                             // Centered Username
                             Text(
                               username,
@@ -1781,7 +1868,7 @@ class ExploreScreenState extends State<ExploreScreen>
                               ),
                             ),
                             const SizedBox(height: 4),
-                            
+
                             // Centered Active Status
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -1799,7 +1886,9 @@ class ExploreScreenState extends State<ExploreScreen>
                                   'Active recently',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: isDark ? Colors.white60 : Colors.black54,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : Colors.black54,
                                   ),
                                 ),
                               ],
@@ -1808,7 +1897,7 @@ class ExploreScreenState extends State<ExploreScreen>
                         ),
                       ),
                       const SizedBox(height: 12),
-                      
+
                       // Horizontal Listings thumbnails row
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1820,30 +1909,42 @@ class ExploreScreenState extends State<ExploreScreen>
                               height: 46,
                               margin: const EdgeInsets.symmetric(horizontal: 3),
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.02),
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.02)
+                                    : Colors.black.withValues(alpha: 0.02),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.black.withValues(alpha: 0.04),
                                 ),
                               ),
                               child: Icon(
                                 LucideIcons.music,
                                 size: 14,
-                                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.1),
+                                color: isDark
+                                    ? Colors.white10
+                                    : Colors.black.withValues(alpha: 0.1),
                               ),
                             );
                           }
-                          
+
                           final listing = sellerListings[lIndex];
                           final imageList = listing['image_urls'] as List?;
                           String? rawCoverUrl;
-                          if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
+                          if (imageList != null &&
+                              imageList.isNotEmpty &&
+                              imageList.first.toString().trim().isNotEmpty) {
                             rawCoverUrl = imageList.first.toString();
                           } else {
                             rawCoverUrl = listing['cover_art_url'] as String?;
                           }
-                          final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty)
-                              ? SupabaseService.instance.getImageUrl(rawCoverUrl)
+                          final coverUrl =
+                              (rawCoverUrl != null &&
+                                  rawCoverUrl.trim().isNotEmpty)
+                              ? SupabaseService.instance.getImageUrl(
+                                  rawCoverUrl,
+                                )
                               : null;
 
                           return GestureDetector(
@@ -1852,16 +1953,18 @@ class ExploreScreenState extends State<ExploreScreen>
                               Navigator.push(
                                 context,
                                 isIOS
-                                    ? CupertinoPageRoute(
+                                    ? CupertinoPageRoute<void>(
                                         builder: (context) => ItemDetailsScreen(
                                           listing: listing,
-                                          heroTag: 'seller_rec_cover_${listing['id']}',
+                                          heroTag:
+                                              'seller_rec_cover_${listing['id']}',
                                         ),
                                       )
-                                    : MaterialPageRoute(
+                                    : MaterialPageRoute<void>(
                                         builder: (context) => ItemDetailsScreen(
                                           listing: listing,
-                                          heroTag: 'seller_rec_cover_${listing['id']}',
+                                          heroTag:
+                                              'seller_rec_cover_${listing['id']}',
                                         ),
                                       ),
                               ).then((_) => _initData());
@@ -1873,7 +1976,9 @@ class ExploreScreenState extends State<ExploreScreen>
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.black.withValues(alpha: 0.04),
                                 ),
                               ),
                               child: ClipRRect(
@@ -1881,15 +1986,25 @@ class ExploreScreenState extends State<ExploreScreen>
                                 child: coverUrl != null
                                     ? CachedNetworkImage(
                                         imageUrl: coverUrl,
-                                        httpHeaders: SupabaseService.instance.authHeaders,
+                                        httpHeaders: SupabaseService
+                                            .instance
+                                            .authHeaders,
                                         fit: BoxFit.cover,
                                       )
                                     : Container(
-                                        color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04),
+                                        color: isDark
+                                            ? Colors.white10
+                                            : Colors.black.withValues(
+                                                alpha: 0.04,
+                                              ),
                                         child: Icon(
-                                          listing['media_type'] == 'Vinyl' ? LucideIcons.disc : LucideIcons.music,
+                                          listing['media_type'] == 'Vinyl'
+                                              ? LucideIcons.disc
+                                              : LucideIcons.music,
                                           size: 16,
-                                          color: isDark ? Colors.white30 : Colors.black26,
+                                          color: isDark
+                                              ? Colors.white30
+                                              : Colors.black26,
                                         ),
                                       ),
                               ),
@@ -1898,7 +2013,7 @@ class ExploreScreenState extends State<ExploreScreen>
                         }),
                       ),
                       const SizedBox(height: 12),
-                      
+
                       // Clean Capsule View Shop Button
                       GestureDetector(
                         onTap: () {
@@ -1906,11 +2021,13 @@ class ExploreScreenState extends State<ExploreScreen>
                           Navigator.push(
                             context,
                             isIOS
-                                ? CupertinoPageRoute(
-                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                ? CupertinoPageRoute<void>(
+                                    builder: (context) =>
+                                        ProfileScreen(userId: sellerId),
                                   )
-                                : MaterialPageRoute(
-                                    builder: (context) => ProfileScreen(userId: sellerId),
+                                : MaterialPageRoute<void>(
+                                    builder: (context) =>
+                                        ProfileScreen(userId: sellerId),
                                   ),
                           ).then((_) => _initData());
                         },
@@ -1918,19 +2035,21 @@ class ExploreScreenState extends State<ExploreScreen>
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           decoration: BoxDecoration(
-                            color: isDark 
-                                ? AppColors.darkPrimary.withOpacity(0.1) 
-                                : AppColors.primary.withOpacity(0.08),
+                            color: isDark
+                                ? AppColors.darkPrimary.withValues(alpha: 0.1)
+                                : AppColors.primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(100),
                           ),
                           child: Center(
                             child: Text(
                               'View Shop',
                               style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                                ),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary,
+                              ),
                             ),
                           ),
                         ),
@@ -1945,6 +2064,7 @@ class ExploreScreenState extends State<ExploreScreen>
       ],
     );
   }
+
   Widget _buildManageSavedSearchesButton(bool isDark) {
     return Center(
       child: TextButton.icon(
@@ -1967,501 +2087,23 @@ class ExploreScreenState extends State<ExploreScreen>
   }
 
   void _showSavedSearchesBottomSheet() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final TextEditingController searchSavedQueryController = TextEditingController();
-    int activeTab = 0;
-
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       barrierColor: Colors.black.withValues(alpha: 0.4),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Container(
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.darkSurface.withValues(alpha: 0.85)
-                    : Colors.white.withValues(alpha: 0.85),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-                border: Border(
-                  top: BorderSide(
-                    color: isDark
-                        ? Colors.white10
-                        : Colors.black.withValues(alpha: 0.05),
-                    width: 1.0,
-                  ),
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
-                    sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        12,
-                        16,
-                        MediaQuery.of(context).viewInsets.bottom + 32,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 40,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: isDark ? Colors.white24 : Colors.black12,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'YOUR SAVED SEARCHES',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _savedSearches.length >= 3
-                                      ? Colors.redAccent.withValues(alpha: 0.1)
-                                      : (isDark
-                                            ? Colors.white10
-                                            : Colors.black.withValues(
-                                                alpha: 0.05,
-                                              )),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '${_savedSearches.length}/3',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: _savedSearches.length >= 3
-                                        ? Colors.redAccent
-                                        : (isDark
-                                              ? Colors.white70
-                                              : Colors.black54),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Customize your feed with up to 3 genres or saved keyword searches.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? AppColors.darkTextSecondary
-                                  : AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          if (_savedSearches.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 24.0,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'No saved searches yet. Add one below!',
-                                  style: TextStyle(
-                                    fontStyle: FontStyle.italic,
-                                    fontSize: 13,
-                                    color: isDark
-                                        ? Colors.white54
-                                        : Colors.black54,
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            ListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _savedSearches.length,
-                              itemBuilder: (context, index) {
-                                final savedSearch = _savedSearches[index];
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.03)
-                                        : Colors.black.withValues(alpha: 0.015),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: isDark
-                                          ? Colors.white10
-                                          : Colors.black.withValues(
-                                              alpha: 0.04,
-                                            ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? AppColors.darkPrimary
-                                                    .withValues(alpha: 0.1)
-                                              : AppColors.primary.withValues(
-                                                  alpha: 0.08,
-                                                ),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          savedSearch.isGenre
-                                              ? LucideIcons.disc
-                                              : LucideIcons.search,
-                                          size: 16,
-                                          color: isDark
-                                              ? AppColors.darkPrimary
-                                              : AppColors.primary,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              savedSearch.searchQuery,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              savedSearch.isGenre
-                                                  ? 'Genre Search'
-                                                  : 'Keyword Search',
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: isDark
-                                                    ? AppColors
-                                                          .darkTextSecondary
-                                                    : AppColors.textSecondary,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          LucideIcons.trash2,
-                                          size: 16,
-                                          color: Colors.redAccent,
-                                        ),
-                                        onPressed: () async {
-                                          HapticFeedback.lightImpact();
-                                          final id = savedSearch.id;
-                                          if (id != null) {
-                                            await _deleteSavedSearch(id);
-                                            setSheetState(() {});
-                                          }
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-
-                          const SizedBox(height: 16),
-
-                          if (_savedSearches.length < 3) ...[
-                            Text(
-                              'ADD A NEW SEARCH',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.5,
-                                  color: isDark ? Colors.white38 : Colors.black38,
-                                ),
-                              ),
-                            const SizedBox(height: 12),
-                            SavedSearchSheetTabBar(
-                              selectedIndex: activeTab,
-                              tabs: const ['GENRES', 'KEYWORDS'],
-                              onTap: (index) {
-                                setSheetState(() {
-                                  activeTab = index;
-                                });
-                              },
-                            ),
-                            const SizedBox(height: 16),
-                            AnimatedCrossFade(
-                              duration: const Duration(milliseconds: 200),
-                              crossFadeState: activeTab == 0
-                                  ? CrossFadeState.showFirst
-                                  : CrossFadeState.showSecond,
-                              firstChild: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: _parentGenres.map((genre) {
-                                  final isSelected = _savedSearches.any(
-                                    (c) => c.isGenre && c.searchQuery == genre,
-                                  );
-                                  return GestureDetector(
-                                    onTap: isSelected
-                                        ? null
-                                        : () async {
-                                            HapticFeedback.lightImpact();
-                                            await _addSavedSearch('genre', genre);
-                                            setSheetState(() {});
-                                          },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 150,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? (isDark
-                                                  ? AppColors.darkPrimary
-                                                        .withValues(alpha: 0.15)
-                                                  : AppColors.primary
-                                                        .withValues(alpha: 0.1))
-                                            : (isDark
-                                                  ? Colors.white.withValues(
-                                                      alpha: 0.05,
-                                                    )
-                                                  : Colors.black.withValues(
-                                                      alpha: 0.03,
-                                                    )),
-                                        borderRadius: BorderRadius.circular(
-                                          100,
-                                        ),
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? (isDark
-                                                    ? AppColors.darkPrimary
-                                                    : AppColors.primary)
-                                              : (isDark
-                                                    ? Colors.white10
-                                                    : Colors.black.withValues(
-                                                        alpha: 0.05,
-                                                      )),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        genre,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: isSelected
-                                              ? (isDark
-                                                    ? AppColors.darkPrimary
-                                                    : AppColors.primary)
-                                              : (isDark
-                                                    ? Colors.white70
-                                                    : Colors.black87),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                              secondChild: Padding(
-                                padding: const EdgeInsets.only(top: 24.0),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    TextField(
-                                      controller: searchSavedQueryController,
-                                      style: const TextStyle(fontSize: 14),
-                                      decoration: InputDecoration(
-                                        labelText: 'SEARCH KEYWORD',
-                                        labelStyle: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: isDark
-                                              ? Colors.white70
-                                              : Colors.black87,
-                                          fontSize: 12,
-                                        ),
-                                        hintText:
-                                            'e.g. Post-Hardcore, Daft Punk...',
-                                        hintStyle: TextStyle(
-                                          color: isDark
-                                              ? Colors.white30
-                                              : Colors.black26,
-                                          fontSize: 13,
-                                        ),
-                                        prefixIcon: Icon(
-                                          LucideIcons.search,
-                                          size: 18,
-                                          color: isDark
-                                              ? Colors.white54
-                                              : Colors.black54,
-                                        ),
-                                        filled: true,
-                                        fillColor: isDark
-                                            ? Colors.white.withValues(
-                                                alpha: 0.03,
-                                              )
-                                            : Colors.black.withValues(
-                                                alpha: 0.02,
-                                              ),
-                                        border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                          borderSide: BorderSide(
-                                            color: isDark
-                                                ? Colors.white30
-                                                : Colors.black26,
-                                          ),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                          borderSide: BorderSide(
-                                            color: isDark
-                                                ? Colors.white24
-                                                : Colors.black12,
-                                          ),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                          borderSide: BorderSide(
-                                            color: isDark
-                                                ? AppColors.darkPrimary
-                                                : AppColors.primary,
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                              vertical: 14,
-                                            ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    BouncingButton(
-                                      onPressed: () async {
-                                        final text = searchSavedQueryController.text
-                                            .trim();
-                                        if (text.isNotEmpty) {
-                                          await _addSavedSearch('search', text);
-                                          searchSavedQueryController.clear();
-                                          setSheetState(() {});
-                                        }
-                                      },
-                                      backgroundColor: isDark
-                                          ? AppColors.darkPrimary
-                                          : AppColors.primary,
-                                      foregroundColor: Colors.white,
-                                      borderRadius: 16,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 14,
-                                      ),
-                                      child: const Text(
-                                        'SAVE KEYWORD',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 13,
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ] else ...[
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                                horizontal: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.amber.shade700.withValues(
-                                  alpha: 0.1,
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: Colors.amber.shade700.withValues(
-                                    alpha: 0.2,
-                                  ),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.alertTriangle,
-                                    size: 16,
-                                    color: Colors.amber.shade700,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Maximum saved searches reached. Delete one to save a new one.',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.amber.shade700,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (context) => _SavedSearchesSheet(
+        getSavedSearches: () => _savedSearches,
+        parentGenres: _parentGenres,
+        onAddSavedSearch: _addSavedSearch,
+        onDeleteSavedSearch: _deleteSavedSearch,
+      ),
     );
   }
 
   void _showFilterBottomSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -2492,8 +2134,12 @@ class ExploreScreenState extends State<ExploreScreen>
                 ),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(
-                    sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
-                    sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+                    sigmaX: DevicePerformance.isLowPerformanceDevice
+                        ? 0.0
+                        : 10.0,
+                    sigmaY: DevicePerformance.isLowPerformanceDevice
+                        ? 0.0
+                        : 10.0,
                   ),
                   child: SingleChildScrollView(
                     child: Padding(
@@ -2592,7 +2238,7 @@ class ExploreScreenState extends State<ExploreScreen>
                               ),
                               Switch(
                                 value: _includeSold,
-                                activeColor: isDark
+                                activeThumbColor: isDark
                                     ? AppColors.darkPrimary
                                     : AppColors.primary,
                                 onChanged: (val) {
@@ -2618,7 +2264,8 @@ class ExploreScreenState extends State<ExploreScreen>
                           const SizedBox(height: 12),
                           ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight: MediaQuery.of(context).size.height * 0.4,
+                              maxHeight:
+                                  MediaQuery.of(context).size.height * 0.4,
                             ),
                             child: SingleChildScrollView(
                               physics: const BouncingScrollPhysics(),
@@ -2631,7 +2278,9 @@ class ExploreScreenState extends State<ExploreScreen>
                                     onTap: () {
                                       HapticFeedback.lightImpact();
                                       setSheetState(() {
-                                        _selectedGenre = isSelected ? null : genre;
+                                        _selectedGenre = isSelected
+                                            ? null
+                                            : genre;
                                       });
                                       setState(() {});
                                       _fetchListings();
@@ -2800,6 +2449,481 @@ class SavedSearchSheetTabBar extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _SavedSearchesSheet extends StatefulWidget {
+  const _SavedSearchesSheet({
+    required this.getSavedSearches,
+    required this.parentGenres,
+    required this.onAddSavedSearch,
+    required this.onDeleteSavedSearch,
+  });
+
+  final List<SavedSearch> Function() getSavedSearches;
+  final List<String> parentGenres;
+  final Future<void> Function(String type, String query) onAddSavedSearch;
+  final Future<void> Function(String id) onDeleteSavedSearch;
+
+  @override
+  State<_SavedSearchesSheet> createState() => _SavedSearchesSheetState();
+}
+
+class _SavedSearchesSheetState extends State<_SavedSearchesSheet> {
+  final TextEditingController _searchSavedQueryController =
+      TextEditingController();
+  int _activeTab = 0;
+
+  @override
+  void dispose() {
+    _searchSavedQueryController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final savedSearches = widget.getSavedSearches();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.darkSurface.withValues(alpha: 0.85)
+            : Colors.white.withValues(alpha: 0.85),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(
+            color: isDark
+                ? Colors.white10
+                : Colors.black.withValues(alpha: 0.05),
+            width: 1.0,
+          ),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+            sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
+          ),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                MediaQuery.of(context).viewInsets.bottom + 32,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'YOUR SAVED SEARCHES',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: savedSearches.length >= 3
+                              ? Colors.redAccent.withValues(alpha: 0.1)
+                              : (isDark
+                                    ? Colors.white10
+                                    : Colors.black.withValues(alpha: 0.05)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${savedSearches.length}/3',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: savedSearches.length >= 3
+                                ? Colors.redAccent
+                                : (isDark ? Colors.white70 : Colors.black54),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Customize your feed with up to 3 genres or saved keyword searches.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (savedSearches.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24.0),
+                      child: Center(
+                        child: Text(
+                          'No saved searches yet. Add one below!',
+                          style: TextStyle(
+                            fontStyle: FontStyle.italic,
+                            fontSize: 13,
+                            color: isDark ? Colors.white54 : Colors.black54,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: savedSearches.length,
+                      itemBuilder: (context, index) {
+                        final savedSearch = savedSearches[index];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.03)
+                                : Colors.black.withValues(alpha: 0.015),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.black.withValues(alpha: 0.04),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppColors.darkPrimary.withValues(
+                                          alpha: 0.1,
+                                        )
+                                      : AppColors.primary.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  savedSearch.isGenre
+                                      ? LucideIcons.disc
+                                      : LucideIcons.search,
+                                  size: 16,
+                                  color: isDark
+                                      ? AppColors.darkPrimary
+                                      : AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      savedSearch.searchQuery,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      savedSearch.isGenre
+                                          ? 'Genre Search'
+                                          : 'Keyword Search',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: isDark
+                                            ? AppColors.darkTextSecondary
+                                            : AppColors.textSecondary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(
+                                  LucideIcons.trash2,
+                                  size: 16,
+                                  color: Colors.redAccent,
+                                ),
+                                onPressed: () async {
+                                  HapticFeedback.lightImpact();
+                                  final id = savedSearch.id;
+                                  if (id != null) {
+                                    await widget.onDeleteSavedSearch(id);
+                                    if (mounted) setState(() {});
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 16),
+                  if (savedSearches.length < 3) ...[
+                    Text(
+                      'ADD A NEW SEARCH',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                        color: isDark ? Colors.white38 : Colors.black38,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SavedSearchSheetTabBar(
+                      selectedIndex: _activeTab,
+                      tabs: const ['GENRES', 'KEYWORDS'],
+                      onTap: (index) {
+                        setState(() {
+                          _activeTab = index;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    AnimatedCrossFade(
+                      duration: const Duration(milliseconds: 200),
+                      crossFadeState: _activeTab == 0
+                          ? CrossFadeState.showFirst
+                          : CrossFadeState.showSecond,
+                      firstChild: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: widget.parentGenres.map((genre) {
+                          final isSelected = savedSearches.any(
+                            (c) => c.isGenre && c.searchQuery == genre,
+                          );
+                          return GestureDetector(
+                            onTap: isSelected
+                                ? null
+                                : () async {
+                                    HapticFeedback.lightImpact();
+                                    await widget.onAddSavedSearch(
+                                      'genre',
+                                      genre,
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? (isDark
+                                          ? AppColors.darkPrimary.withValues(
+                                              alpha: 0.15,
+                                            )
+                                          : AppColors.primary.withValues(
+                                              alpha: 0.1,
+                                            ))
+                                    : (isDark
+                                          ? Colors.white.withValues(alpha: 0.05)
+                                          : Colors.black.withValues(
+                                              alpha: 0.03,
+                                            )),
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? (isDark
+                                            ? AppColors.darkPrimary
+                                            : AppColors.primary)
+                                      : (isDark
+                                            ? Colors.white10
+                                            : Colors.black.withValues(
+                                                alpha: 0.05,
+                                              )),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                genre,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: isSelected
+                                      ? (isDark
+                                            ? AppColors.darkPrimary
+                                            : AppColors.primary)
+                                      : (isDark
+                                            ? Colors.white70
+                                            : Colors.black87),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      secondChild: Padding(
+                        padding: const EdgeInsets.only(top: 24.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              controller: _searchSavedQueryController,
+                              style: const TextStyle(fontSize: 14),
+                              decoration: InputDecoration(
+                                labelText: 'SEARCH KEYWORD',
+                                labelStyle: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.black87,
+                                  fontSize: 12,
+                                ),
+                                hintText: 'e.g. Post-Hardcore, Daft Punk...',
+                                hintStyle: TextStyle(
+                                  color: isDark
+                                      ? Colors.white30
+                                      : Colors.black26,
+                                  fontSize: 13,
+                                ),
+                                prefixIcon: Icon(
+                                  LucideIcons.search,
+                                  size: 18,
+                                  color: isDark
+                                      ? Colors.white54
+                                      : Colors.black54,
+                                ),
+                                filled: true,
+                                fillColor: isDark
+                                    ? Colors.white.withValues(alpha: 0.03)
+                                    : Colors.black.withValues(alpha: 0.02),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: isDark
+                                        ? Colors.white30
+                                        : Colors.black26,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: isDark
+                                        ? Colors.white24
+                                        : Colors.black12,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  borderSide: BorderSide(
+                                    color: isDark
+                                        ? AppColors.darkPrimary
+                                        : AppColors.primary,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            BouncingButton(
+                              onPressed: () async {
+                                final text = _searchSavedQueryController.text
+                                    .trim();
+                                if (text.isNotEmpty) {
+                                  await widget.onAddSavedSearch('search', text);
+                                  _searchSavedQueryController.clear();
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                              backgroundColor: isDark
+                                  ? AppColors.darkPrimary
+                                  : AppColors.primary,
+                              foregroundColor: Colors.white,
+                              borderRadius: 16,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              child: const Text(
+                                'SAVE KEYWORD',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade700.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.amber.shade700.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.alertTriangle,
+                            size: 16,
+                            color: Colors.amber.shade700,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Maximum saved searches reached. Delete one to save a new one.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.amber.shade700,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

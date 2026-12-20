@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,13 +26,11 @@ void main() {
     );
   });
 
-  testWidgets('ExploreScreen renders correct search bar and categories', (WidgetTester tester) async {
+  testWidgets('ExploreScreen renders correct search bar and categories', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: ExploreScreen(),
-        ),
-      ),
+      const MaterialApp(home: Scaffold(body: ExploreScreen())),
     );
 
     // Verify search input field exists

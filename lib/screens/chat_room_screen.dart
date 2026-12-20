@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/models/chat_room.dart';
 import 'package:tugtog/models/chat_message.dart';
@@ -38,17 +39,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   late Stream<List<ChatMessage>> _messageStream;
   int _offerCount = 0;
   Map<String, dynamic>? _listingData;
-  StreamSubscription? _listingSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _listingSubscription;
 
   @override
   void initState() {
     super.initState();
-    _listingData = widget.room.listing != null ? Map<String, dynamic>.from(widget.room.listing!) : null;
+    _listingData = widget.room.listing != null
+        ? Map<String, dynamic>.from(widget.room.listing!)
+        : null;
     if (_listingData != null && widget.messagesStreamOverride == null) {
       _setupListingStream();
     }
-    _messageStream = widget.messagesStreamOverride ?? 
-
+    _messageStream =
+        widget.messagesStreamOverride ??
         SupabaseService.instance.streamMessages(widget.room.id);
     if (widget.messagesStreamOverride == null) {
       SupabaseService.instance.markMessagesAsRead(widget.room.id);
@@ -67,16 +70,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     _listingSubscription = SupabaseService.instance.client
         .from('listings')
         .stream(primaryKey: ['id'])
-        .eq('id', _listingData!['id'])
+        .eq('id', _listingData!['id'] as Object)
         .listen((data) {
-      if (data.isNotEmpty && mounted) {
-        setState(() {
-          _listingData!.addAll(data.first);
+          if (data.isNotEmpty && mounted) {
+            setState(() {
+              _listingData!.addAll(data.first);
+            });
+          }
         });
-      }
-    });
   }
-
 
   void _sendMessage() async {
     final text = _messageController.text.trim();
@@ -95,17 +97,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       if (mounted) {
         String errorMessage = 'Failed to send message: $e';
         bool isViolation = e.toString().contains('anti_leakage_violation');
-        
+
         if (isViolation) {
-          errorMessage = 'Message blocked: Sharing external contact info or payment methods is not allowed.';
+          errorMessage =
+              'Message blocked: Sharing external contact info or payment methods is not allowed.';
         }
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
               children: [
                 Icon(
-                  isViolation ? LucideIcons.shieldAlert : LucideIcons.alertCircle,
+                  isViolation
+                      ? LucideIcons.shieldAlert
+                      : LucideIcons.alertCircle,
                   color: Colors.white,
                   size: 20,
                 ),
@@ -113,12 +118,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 Expanded(
                   child: Text(
                     errorMessage,
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
             ),
-            backgroundColor: isViolation ? Colors.red.shade600 : const Color(0xFF18181B), // dark modern zinc
+            backgroundColor: isViolation
+                ? Colors.red.shade600
+                : const Color(0xFF18181B), // dark modern zinc
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -136,14 +147,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final currentUserId = widget.currentUserIdOverride ?? 
-        SupabaseService.instance.client.auth.currentUser?.id ?? 
+    final currentUserId =
+        widget.currentUserIdOverride ??
+        SupabaseService.instance.client.auth.currentUser?.id ??
         '';
-    final otherName = widget.room.otherMember?['username'] ?? 'User';
+    final otherName = widget.room.otherMember?['username'] as String? ?? 'User';
 
     final imageList = _listingData?['image_urls'] as List?;
     String? rawCoverUrl;
-    if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
+    if (imageList != null &&
+        imageList.isNotEmpty &&
+        imageList.first.toString().trim().isNotEmpty) {
       rawCoverUrl = imageList.first.toString();
     } else {
       rawCoverUrl = _listingData?['cover_art_url'] as String?;
@@ -153,9 +167,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         : null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(otherName),
-      ),
+      appBar: AppBar(title: Text(otherName)),
       body: Column(
         children: [
           // Glassmorphic Listing Header Banner
@@ -164,12 +176,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.65),
+                    color: (isDark ? Colors.black : Colors.white).withValues(
+                      alpha: 0.65,
+                    ),
                     border: Border(
                       bottom: BorderSide(
-                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                        color: (isDark ? Colors.white : Colors.black)
+                            .withValues(alpha: 0.08),
                       ),
                     ),
                   ),
@@ -189,7 +207,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                             placeholder: (context, url) => Container(
                               width: 40,
                               height: 40,
-                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.black.withValues(alpha: 0.04),
                             ),
                           ),
                         ),
@@ -198,7 +218,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                            color: isDark
+                                ? Colors.white10
+                                : Colors.black.withValues(alpha: 0.04),
                             borderRadius: BorderRadius.circular(8.0),
                           ),
                           child: Icon(
@@ -214,8 +236,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _listingData!['title'] ?? '',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              _listingData!['title'] as String? ?? '',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -233,17 +258,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       ),
                       if (currentUserId != _listingData!['seller_id'])
                         BouncingButton(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           onPressed: () {
                             HapticFeedback.lightImpact();
                             Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                builder: (context) => CheckoutScreen(listing: _listingData!),
+                              MaterialPageRoute<void>(
+                                builder: (context) =>
+                                    CheckoutScreen(listing: _listingData!),
                               ),
                             );
                           },
-                          child: const Text('Buy Now', style: TextStyle(fontSize: 12)),
+                          child: const Text(
+                            'Buy Now',
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
                     ],
                   ),
@@ -256,7 +288,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: isDark ? Colors.amber.withValues(alpha: 0.1) : Colors.amber.withValues(alpha: 0.15),
+            color: isDark
+                ? Colors.amber.withValues(alpha: 0.1)
+                : Colors.amber.withValues(alpha: 0.15),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -293,8 +327,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 }
 
                 final messages = snapshot.data ?? [];
-                
-                final count = messages.where((m) => m.offerAmountCents != null).length;
+
+                final count = messages
+                    .where((m) => m.offerAmountCents != null)
+                    .length;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted && _offerCount != count) {
                     setState(() {
@@ -307,7 +343,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   return Center(
                     child: Text(
                       'Start conversation with $otherName',
-                      style: TextStyle(color: isDark ? Colors.white30 : Colors.black26),
+                      style: TextStyle(
+                        color: isDark ? Colors.white30 : Colors.black26,
+                      ),
                     ),
                   );
                 }
@@ -326,9 +364,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Center(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.black.withValues(alpha: 0.05),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Text(
@@ -347,7 +390,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
                     if (message.offerAmountCents != null) {
                       return Align(
-                        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                        alignment: isMe
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
                         child: ChatOfferBubble(
                           message: message,
                           room: widget.room,
@@ -361,18 +406,27 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     }
 
                     return Align(
-                      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment: isMe
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
                       child: Column(
-                        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                        crossAxisAlignment: isMe
+                            ? CrossAxisAlignment.end
+                            : CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             margin: const EdgeInsets.symmetric(vertical: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: isMe 
-                                  ? theme.primaryColor 
-                                  : (isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7)),
+                              color: isMe
+                                  ? theme.primaryColor
+                                  : (isDark
+                                        ? const Color(0xFF27272A)
+                                        : const Color(0xFFE4E4E7)),
                               borderRadius: BorderRadius.only(
                                 topLeft: const Radius.circular(16),
                                 topRight: const Radius.circular(16),
@@ -383,13 +437,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                             child: Text(
                               message.content,
                               style: TextStyle(
-                                color: isMe ? Colors.white : (isDark ? Colors.white : Colors.black87),
+                                color: isMe
+                                    ? Colors.white
+                                    : (isDark ? Colors.white : Colors.black87),
                                 fontSize: 14,
                               ),
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
                             child: Text(
                               _formatTimestamp(message.createdAt),
                               style: TextStyle(
@@ -415,22 +474,30 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               padding: const EdgeInsets.all(12.0),
               child: Row(
                 children: [
-                  if (currentUserId == widget.room.buyerId && _offerCount < 3) ...[
+                  if (currentUserId == widget.room.buyerId &&
+                      _offerCount < 3) ...[
                     BouncingButton(
                       key: const Key('make_offer_button'),
                       onPressed: () {
                         final listing = _listingData;
                         if (listing != null) {
-                          _showOfferDialog(context, listing['price_cents'] ?? 0);
+                          _showOfferDialog(
+                            context,
+                            (listing['price_cents'] as int?) ?? 0,
+                          );
                         }
                       },
                       padding: const EdgeInsets.all(12),
-                      backgroundColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                      backgroundColor: isDark
+                          ? Colors.white10
+                          : Colors.black.withValues(alpha: 0.05),
                       borderRadius: 24,
                       child: Icon(
                         LucideIcons.tag,
                         size: 18,
-                        color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                        color: isDark
+                            ? AppColors.darkPrimary
+                            : AppColors.primary,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -445,7 +512,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           fontSize: 14,
                         ),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                        fillColor: isDark
+                            ? const Color(0xFF27272A)
+                            : const Color(0xFFF4F4F5),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: BorderSide(
@@ -463,11 +532,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: BorderSide(
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            color: isDark
+                                ? AppColors.darkPrimary
+                                : AppColors.primary,
                             width: 1.5,
-                      ),
+                          ),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ),
@@ -488,184 +562,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   void _showOfferDialog(BuildContext context, int listingPriceCents) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final minOfferCents = (listingPriceCents * 0.7).ceil();
-    final controller = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Container(
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF18181B) : Colors.white,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                ),
-              ),
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 20,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: isDark ? Colors.white24 : Colors.black12,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Make an Offer',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : Colors.black87,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Listing Price:',
-                            style: TextStyle(
-                              color: isDark ? Colors.white60 : Colors.black54,
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            '₱${(listingPriceCents / 100).toStringAsFixed(2)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : Colors.black87,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Minimum Offer (70%):',
-                            style: TextStyle(
-                              color: isDark ? Colors.white60 : Colors.black54,
-                              fontSize: 14,
-                            ),
-                          ),
-                          Text(
-                            '₱${(minOfferCents / 100).toStringAsFixed(2)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      TextFormField(
-                        controller: controller,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'YOUR OFFER AMOUNT (₱)',
-                          labelStyle: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white70 : Colors.black87,
-                            fontSize: 13,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(
-                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter an offer amount';
-                          }
-                          final amount = double.tryParse(value);
-                          if (amount == null || amount <= 0) {
-                            return 'Please enter a valid amount';
-                          }
-                          final cents = (amount * 100).round();
-                          if (cents < minOfferCents) {
-                            return 'Offer must be at least ₱${(minOfferCents / 100).toStringAsFixed(2)}';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      BouncingButton(
-                        backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
-                        onPressed: () async {
-                          if (formKey.currentState?.validate() ?? false) {
-                            final amount = double.parse(controller.text);
-                            final cents = (amount * 100).round();
-                            
-                            // Close bottom sheet
-                            Navigator.pop(context);
-                            
-                            try {
-                              if (widget.onSendOfferOverride != null) {
-                                await widget.onSendOfferOverride!(cents);
-                              } else {
-                                await SupabaseService.instance.sendOffer(widget.room.id, cents);
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Failed to send offer: $e')),
-                                );
-                              }
-                            }
-                          }
-                        },
-                        child: const Text('Submit Offer'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (sheetContext) => _OfferDialogSheet(
+        listingPriceCents: listingPriceCents,
+        roomId: widget.room.id,
+        onSendOfferOverride: widget.onSendOfferOverride,
+      ),
     );
   }
 
@@ -676,5 +581,213 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final period = hour >= 12 ? 'PM' : 'AM';
     final formattedHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
     return '$formattedHour:$minute $period';
+  }
+}
+
+class _OfferDialogSheet extends StatefulWidget {
+  const _OfferDialogSheet({
+    required this.listingPriceCents,
+    required this.roomId,
+    this.onSendOfferOverride,
+  });
+
+  final int listingPriceCents;
+  final String roomId;
+  final Future<void> Function(int amountCents)? onSendOfferOverride;
+
+  @override
+  State<_OfferDialogSheet> createState() => _OfferDialogSheetState();
+}
+
+class _OfferDialogSheetState extends State<_OfferDialogSheet> {
+  final TextEditingController _controller = TextEditingController();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final minOfferCents = (widget.listingPriceCents * 0.7).ceil();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF18181B) : Colors.white,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(20),
+        ),
+      ),
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white24 : Colors.black12,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Make an Offer',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Listing Price:',
+                    style: TextStyle(
+                      color: isDark ? Colors.white60 : Colors.black54,
+                      fontSize: 14,
+                    ),
+                  ),
+                  Text(
+                    '₱${(widget.listingPriceCents / 100).toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black87,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Minimum Offer (70%):',
+                    style: TextStyle(
+                      color: isDark ? Colors.white60 : Colors.black54,
+                      fontSize: 14,
+                    ),
+                  ),
+                  Text(
+                    '₱${(minOfferCents / 100).toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: _controller,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'YOUR OFFER AMOUNT (₱)',
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                    fontSize: 13,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: isDark ? Colors.white30 : Colors.black26,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      width: 1.5,
+                    ),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter an offer amount';
+                  }
+                  final amount = double.tryParse(value);
+                  if (amount == null || amount <= 0) {
+                    return 'Please enter a valid amount';
+                  }
+                  final cents = (amount * 100).round();
+                  if (cents < minOfferCents) {
+                    return 'Offer must be at least ₱${(minOfferCents / 100).toStringAsFixed(2)}';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              BouncingButton(
+                backgroundColor: isDark
+                    ? AppColors.darkPrimary
+                    : AppColors.primary,
+                onPressed: () async {
+                  if (_formKey.currentState?.validate() ?? false) {
+                    final amount = double.parse(_controller.text);
+                    final cents = (amount * 100).round();
+                    final messenger = ScaffoldMessenger.of(context);
+
+                    // Close bottom sheet
+                    Navigator.pop(context);
+
+                    try {
+                      if (widget.onSendOfferOverride != null) {
+                        await widget.onSendOfferOverride!(cents);
+                      } else {
+                        await SupabaseService.instance.sendOffer(
+                          widget.roomId,
+                          cents,
+                        );
+                      }
+                    } catch (e) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('Failed to send offer: $e')),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Submit Offer'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

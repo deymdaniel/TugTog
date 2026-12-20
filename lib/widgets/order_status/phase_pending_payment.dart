@@ -1,6 +1,7 @@
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
@@ -29,13 +30,18 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
 
   @override
   Widget build(BuildContext context) {
-    final createdAt = DateTime.parse(widget.order['created_at']).toLocal();
+    final createdAt = DateTime.parse(
+      widget.order['created_at'] as String,
+    ).toLocal();
     final expiresAt = createdAt.add(const Duration(minutes: 10));
     final remaining = expiresAt.difference(DateTime.now());
-    
+
     final isExpired = remaining.isNegative;
     final mins = remaining.inMinutes.clamp(0, 10).toString().padLeft(2, '0');
-    final secs = (remaining.inSeconds % 60).clamp(0, 59).toString().padLeft(2, '0');
+    final secs = (remaining.inSeconds % 60)
+        .clamp(0, 59)
+        .toString()
+        .padLeft(2, '0');
     final checkoutUrl = widget.order['checkout_url'] as String?;
 
     return Column(
@@ -48,12 +54,16 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
               decoration: BoxDecoration(
-                color: isExpired 
-                    ? Colors.red.withValues(alpha: 0.1) 
-                    : (widget.isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.5)),
+                color: isExpired
+                    ? Colors.red.withValues(alpha: 0.1)
+                    : (widget.isDark
+                          ? Colors.black.withValues(alpha: 0.3)
+                          : Colors.white.withValues(alpha: 0.5)),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: isExpired ? Colors.red.withValues(alpha: 0.5) : Colors.white24,
+                  color: isExpired
+                      ? Colors.red.withValues(alpha: 0.5)
+                      : Colors.white24,
                   width: 0.5,
                 ),
               ),
@@ -65,7 +75,11 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.2,
-                      color: isExpired ? Colors.red : (widget.isDark ? AppColors.darkPrimary : AppColors.primary),
+                      color: isExpired
+                          ? Colors.red
+                          : (widget.isDark
+                                ? AppColors.darkPrimary
+                                : AppColors.primary),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -74,7 +88,11 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
                     style: TextStyle(
                       fontSize: 48,
                       fontWeight: FontWeight.w900,
-                      color: isExpired ? Colors.red : (widget.isDark ? AppColors.darkForeground : AppColors.foreground),
+                      color: isExpired
+                          ? Colors.red
+                          : (widget.isDark
+                                ? AppColors.darkForeground
+                                : AppColors.foreground),
                     ),
                   ),
                 ],
@@ -92,8 +110,8 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
           widget.isSeller
               ? 'The buyer is currently completing the payment. Please wait.'
               : (isExpired
-                  ? 'Your lock on this item has expired. The order will be cancelled shortly.'
-                  : 'Please complete the payment. If you accidentally closed the browser, you can resume below.'),
+                    ? 'Your lock on this item has expired. The order will be cancelled shortly.'
+                    : 'Please complete the payment. If you accidentally closed the browser, you can resume below.'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.grey, fontSize: 13),
         ),
@@ -108,7 +126,9 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                 }
               },
-              backgroundColor: widget.isDark ? AppColors.darkPrimary : AppColors.primary,
+              backgroundColor: widget.isDark
+                  ? AppColors.darkPrimary
+                  : AppColors.primary,
               padding: const EdgeInsets.symmetric(vertical: 16),
               borderRadius: 16,
               child: const Row(
@@ -116,7 +136,13 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
                 children: [
                   Icon(LucideIcons.creditCard, size: 20, color: Colors.white),
                   SizedBox(width: 8),
-                  Text('RESUME PAYMENT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  Text(
+                    'RESUME PAYMENT',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -124,35 +150,47 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
         const SizedBox(height: 12),
         if (widget.isBuyer)
           SizedBox(
-          width: double.infinity,
-          child: BouncingButton(
-            onPressed: _isCancelling
-                ? null
-                : () async {
-                    setState(() => _isCancelling = true);
-                    try {
-                      await SupabaseService.instance.client.functions.invoke(
-                        'cancel-order',
-                        body: {'order_id': widget.order['id']},
-                      );
-                    } catch (e) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Failed to cancel order: $e')),
-                      );
-                    } finally {
-                      if (mounted) setState(() => _isCancelling = false);
-                    }
-                  },
-            backgroundColor: Colors.transparent,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            borderRadius: 16,
-            border: Border.all(color: widget.isDark ? Colors.white24 : Colors.black12),
-            child: _isCancelling
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('CANCEL ORDER', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+            width: double.infinity,
+            child: BouncingButton(
+              onPressed: _isCancelling
+                  ? null
+                  : () async {
+                      setState(() => _isCancelling = true);
+                      try {
+                        await SupabaseService.instance.client.functions.invoke(
+                          'cancel-order',
+                          body: {'order_id': widget.order['id']},
+                        );
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Failed to cancel order: $e')),
+                        );
+                      } finally {
+                        if (mounted) setState(() => _isCancelling = false);
+                      }
+                    },
+              backgroundColor: Colors.transparent,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              borderRadius: 16,
+              border: Border.all(
+                color: widget.isDark ? Colors.white24 : Colors.black12,
+              ),
+              child: _isCancelling
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text(
+                      'CANCEL ORDER',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+            ),
           ),
-        ),
       ],
     );
   }

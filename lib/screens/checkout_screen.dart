@@ -1,11 +1,13 @@
 import 'dart:io' show Platform;
 import 'dart:async';
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,13 +15,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
-import 'order_status_screen.dart';
+import 'package:tugtog/screens/order_status_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
   final int? offerPriceCents;
 
-  const CheckoutScreen({super.key, required this.listing, this.offerPriceCents});
+  const CheckoutScreen({
+    super.key,
+    required this.listing,
+    this.offerPriceCents,
+  });
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -27,7 +33,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   late Map<String, dynamic> _listingData;
-  StreamSubscription? _listingSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _listingSubscription;
 
   final _formKey = GlobalKey<FormState>();
   final _streetController = TextEditingController();
@@ -37,7 +43,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _phoneController = TextEditingController();
 
   String _selectedRegion = 'NCR'; // 'NCR', 'Luzon', 'Visayas', 'Mindanao'
-  String _shippingMethod = 'lalamove_api';
+  final String _shippingMethod = 'lalamove_api';
   bool _isCalculatingShipping = false;
   int _shippingFeeCents = 0;
   int _platformFeeCents = 0;
@@ -55,7 +61,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _listingData = Map<String, dynamic>.from(widget.listing);
     _loadUserProfile();
     _setupListingStream();
-    
+
     _streetController.addListener(_onAddressFieldChanged);
     _cityController.addListener(_onAddressFieldChanged);
     _provinceController.addListener(_onAddressFieldChanged);
@@ -108,7 +114,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     Widget? suffixIcon,
   }) {
     final idleBorderColor = isDark ? Colors.white24 : Colors.black12;
-    final focusedBorderColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final focusedBorderColor = isDark
+        ? AppColors.darkPrimary
+        : AppColors.primary;
     final fillColor = isDark ? AppColors.darkSurface : AppColors.surface;
 
     return InputDecoration(
@@ -123,7 +131,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       filled: true,
       fillColor: fillColor,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16.0,
+        vertical: 14.0,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16.0),
         borderSide: BorderSide(color: idleBorderColor),
@@ -162,7 +173,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     _shippingDebounce?.cancel();
     _shippingDebounce = Timer(const Duration(milliseconds: 1000), () {
-      if (mounted && _streetController.text.trim().isNotEmpty && _cityController.text.trim().isNotEmpty) {
+      if (mounted &&
+          _streetController.text.trim().isNotEmpty &&
+          _cityController.text.trim().isNotEmpty) {
         _calculateShipping();
       }
     });
@@ -225,8 +238,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
-    showDialog(
+
+    showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
       barrierDismissible: false,
@@ -241,9 +254,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: isDark ? Colors.black.withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.75),
+                color: isDark
+                    ? Colors.black.withValues(alpha: 0.65)
+                    : Colors.white.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: isDark ? Colors.white24 : Colors.black12, width: 0.5),
+                border: Border.all(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                  width: 0.5,
+                ),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -282,9 +300,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     child: BouncingButton(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       borderRadius: 16,
-                      backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                      backgroundColor: isDark
+                          ? AppColors.darkPrimary
+                          : AppColors.primary,
                       onPressed: onOkay ?? () => Navigator.pop(context),
-                      child: const Text('Okay', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                      child: const Text(
+                        'Okay',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -300,52 +327,57 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _listingSubscription = SupabaseService.instance.client
         .from('listings')
         .stream(primaryKey: ['id'])
-        .eq('id', _listingData['id'])
+        .eq('id', _listingData['id'] as Object)
         .listen((data) {
-      if (data.isNotEmpty && mounted) {
-        final newListing = data.first;
-        final oldPrice = _listingData['price_cents'] as int?;
-        final newPrice = newListing['price_cents'] as int?;
-        
-        setState(() {
-          _listingData.addAll(newListing);
+          if (data.isNotEmpty && mounted) {
+            final newListing = data.first;
+            final oldPrice = _listingData['price_cents'] as int?;
+            final newPrice = newListing['price_cents'] as int?;
+
+            setState(() {
+              _listingData.addAll(newListing);
+            });
+
+            // Block if another buyer just locked it
+            final lockedStr = newListing['locked_until'] as String?;
+            final isSold = newListing['is_sold'] == true;
+            // Ignore the lock if WE are the ones submitting the checkout form or if we already aborted
+            final isLockedByOther =
+                lockedStr != null &&
+                DateTime.parse(lockedStr).isAfter(DateTime.now().toUtc()) &&
+                !_isSubmitting &&
+                !_hasAborted;
+
+            if (isSold || isLockedByOther) {
+              _showGlassDialog(
+                title: 'Item Unavailable',
+                message: 'Another buyer just secured this item!',
+                icon: LucideIcons.lock,
+                iconColor: Colors.orange,
+                onOkay: () {
+                  Navigator.pop(context); // Close dialog
+                  Navigator.pop(context); // Leave checkout screen
+                },
+              );
+              return; // Stop processing other alerts
+            }
+
+            // If there is NO active offer, then the real listing price dictates checkout
+            if (widget.offerPriceCents == null &&
+                oldPrice != null &&
+                newPrice != null &&
+                oldPrice != newPrice) {
+              _calculatePlatformFee();
+              _showGlassDialog(
+                title: 'Price Updated',
+                message:
+                    'The seller just updated the price to ₱${(newPrice / 100).toStringAsFixed(2)}. Please review your new total before paying.',
+                icon: LucideIcons.refreshCcw,
+                iconColor: Colors.blue,
+              );
+            }
+          }
         });
-
-        // Block if another buyer just locked it
-        final lockedStr = newListing['locked_until'] as String?;
-        final isSold = newListing['is_sold'] == true;
-        // Ignore the lock if WE are the ones submitting the checkout form or if we already aborted
-        final isLockedByOther = lockedStr != null && 
-            DateTime.parse(lockedStr).isAfter(DateTime.now().toUtc()) && 
-            !_isSubmitting &&
-            !_hasAborted;
-
-        if (isSold || isLockedByOther) {
-          _showGlassDialog(
-            title: 'Item Unavailable',
-            message: 'Another buyer just secured this item!',
-            icon: LucideIcons.lock,
-            iconColor: Colors.orange,
-            onOkay: () {
-              Navigator.pop(context); // Close dialog
-              Navigator.pop(context); // Leave checkout screen
-            },
-          );
-          return; // Stop processing other alerts
-        }
-        
-        // If there is NO active offer, then the real listing price dictates checkout
-        if (widget.offerPriceCents == null && oldPrice != null && newPrice != null && oldPrice != newPrice) {
-          _calculatePlatformFee();
-          _showGlassDialog(
-            title: 'Price Updated',
-            message: 'The seller just updated the price to ₱${(newPrice / 100).toStringAsFixed(2)}. Please review your new total before paying.',
-            icon: LucideIcons.refreshCcw,
-            iconColor: Colors.blue,
-          );
-        }
-      }
-    });
   }
 
   @override
@@ -364,7 +396,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _calculatePlatformFee() {
-    final priceCents = widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
+    final priceCents =
+        widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
     setState(() {
       final shippingForEscrow = _shippingFeeCents;
       _platformFeeCents = ((priceCents + shippingForEscrow) * 0.07).round();
@@ -391,15 +424,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'latitude': _latitude,
             'longitude': _longitude,
           },
-          'seller_id': _listingData['seller_id']
+          'seller_id': _listingData['seller_id'],
         },
       );
 
-      final status = response.status ?? 500;
+      final status = response.status;
       final data = response.data;
 
       if (status >= 400 || data == null || data['error'] != null) {
-        throw Exception(data?['error'] ?? 'Server error generating Lalamove quote');
+        throw Exception(
+          data?['error'] ?? 'Server error generating Lalamove quote',
+        );
       }
 
       if (mounted) {
@@ -412,7 +447,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _shippingError = 'Failed to calculate Lalamove quote: ${e.toString()}';
+          _shippingError =
+              'Failed to calculate Lalamove quote: ${e.toString()}';
           _isCalculatingShipping = false;
         });
       }
@@ -424,7 +460,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_isCalculatingShipping || _shippingError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please wait for shipping calculation to complete successfully.')),
+        const SnackBar(
+          content: Text(
+            'Please wait for shipping calculation to complete successfully.',
+          ),
+        ),
       );
       return;
     }
@@ -435,8 +475,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       final client = SupabaseService.instance.client;
-      final expectedItemPriceCents = widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
-      
+      final expectedItemPriceCents =
+          widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
+
       // Call Edge Function
       final response = await client.functions.invoke(
         'checkout-session',
@@ -457,9 +498,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         },
       );
 
-      final status = response.status ?? 500;
+      final status = response.status;
       final data = response.data;
-      final errorMsg = data?['error'] ?? 'Server error generating checkout session';
+      final errorMsg =
+          data?['error'] ?? 'Server error generating checkout session';
 
       if (status >= 400 || data == null || data['error'] != null) {
         throw Exception(errorMsg);
@@ -482,10 +524,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Navigator.pushAndRemoveUntil(
           context,
           kIsWeb || !Platform.isIOS
-              ? MaterialPageRoute(
+              ? MaterialPageRoute<void>(
                   builder: (context) => OrderStatusScreen(orderId: orderId),
                 )
-              : CupertinoPageRoute(
+              : CupertinoPageRoute<void>(
                   builder: (context) => OrderStatusScreen(orderId: orderId),
                 ),
           (route) => route.isFirst,
@@ -497,7 +539,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _hasAborted = true; // Prevent realtime popup from triggering later
           _showGlassDialog(
             title: 'Item Unavailable',
-            message: 'Another buyer is currently checking out. You have been added to the waitlist and will be notified instantly if their payment fails!',
+            message:
+                'Another buyer is currently checking out. You have been added to the waitlist and will be notified instantly if their payment fails!',
             icon: LucideIcons.lock,
             iconColor: Colors.orange,
             onOkay: () {
@@ -507,11 +550,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           );
         } else {
           // Parse generic function exceptions cleanly
-          final errorMessage = (e.details is Map) 
+          final errorMessage = (e.details is Map)
               ? (e.details as Map)['error']?.toString()
               : null;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Checkout failed: ${errorMessage ?? e.reasonPhrase ?? 'Unknown server error'}')),
+            SnackBar(
+              content: Text(
+                'Checkout failed: ${errorMessage ?? e.reasonPhrase ?? 'Unknown server error'}',
+              ),
+            ),
           );
         }
         setState(() {
@@ -534,19 +581,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isIOS = !kIsWeb && Platform.isIOS;
-    final priceCents = widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
+    final priceCents =
+        widget.offerPriceCents ?? (_listingData['price_cents'] as int? ?? 0);
     final shippingForEscrow = _shippingFeeCents;
     final totalCents = priceCents + shippingForEscrow + _platformFeeCents;
     final imageList = _listingData['image_urls'] as List?;
-    final rawCoverUrl = _listingData['cover_art_url'] as String? ?? 
-        (imageList != null && imageList.isNotEmpty ? imageList.first.toString() : null);
-    final coverUrl = rawCoverUrl != null ? SupabaseService.instance.getImageUrl(rawCoverUrl) : null;
+    final rawCoverUrl =
+        _listingData['cover_art_url'] as String? ??
+        (imageList != null && imageList.isNotEmpty
+            ? imageList.first.toString()
+            : null);
+    final coverUrl = rawCoverUrl != null
+        ? SupabaseService.instance.getImageUrl(rawCoverUrl)
+        : null;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('CHECKOUT'),
-      ),
+      appBar: AppBar(title: const Text('CHECKOUT')),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -571,25 +621,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         child: coverUrl != null
                             ? CachedNetworkImage(
                                 imageUrl: coverUrl,
-                                httpHeaders: SupabaseService.instance.authHeaders,
+                                httpHeaders:
+                                    SupabaseService.instance.authHeaders,
                                 fit: BoxFit.cover,
                                 memCacheWidth: 150,
                                 memCacheHeight: 150,
                                 placeholder: (c, u) => Container(
-                                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.black.withValues(alpha: 0.04),
                                   child: Center(
                                     child: SizedBox(
                                       width: 16,
                                       height: 16,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 1.5,
-                                        color: isDark ? Colors.white24 : Colors.black12,
+                                        color: isDark
+                                            ? Colors.white24
+                                            : Colors.black12,
                                       ),
                                     ),
                                   ),
                                 ),
                                 errorWidget: (c, u, e) => SvgPicture.asset(
-                                  _listingData['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                  _listingData['media_type'] == 'Vinyl'
+                                      ? 'assets/svg/vinyl.svg'
+                                      : 'assets/svg/cd.svg',
                                   width: 32,
                                   height: 32,
                                   colorFilter: ColorFilter.mode(
@@ -599,7 +656,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                               )
                             : SvgPicture.asset(
-                                _listingData['media_type'] == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                                _listingData['media_type'] == 'Vinyl'
+                                    ? 'assets/svg/vinyl.svg'
+                                    : 'assets/svg/cd.svg',
                                 width: 32,
                                 height: 32,
                                 colorFilter: ColorFilter.mode(
@@ -614,24 +673,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _listingData['title'] ?? '',
+                              _listingData['title'] as String? ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
                             ),
                             Text(
-                              _listingData['artist'] ?? '',
+                              _listingData['artist'] as String? ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                                color: isDark
+                                    ? AppColors.darkTextSecondary
+                                    : AppColors.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Media Type: ${_listingData['media_type']}',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -655,10 +722,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.black.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: (isDark ? AppColors.darkBorder : AppColors.border).withOpacity(0.3),
+                    color: (isDark ? AppColors.darkBorder : AppColors.border)
+                        .withValues(alpha: 0.3),
                   ),
                 ),
                 child: const Row(
@@ -669,8 +739,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Lalamove Delivery', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          Text('Same-day delivery (Shipping fee included in checkout)', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text(
+                            'Lalamove Delivery',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            'Same-day delivery (Shipping fee included in checkout)',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
                         ],
                       ),
                     ),
@@ -698,7 +777,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   theme: theme,
                   prefixIcon: const Icon(LucideIcons.home, size: 18),
                 ),
-                validator: (val) => val == null || val.trim().isEmpty ? 'Address is required' : null,
+                validator: (val) => val == null || val.trim().isEmpty
+                    ? 'Address is required'
+                    : null,
               ),
               const SizedBox(height: 12),
 
@@ -706,25 +787,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   Expanded(
                     child: TextFormField(
-                       controller: _cityController,
-                       decoration: _buildInputDecoration(
-                         labelText: 'CITY / MUNICIPALITY',
-                         isDark: isDark,
-                         theme: theme,
-                       ),
-                       validator: (val) => val == null || val.trim().isEmpty ? 'City is required' : null,
+                      controller: _cityController,
+                      decoration: _buildInputDecoration(
+                        labelText: 'CITY / MUNICIPALITY',
+                        isDark: isDark,
+                        theme: theme,
+                      ),
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'City is required'
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextFormField(
-                       controller: _provinceController,
-                       decoration: _buildInputDecoration(
-                         labelText: 'PROVINCE',
-                         isDark: isDark,
-                         theme: theme,
-                       ),
-                       validator: (val) => val == null || val.trim().isEmpty ? 'Province is required' : null,
+                      controller: _provinceController,
+                      decoration: _buildInputDecoration(
+                        labelText: 'PROVINCE',
+                        isDark: isDark,
+                        theme: theme,
+                      ),
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Province is required'
+                          : null,
                     ),
                   ),
                 ],
@@ -739,7 +824,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   isDark: isDark,
                   theme: theme,
                 ),
-                validator: (val) => val == null || val.trim().isEmpty ? 'ZIP Code is required' : null,
+                validator: (val) => val == null || val.trim().isEmpty
+                    ? 'ZIP Code is required'
+                    : null,
               ),
               const SizedBox(height: 12),
 
@@ -754,7 +841,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   prefixIcon: const Icon(LucideIcons.phone, size: 18),
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Phone number is required for delivery';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Phone number is required for delivery';
+                  }
                   final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
                   if (!phoneRegex.hasMatch(val.trim())) {
                     return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
@@ -775,7 +864,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           const Icon(LucideIcons.truck, size: 18),
                           const SizedBox(width: 8),
-                          Text('FEE SUMMARY', style: theme.textTheme.titleSmall),
+                          Text(
+                            'FEE SUMMARY',
+                            style: theme.textTheme.titleSmall,
+                          ),
                         ],
                       ),
                       const Divider(height: 24),
@@ -795,17 +887,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               ? const SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : _shippingError != null
-                                  ? const Text('Error', style: TextStyle(color: Colors.red))
-                                  : Text(
-                                      '~ ₱${(_shippingFeeCents / 100).toStringAsFixed(2)}',
-                                      style: TextStyle(
-                                        color: isDark ? Colors.orange.shade300 : Colors.orange.shade800,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
+                              ? const Text(
+                                  'Error',
+                                  style: TextStyle(color: Colors.red),
+                                )
+                              : Text(
+                                  '~ ₱${(_shippingFeeCents / 100).toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? Colors.orange.shade300
+                                        : Colors.orange.shade800,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ],
                       ),
                       if (!_isCalculatingShipping && _shippingError == null)
@@ -815,7 +914,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             '(Estimated fee. You will pay the exact live fee directly to the rider upon delivery.)',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? Colors.orange.shade200 : Colors.orange.shade900,
+                              color: isDark
+                                  ? Colors.orange.shade200
+                                  : Colors.orange.shade900,
                               fontStyle: FontStyle.italic,
                             ),
                           ),
@@ -825,7 +926,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text('TugTog Protection Fee (7%)'),
-                          Text('₱${(_platformFeeCents / 100).toStringAsFixed(2)}'),
+                          Text(
+                            '₱${(_platformFeeCents / 100).toStringAsFixed(2)}',
+                          ),
                         ],
                       ),
                       const Divider(height: 24),
@@ -834,7 +937,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           const Text(
                             'Grand Total',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
                           _isCalculatingShipping
                               ? const Text('...')
@@ -843,7 +949,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
-                                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                    color: isDark
+                                        ? AppColors.darkPrimary
+                                        : AppColors.primary,
                                   ),
                                 ),
                         ],
@@ -852,9 +960,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         const SizedBox(height: 12),
                         Text(
                           _shippingError!,
-                          style: const TextStyle(color: Colors.red, fontSize: 11),
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 11,
+                          ),
                         ),
-                      ]
+                      ],
                     ],
                   ),
                 ),
@@ -865,10 +976,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkPrimary.withOpacity(0.1) : AppColors.primary.withOpacity(0.1),
+                  color: isDark
+                      ? AppColors.darkPrimary.withValues(alpha: 0.1)
+                      : AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isDark ? AppColors.darkPrimary.withOpacity(0.3) : AppColors.primary.withOpacity(0.3),
+                    color: isDark
+                        ? AppColors.darkPrimary.withValues(alpha: 0.3)
+                        : AppColors.primary.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -883,17 +998,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     Expanded(
                       child: RichText(
                         text: TextSpan(
-                          style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            height: 1.4,
+                          ),
                           children: [
                             TextSpan(
                               text: '⚡ High Velocity Checkout: ',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                color: isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary,
                               ),
                             ),
                             const TextSpan(
-                              text: 'Once you proceed, you will have exactly 10 minutes to secure your payment before the item is released to the waitlist.',
+                              text:
+                                  'Once you proceed, you will have exactly 10 minutes to secure your payment before the item is released to the waitlist.',
                             ),
                           ],
                         ),

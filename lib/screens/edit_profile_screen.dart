@@ -1,7 +1,8 @@
 import 'dart:convert';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
@@ -10,7 +11,13 @@ import 'dart:async';
 
 class EditProfileScreen extends StatefulWidget {
   final Future<Map<String, dynamic>> Function()? fetchProfileOverride;
-  final Future<void> Function(String fullName, String bio, String phone, Map<String, dynamic> shippingAddress)? saveProfileOverride;
+  final Future<void> Function(
+    String fullName,
+    String bio,
+    String phone,
+    Map<String, dynamic> shippingAddress,
+  )?
+  saveProfileOverride;
 
   const EditProfileScreen({
     super.key,
@@ -27,7 +34,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _fullNameController = TextEditingController();
   final _bioController = TextEditingController();
   final _phoneController = TextEditingController();
-  
+
   // Address Controllers
   final _searchAddressController = TextEditingController();
   final _streetController = TextEditingController();
@@ -90,7 +97,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             .select('full_name, bio, phone, shipping_address')
             .eq('id', userId)
             .single();
-        data = response as Map<String, dynamic>;
+        data = response;
       }
 
       _fullNameController.text = data['full_name'] as String? ?? '';
@@ -108,14 +115,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _longitude = (addr['longitude'] as num?)?.toDouble() ?? 0.0;
 
         // Populate search box with a readable summary
-        final parts = [_streetController.text, _cityController.text, _provinceController.text].where((p) => p.isNotEmpty);
+        final parts = [
+          _streetController.text,
+          _cityController.text,
+          _provinceController.text,
+        ].where((p) => p.isNotEmpty);
         if (parts.isNotEmpty) {
           _searchAddressController.text = parts.join(', ');
         }
       }
     } catch (e) {
       if (mounted) {
-        AppSnackBar.show(context, message: 'Failed to load profile details: ${e.toString()}', isError: true);
+        AppSnackBar.show(
+          context,
+          message: 'Failed to load profile details: ${e.toString()}',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -136,22 +151,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       setState(() => _isSearchingAddress = true);
 
       final url = Uri.parse(
-          'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(query)}&format=json&limit=5&addressdetails=1');
+        'https://nominatim.openstreetmap.org/search?q=${Uri.encodeComponent(query)}&format=json&limit=5&addressdetails=1',
+      );
 
       try {
-        final response = await http.get(url, headers: {
-          'User-Agent': 'TugTog-App/1.0 (contact@tugtog.com)',
-        });
+        final response = await http.get(
+          url,
+          headers: {'User-Agent': 'TugTog-App/1.0 (contact@tugtog.com)'},
+        );
 
         if (response.statusCode == 200 && mounted) {
-          final List data = json.decode(response.body);
+          final data = json.decode(response.body) as List<dynamic>;
           setState(() {
-            _suggestions = data.map((item) => {
-              'display_name': item['display_name'] ?? '',
-              'lat': item['lat'] ?? '0',
-              'lon': item['lon'] ?? '0',
-              'address': item['address'] ?? {},
-            }).toList();
+            _suggestions = data
+                .map(
+                  (item) => <String, dynamic>{
+                    'display_name': item['display_name'] ?? '',
+                    'lat': item['lat'] ?? '0',
+                    'lon': item['lon'] ?? '0',
+                    'address': item['address'] ?? <String, dynamic>{},
+                  },
+                )
+                .toList();
           });
         }
       } catch (_) {
@@ -167,14 +188,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void _selectSuggestion(Map<String, dynamic> suggestion) {
     final addr = suggestion['address'] as Map<String, dynamic>? ?? {};
 
-    final road = addr['road'] ?? '';
-    final suburb = addr['suburb'] ?? addr['neighbourhood'] ?? '';
-    final houseNum = addr['house_number'] ?? '';
-    final street = [houseNum, road, suburb].where((s) => s.isNotEmpty).join(', ');
+    final road = addr['road'] as String? ?? '';
+    final suburb = (addr['suburb'] ?? addr['neighbourhood']) as String? ?? '';
+    final houseNum = addr['house_number'] as String? ?? '';
+    final street = [
+      houseNum,
+      road,
+      suburb,
+    ].where((s) => s.isNotEmpty).join(', ');
 
-    final city = addr['city'] ?? addr['town'] ?? addr['municipality'] ?? addr['village'] ?? '';
-    final province = addr['state'] ?? addr['county'] ?? addr['region'] ?? '';
-    final postcode = addr['postcode'] ?? '';
+    final city =
+        (addr['city'] ??
+                addr['town'] ??
+                addr['municipality'] ??
+                addr['village'])
+            as String? ??
+        '';
+    final province =
+        (addr['state'] ?? addr['county'] ?? addr['region']) as String? ?? '';
+    final postcode = addr['postcode'] as String? ?? '';
 
     // Map Philippine provinces to Region Zones
     String region = 'NCR';
@@ -192,10 +224,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       region = 'NCR';
     } else {
       final visayasProvinces = [
-        'cebu', 'iloilo', 'leyte', 'bohol', 'negros', 'samar', 'capiz', 'antique', 'guimaras', 'siquijor', 'biliran'
+        'cebu',
+        'iloilo',
+        'leyte',
+        'bohol',
+        'negros',
+        'samar',
+        'capiz',
+        'antique',
+        'guimaras',
+        'siquijor',
+        'biliran',
       ];
       final mindanaoProvinces = [
-        'davao', 'zamboanga', 'misamis', 'bukidnon', 'cotabato', 'surigao', 'agusan', 'sulu', 'basilan', 'tawi-tawi', 'lanao', 'camiguin', 'sarangani'
+        'davao',
+        'zamboanga',
+        'misamis',
+        'bukidnon',
+        'cotabato',
+        'surigao',
+        'agusan',
+        'sulu',
+        'basilan',
+        'tawi-tawi',
+        'lanao',
+        'camiguin',
+        'sarangani',
       ];
 
       bool isVis = false;
@@ -224,7 +278,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     setState(() {
-      _streetController.text = street.isNotEmpty ? street : (suggestion['display_name'] as String).split(',').first;
+      _streetController.text = street.isNotEmpty
+          ? street
+          : (suggestion['display_name'] as String).split(',').first;
       _cityController.text = city;
       _provinceController.text = province;
       _postalCodeController.text = postcode;
@@ -232,7 +288,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _latitude = double.tryParse(suggestion['lat'].toString()) ?? 0.0;
       _longitude = double.tryParse(suggestion['lon'].toString()) ?? 0.0;
       _suggestions = [];
-      _searchAddressController.text = suggestion['display_name'];
+      _searchAddressController.text =
+          suggestion['display_name'] as String? ?? '';
     });
   }
 
@@ -247,7 +304,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       // Enforce Philippine mobile phone validation for Lalamove validation
       final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
       if (phone.isNotEmpty && !phoneRegex.hasMatch(phone)) {
-        throw Exception('Please enter a valid Philippine mobile number (e.g. 09171234567 or +639171234567)');
+        throw Exception(
+          'Please enter a valid Philippine mobile number (e.g. 09171234567 or +639171234567)',
+        );
       }
 
       final shippingAddress = {
@@ -272,21 +331,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         final userId = client.auth.currentUser?.id;
         if (userId == null) throw Exception('User not authenticated');
 
-        await client.from('profiles').update({
-          'full_name': _fullNameController.text.trim(),
-          'bio': _bioController.text.trim(),
-          'phone': phone,
-          'shipping_address': shippingAddress,
-        }).eq('id', userId);
+        await client
+            .from('profiles')
+            .update({
+              'full_name': _fullNameController.text.trim(),
+              'bio': _bioController.text.trim(),
+              'phone': phone,
+              'shipping_address': shippingAddress,
+            })
+            .eq('id', userId);
       }
 
       if (mounted) {
-        AppSnackBar.show(context, message: 'Profile details saved successfully!');
-        Navigator.pop(context, true); // Return true to trigger reload in profile
+        AppSnackBar.show(
+          context,
+          message: 'Profile details saved successfully!',
+        );
+        Navigator.pop(
+          context,
+          true,
+        ); // Return true to trigger reload in profile
       }
     } catch (e) {
       if (mounted) {
-        AppSnackBar.show(context, message: e.toString().replaceFirst('Exception: ', ''), isError: true);
+        AppSnackBar.show(
+          context,
+          message: e.toString().replaceFirst('Exception: ', ''),
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -343,7 +415,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     bool alignLabelWithHint = false,
   }) {
     final idleBorderColor = isDark ? Colors.white24 : Colors.black12;
-    final focusedBorderColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final focusedBorderColor = isDark
+        ? AppColors.darkPrimary
+        : AppColors.primary;
     final fillColor = isDark ? AppColors.darkSurface : AppColors.surface;
 
     return InputDecoration(
@@ -359,7 +433,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
       filled: true,
       fillColor: fillColor,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16.0,
+        vertical: 14.0,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16.0),
         borderSide: BorderSide(color: idleBorderColor),
@@ -389,15 +466,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('EDIT PROFILE'),
-      ),
+      appBar: AppBar(title: const Text('EDIT PROFILE')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
               child: SingleChildScrollView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,7 +486,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         theme: theme,
                         prefixIcon: const Icon(LucideIcons.user, size: 18),
                       ),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Full name is required' : null,
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Full name is required'
+                          : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -439,7 +517,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         prefixIcon: const Icon(LucideIcons.phone, size: 18),
                       ),
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Phone number is required for Lalamove';
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Phone number is required for Lalamove';
+                        }
                         final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
                         if (!phoneRegex.hasMatch(val.trim())) {
                           return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
@@ -452,7 +532,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       children: [
                         const Icon(LucideIcons.mapPin, size: 20),
                         const SizedBox(width: 8),
-                        Text('SHIPPING & PICKUP ADDRESS', style: theme.textTheme.titleMedium),
+                        Text(
+                          'SHIPPING & PICKUP ADDRESS',
+                          style: theme.textTheme.titleMedium,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -463,7 +546,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       onChanged: _onAddressChanged,
                       decoration: _buildInputDecoration(
                         labelText: 'SEARCH ADDRESS',
-                        hintText: 'Type your subdivision, building, or street...',
+                        hintText:
+                            'Type your subdivision, building, or street...',
                         isDark: isDark,
                         theme: theme,
                         prefixIcon: const Icon(LucideIcons.search, size: 18),
@@ -473,7 +557,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 child: SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 ),
                               )
                             : null,
@@ -492,19 +578,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             width: 0.5,
                           ),
                         ),
-                        color: isDark ? AppColors.darkSurface : AppColors.surface,
+                        color: isDark
+                            ? AppColors.darkSurface
+                            : AppColors.surface,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxHeight: 250),
                           child: ListView.separated(
                             shrinkWrap: true,
                             itemCount: _suggestions.length,
-                            separatorBuilder: (c, i) => const Divider(height: 1),
+                            separatorBuilder: (c, i) =>
+                                const Divider(height: 1),
                             itemBuilder: (context, idx) {
                               final suggestion = _suggestions[idx];
                               return ListTile(
-                                leading: const Icon(LucideIcons.mapPin, size: 16, color: AppColors.primary),
+                                leading: const Icon(
+                                  LucideIcons.mapPin,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
                                 title: Text(
-                                  suggestion['display_name'],
+                                  suggestion['display_name'] as String? ?? '',
                                   style: const TextStyle(fontSize: 12),
                                 ),
                                 onTap: () => _selectSuggestion(suggestion),
@@ -523,7 +616,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         theme: theme,
                         prefixIcon: const Icon(LucideIcons.home, size: 18),
                       ),
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Street address is required' : null,
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Street address is required'
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -536,7 +631,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               isDark: isDark,
                               theme: theme,
                             ),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'City is required' : null,
+                            validator: (val) =>
+                                val == null || val.trim().isEmpty
+                                ? 'City is required'
+                                : null,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -548,7 +646,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               isDark: isDark,
                               theme: theme,
                             ),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'Province is required' : null,
+                            validator: (val) =>
+                                val == null || val.trim().isEmpty
+                                ? 'Province is required'
+                                : null,
                           ),
                         ),
                       ],
@@ -565,7 +666,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               isDark: isDark,
                               theme: theme,
                             ),
-                            validator: (val) => val == null || val.trim().isEmpty ? 'ZIP Code is required' : null,
+                            validator: (val) =>
+                                val == null || val.trim().isEmpty
+                                ? 'ZIP Code is required'
+                                : null,
                           ),
                         ),
                       ],
@@ -580,7 +684,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           'Location Pin Coordinates: ${_latitude.toStringAsFixed(5)}, ${_longitude.toStringAsFixed(5)}',
                           style: TextStyle(
                             fontSize: 11,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.textSecondary,
                             fontStyle: FontStyle.italic,
                           ),
                         ),

@@ -13,7 +13,7 @@ class DevicePerformance {
     if (_forceLowPerformance != null) {
       return _forceLowPerformance!;
     }
-    
+
     try {
       return checkIsLowPerformance(
         operatingSystem: Platform.operatingSystem,
@@ -30,7 +30,7 @@ class DevicePerformance {
     required String osVersion,
   }) {
     final os = operatingSystem.toLowerCase();
-    
+
     if (os == 'android') {
       // Find the SDK level number (e.g., "SDK 28", "28 (SDK 28)", "SDK 30")
       final match = RegExp(r'SDK\s+(\d+)').firstMatch(osVersion);
@@ -44,13 +44,15 @@ class DevicePerformance {
       // iOS operatingSystemVersion is typically just the numeric version e.g. "15.4.1"
       final cleanVersion = osVersion.trim();
       final firstDot = cleanVersion.indexOf('.');
-      final majorStr = firstDot != -1 ? cleanVersion.substring(0, firstDot) : cleanVersion;
+      final majorStr = firstDot != -1
+          ? cleanVersion.substring(0, firstDot)
+          : cleanVersion;
       final major = int.tryParse(majorStr);
       if (major != null && major < 16) {
         return true; // iOS < 16 is flagged as low performance
       }
     }
-    
+
     return false;
   }
 }

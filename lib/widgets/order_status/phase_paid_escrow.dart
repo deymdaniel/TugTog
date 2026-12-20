@@ -1,8 +1,10 @@
 import 'dart:io' show Platform;
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/screens/main_navigation_screen.dart';
@@ -40,7 +42,11 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
             color: const Color(0xFF10B981).withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
-          child: const Icon(LucideIcons.shieldCheck, size: 48, color: Color(0xFF10B981)),
+          child: const Icon(
+            LucideIcons.shieldCheck,
+            size: 48,
+            color: Color(0xFF10B981),
+          ),
         ),
         const SizedBox(height: 24),
         const Text(
@@ -49,7 +55,7 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
         ),
         const SizedBox(height: 8),
         Text(
-          widget.isSeller 
+          widget.isSeller
               ? 'The buyer has secured ₱${price.toStringAsFixed(2)} in escrow. You may now pack the item and dispatch it via Lalamove.'
               : '₱${price.toStringAsFixed(2)} is locked in escrow. The seller has been notified to dispatch the item.',
           textAlign: TextAlign.center,
@@ -69,7 +75,11 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
                       );
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Lalamove Rider Dispatched Successfully!')),
+                        const SnackBar(
+                          content: Text(
+                            'Lalamove Rider Dispatched Successfully!',
+                          ),
+                        ),
                       );
                     } catch (e) {
                       if (!context.mounted) return;
@@ -87,10 +97,27 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _isDispatching
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(LucideIcons.truck, color: Colors.white, size: 20),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        LucideIcons.truck,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                 const SizedBox(width: 8),
-                Text(_isDispatching ? 'Dispatching...' : 'Dispatch Lalamove Now', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                Text(
+                  _isDispatching ? 'Dispatching...' : 'Dispatch Lalamove Now',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
           )
@@ -100,16 +127,25 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
               Navigator.pushAndRemoveUntil(
                 context,
                 kIsWeb || !Platform.isIOS
-                    ? MaterialPageRoute(builder: (context) => const MainNavigationScreen())
-                    : CupertinoPageRoute(builder: (context) => const MainNavigationScreen()),
+                    ? MaterialPageRoute<void>(
+                        builder: (context) => const MainNavigationScreen(),
+                      )
+                    : CupertinoPageRoute<void>(
+                        builder: (context) => const MainNavigationScreen(),
+                      ),
                 (route) => false,
               );
             },
             backgroundColor: Colors.transparent,
-            border: Border.all(color: widget.isDark ? Colors.white24 : Colors.black12),
+            border: Border.all(
+              color: widget.isDark ? Colors.white24 : Colors.black12,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
             borderRadius: 100,
-            child: const Text('DISMISS', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'DISMISS',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
       ],
     );

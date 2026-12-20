@@ -1,5 +1,6 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,11 +8,7 @@ class PhaseShipped extends StatelessWidget {
   final Map<String, dynamic> order;
   final bool isDark;
 
-  const PhaseShipped({
-    super.key,
-    required this.order,
-    required this.isDark,
-  });
+  const PhaseShipped({super.key, required this.order, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
@@ -31,31 +28,53 @@ class PhaseShipped extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.grey, fontSize: 13),
         ),
-        if (order['shipping_driver_name'] != null && order['shipping_driver_name'].toString().isNotEmpty) ...[
+        if (order['shipping_driver_name'] != null &&
+            order['shipping_driver_name'].toString().isNotEmpty) ...[
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
-              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.03),
+              color: isDark
+                  ? Colors.white10
+                  : Colors.black.withValues(alpha: 0.03),
               borderRadius: BorderRadius.circular(16),
             ),
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
-                const Text('RIDER DETAILS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.0)),
+                const Text(
+                  'RIDER DETAILS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                    letterSpacing: 1.0,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Icon(LucideIcons.userCircle, size: 20),
                     const SizedBox(width: 8),
-                    Text(order['shipping_driver_name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(
+                      order['shipping_driver_name'] as String? ?? '',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                if (order['shipping_driver_plate'] != null && order['shipping_driver_plate'].toString().isNotEmpty)
-                  Text('Plate: ${order['shipping_driver_plate']}', style: const TextStyle(fontSize: 12)),
-                if (order['shipping_driver_phone'] != null && order['shipping_driver_phone'].toString().isNotEmpty)
-                  Text('Contact: ${order['shipping_driver_phone']}', style: const TextStyle(fontSize: 12)),
+                if (order['shipping_driver_plate'] != null &&
+                    order['shipping_driver_plate'].toString().isNotEmpty)
+                  Text(
+                    'Plate: ${order['shipping_driver_plate']}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                if (order['shipping_driver_phone'] != null &&
+                    order['shipping_driver_phone'].toString().isNotEmpty)
+                  Text(
+                    'Contact: ${order['shipping_driver_phone']}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
               ],
             ),
           ),
@@ -82,7 +101,13 @@ class PhaseShipped extends StatelessWidget {
               children: [
                 Icon(LucideIcons.map, color: Colors.white, size: 20),
                 SizedBox(width: 8),
-                Text('Track Lalamove Delivery', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                Text(
+                  'Track Lalamove Delivery',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
           ),

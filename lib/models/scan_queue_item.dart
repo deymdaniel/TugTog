@@ -52,7 +52,11 @@ class ScanQueueItem {
       isPlayTested: isPlayTested ?? this.isPlayTested,
       customImage: customImage ?? this.customImage,
       customImages: customImages ?? this.customImages,
-      metadata: metadata ?? (this.metadata != null ? Map<String, dynamic>.from(this.metadata!) : null),
+      metadata:
+          metadata ??
+          (this.metadata != null
+              ? Map<String, dynamic>.from(this.metadata!)
+              : null),
     );
   }
 
@@ -78,7 +82,9 @@ class ScanQueueItem {
         : <String>[];
 
     final rawData = map['data'] as Map?;
-    final metadata = rawData != null ? Map<String, dynamic>.from(rawData) : null;
+    final metadata = rawData != null
+        ? Map<String, dynamic>.from(rawData)
+        : null;
 
     final rawPrice = map['price'];
     double? price;
@@ -91,7 +97,9 @@ class ScanQueueItem {
     }
 
     return ScanQueueItem(
-      id: (map['id'] as String?) ?? 'item_${DateTime.now().microsecondsSinceEpoch}',
+      id:
+          (map['id'] as String?) ??
+          'item_${DateTime.now().microsecondsSinceEpoch}',
       barcode: (map['barcode'] as String?) ?? '',
       mediaType: (map['media_type'] as String?) ?? 'Vinyl',
       quantity: (map['quantity'] as int?) ?? 1,

@@ -1,17 +1,18 @@
 import 'dart:async';
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/widgets/auth_bottom_sheet.dart';
-import 'marketplace_feed_screen.dart';
-import 'explore_screen.dart';
-import 'chat_inbox_screen.dart';
-import 'scan_listing_screen.dart';
-import 'profile_screen.dart';
+import 'package:tugtog/screens/marketplace_feed_screen.dart';
+import 'package:tugtog/screens/explore_screen.dart';
+import 'package:tugtog/screens/chat_inbox_screen.dart';
+import 'package:tugtog/screens/scan_listing_screen.dart';
+import 'package:tugtog/screens/profile_screen.dart';
 import 'package:tugtog/utils/device_performance.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -26,7 +27,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _isAddButtonPressed = false;
   int? _pressedIndex;
   late final List<Widget> _screens;
-  
+
   RealtimeChannel? _chatChannel;
   bool _hasUnreadMessages = false;
   StreamSubscription<AuthState>? _authStateSubscription;
@@ -40,21 +41,26 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       const ChatInboxScreen(),
       const ProfileScreen(),
     ];
-    
-    _authStateSubscription = SupabaseService.instance.client.auth.onAuthStateChange.listen((data) {
-      if (mounted) {
-        if (data.session != null) {
-          _checkUnreadMessages();
-          _subscribeToChatUpdates();
-        } else {
-          _chatChannel?.unsubscribe();
-          _chatChannel = null;
-          setState(() {
-            _hasUnreadMessages = false;
-          });
-        }
-      }
-    });
+
+    _authStateSubscription = SupabaseService
+        .instance
+        .client
+        .auth
+        .onAuthStateChange
+        .listen((data) {
+          if (mounted) {
+            if (data.session != null) {
+              _checkUnreadMessages();
+              _subscribeToChatUpdates();
+            } else {
+              _chatChannel?.unsubscribe();
+              _chatChannel = null;
+              setState(() {
+                _hasUnreadMessages = false;
+              });
+            }
+          }
+        });
 
     _checkUnreadMessages();
     _subscribeToChatUpdates();
@@ -70,25 +76,29 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Future<void> _checkUnreadMessages() async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) return;
-    
+
     try {
       final response = await SupabaseService.instance.client
           .from('chat_rooms')
-          .select('unread_buyer_count, unread_seller_count, buyer_id, seller_id')
+          .select(
+            'unread_buyer_count, unread_seller_count, buyer_id, seller_id',
+          )
           .or('buyer_id.eq.${user.id},seller_id.eq.${user.id}');
-      
+
       bool hasUnread = false;
       for (var room in response) {
-        if (room['buyer_id'] == user.id && (room['unread_buyer_count'] ?? 0) > 0) {
+        if (room['buyer_id'] == user.id &&
+            ((room['unread_buyer_count'] as int?) ?? 0) > 0) {
           hasUnread = true;
           break;
         }
-        if (room['seller_id'] == user.id && (room['unread_seller_count'] ?? 0) > 0) {
+        if (room['seller_id'] == user.id &&
+            ((room['unread_seller_count'] as int?) ?? 0) > 0) {
           hasUnread = true;
           break;
         }
       }
-      
+
       if (mounted) {
         setState(() {
           _hasUnreadMessages = hasUnread;
@@ -112,7 +122,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           schema: 'public',
           table: 'chat_rooms',
           callback: (payload) {
-            _checkUnreadMessages(); 
+            _checkUnreadMessages();
           },
         )
         .subscribe();
@@ -153,10 +163,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: Stack(
         children: [
           // IndexedStack maintains state of tabs and displays the active one instantly
-          IndexedStack(
-            index: _currentIndex,
-            children: _screens,
-          ),
+          IndexedStack(index: _currentIndex, children: _screens),
 
           // Floating Frosted Glass Bottom Navigation Bar & List Button
           Positioned(
@@ -171,8 +178,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     borderRadius: BorderRadius.circular(40),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(
-                        sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
-                        sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
+                        sigmaX: DevicePerformance.isLowPerformanceDevice
+                            ? 0.0
+                            : 30.0,
+                        sigmaY: DevicePerformance.isLowPerformanceDevice
+                            ? 0.0
+                            : 30.0,
                       ),
                       child: Container(
                         height: 72,
@@ -181,15 +192,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         ), // <-- EDIT THIS to change inner pill padding
                         decoration: BoxDecoration(
                           color: DevicePerformance.isLowPerformanceDevice
-                              ? (isDark ? Colors.black.withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.95))
+                              ? (isDark
+                                    ? Colors.black.withValues(alpha: 0.95)
+                                    : Colors.white.withValues(alpha: 0.95))
                               : (isDark
-                                  ? Colors.white.withOpacity(0.08)
-                                  : Colors.black.withOpacity(0.03)),
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.black.withValues(alpha: 0.03)),
                           borderRadius: BorderRadius.circular(40),
                           border: Border.all(
                             color: isDark
-                                ? Colors.white.withOpacity(0.1)
-                                : Colors.black.withOpacity(0.05),
+                                ? Colors.white.withValues(alpha: 0.1)
+                                : Colors.black.withValues(alpha: 0.05),
                             width: 1,
                           ),
                         ),
@@ -197,18 +210,26 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           builder: (context, constraints) {
                             final itemWidth = constraints.maxWidth / 4;
                             final activeBgColor = isDark
-                                ? AppColors.darkPrimary.withOpacity(0.2)
-                                : AppColors.primary.withOpacity(0.12);
+                                ? AppColors.darkPrimary.withValues(alpha: 0.2)
+                                : AppColors.primary.withValues(alpha: 0.12);
 
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onPanDown: (details) {
                                 HapticFeedback.lightImpact();
-                                _handleSlide(details.localPosition, constraints.maxWidth);
+                                _handleSlide(
+                                  details.localPosition,
+                                  constraints.maxWidth,
+                                );
                               },
-                              onPanUpdate: (details) => _handleSlide(details.localPosition, constraints.maxWidth),
-                              onPanEnd: (_) => setState(() => _pressedIndex = null),
-                              onPanCancel: () => setState(() => _pressedIndex = null),
+                              onPanUpdate: (details) => _handleSlide(
+                                details.localPosition,
+                                constraints.maxWidth,
+                              ),
+                              onPanEnd: (_) =>
+                                  setState(() => _pressedIndex = null),
+                              onPanCancel: () =>
+                                  setState(() => _pressedIndex = null),
                               child: Stack(
                                 children: [
                                   // Sliding highlight background indicator
@@ -221,24 +242,50 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                     width: itemWidth,
                                     child: AnimatedScale(
                                       scale: _pressedIndex != null ? 0.90 : 1.0,
-                                      duration: const Duration(milliseconds: 200),
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
                                       curve: Curves.easeOutBack,
                                       child: Container(
                                         decoration: BoxDecoration(
                                           color: activeBgColor,
-                                          borderRadius: BorderRadius.circular(34),
+                                          borderRadius: BorderRadius.circular(
+                                            34,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                   // Nav items row on top
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceEvenly,
                                     children: [
-                                      _buildNavItem(0, LucideIcons.home, 'Home', isDark),
-                                      _buildNavItem(1, LucideIcons.compass, 'Explore', isDark),
-                                      _buildNavItem(2, LucideIcons.messageCircle, 'Inbox', isDark, hasBadge: _hasUnreadMessages),
-                                      _buildNavItem(3, LucideIcons.user, 'Profile', isDark),
+                                      _buildNavItem(
+                                        0,
+                                        LucideIcons.home,
+                                        'Home',
+                                        isDark,
+                                      ),
+                                      _buildNavItem(
+                                        1,
+                                        LucideIcons.compass,
+                                        'Explore',
+                                        isDark,
+                                      ),
+                                      _buildNavItem(
+                                        2,
+                                        LucideIcons.messageCircle,
+                                        'Inbox',
+                                        isDark,
+                                        hasBadge: _hasUnreadMessages,
+                                      ),
+                                      _buildNavItem(
+                                        3,
+                                        LucideIcons.user,
+                                        'Profile',
+                                        isDark,
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -262,31 +309,46 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     HapticFeedback.mediumImpact();
                     setState(() => _isAddButtonPressed = false);
                   },
-                  onTapCancel: () => setState(() => _isAddButtonPressed = false),
+                  onTapCancel: () =>
+                      setState(() => _isAddButtonPressed = false),
                   onTap: () {
-                    final user = SupabaseService.instance.client.auth.currentUser;
+                    final user =
+                        SupabaseService.instance.client.auth.currentUser;
                     void navigateToScan() {
                       Navigator.push(
                         context,
-                        PageRouteBuilder(
-                          pageBuilder: (context, animation, secondaryAnimation) => const ScanListingScreen(),
-                          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                            const begin = Offset(0.0, 1.0); // Slide up from bottom
-                            const end = Offset.zero;
-                            const curve = Curves.easeOutCubic;
-                            final tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-                            return SlideTransition(
-                              position: animation.drive(tween),
-                              child: child,
-                            );
-                          },
+                        PageRouteBuilder<void>(
+                          pageBuilder:
+                              (context, animation, secondaryAnimation) =>
+                                  const ScanListingScreen(),
+                          transitionsBuilder:
+                              (context, animation, secondaryAnimation, child) {
+                                const begin = Offset(
+                                  0.0,
+                                  1.0,
+                                ); // Slide up from bottom
+                                const end = Offset.zero;
+                                const curve = Curves.easeOutCubic;
+                                final tween = Tween(
+                                  begin: begin,
+                                  end: end,
+                                ).chain(CurveTween(curve: curve));
+                                return SlideTransition(
+                                  position: animation.drive(tween),
+                                  child: child,
+                                );
+                              },
                           transitionDuration: const Duration(milliseconds: 300),
                         ),
                       );
                     }
 
                     if (user == null) {
-                      AuthBottomSheet.show(context, isSignUp: true, onSuccess: navigateToScan);
+                      AuthBottomSheet.show(
+                        context,
+                        isSignUp: true,
+                        onSuccess: navigateToScan,
+                      );
                     } else {
                       navigateToScan();
                     }
@@ -302,10 +364,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: (isDark ? AppColors.darkPrimary : AppColors.primary).withOpacity(_isAddButtonPressed ? 0.1 : 0.3),
+                            color:
+                                (isDark
+                                        ? AppColors.darkPrimary
+                                        : AppColors.primary)
+                                    .withValues(
+                                      alpha: _isAddButtonPressed ? 0.1 : 0.3,
+                                    ),
                             blurRadius: _isAddButtonPressed ? 8 : 16,
                             spreadRadius: _isAddButtonPressed ? 0 : 2,
-                            offset: _isAddButtonPressed ? const Offset(0, 4) : const Offset(0, 8),
+                            offset: _isAddButtonPressed
+                                ? const Offset(0, 4)
+                                : const Offset(0, 8),
                           ),
                         ],
                       ),
@@ -313,27 +383,47 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                         borderRadius: BorderRadius.circular(36),
                         child: BackdropFilter(
                           filter: ImageFilter.blur(
-                            sigmaX: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
-                            sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 30.0,
+                            sigmaX: DevicePerformance.isLowPerformanceDevice
+                                ? 0.0
+                                : 30.0,
+                            sigmaY: DevicePerformance.isLowPerformanceDevice
+                                ? 0.0
+                                : 30.0,
                           ),
                           child: Container(
                             height: 72,
                             width: 72,
                             decoration: BoxDecoration(
                               color: DevicePerformance.isLowPerformanceDevice
-                                  ? (isDark ? AppColors.darkSurface : Colors.white)
-                                  : (isDark ? AppColors.darkPrimary.withOpacity(0.25) : AppColors.primary.withOpacity(0.15)),
+                                  ? (isDark
+                                        ? AppColors.darkSurface
+                                        : Colors.white)
+                                  : (isDark
+                                        ? AppColors.darkPrimary.withValues(
+                                            alpha: 0.25,
+                                          )
+                                        : AppColors.primary.withValues(
+                                            alpha: 0.15,
+                                          )),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: DevicePerformance.isLowPerformanceDevice
                                     ? (isDark ? Colors.white24 : Colors.black12)
-                                    : (isDark ? AppColors.darkPrimary.withOpacity(0.5) : AppColors.primary.withOpacity(0.3)),
+                                    : (isDark
+                                          ? AppColors.darkPrimary.withValues(
+                                              alpha: 0.5,
+                                            )
+                                          : AppColors.primary.withValues(
+                                              alpha: 0.3,
+                                            )),
                                 width: 1,
                               ),
                             ),
                             child: Icon(
                               LucideIcons.plus,
-                              color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                              color: isDark
+                                  ? AppColors.darkPrimary
+                                  : AppColors.primary,
                               size: 28,
                             ),
                           ),
@@ -350,7 +440,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label, bool isDark, {bool hasBadge = false}) {
+  Widget _buildNavItem(
+    int index,
+    IconData icon,
+    String label,
+    bool isDark, {
+    bool hasBadge = false,
+  }) {
     final isSelected = _currentIndex == index;
     final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final inactiveColor = isDark
@@ -363,9 +459,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutBack,
         child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.transparent,
-          ),
+          decoration: const BoxDecoration(color: Colors.transparent),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -420,4 +514,3 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 }
-

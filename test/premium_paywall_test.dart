@@ -1,10 +1,13 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tugtog/screens/premium_paywall_screen.dart';
 import 'package:tugtog/theme/app_theme.dart';
 
 void main() {
-  testWidgets('PremiumPaywallScreen renders correctly with pro details', (WidgetTester tester) async {
+  testWidgets('PremiumPaywallScreen renders correctly with pro details', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,

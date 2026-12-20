@@ -1,7 +1,7 @@
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:tugtog/theme/app_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class BatchActionBar extends StatelessWidget {
   final int selectedCount;
@@ -38,8 +38,8 @@ class BatchActionBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: isDark
-                  ? const Color(0xFF18181B).withOpacity(0.85)
-                  : Colors.white.withOpacity(0.9),
+                  ? const Color(0xFF18181B).withValues(alpha: 0.85)
+                  : Colors.white.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: isDark ? Colors.white24 : Colors.black12,
@@ -47,7 +47,7 @@ class BatchActionBar extends StatelessWidget {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 10,
                   offset: const Offset(0, 5),
                 ),
@@ -60,7 +60,9 @@ class BatchActionBar extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                      color: isDark
+                          ? Colors.white10
+                          : Colors.black.withValues(alpha: 0.05),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(LucideIcons.x, size: 16),

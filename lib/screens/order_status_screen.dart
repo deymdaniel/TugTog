@@ -1,15 +1,8 @@
 import 'dart:async';
-import 'dart:io' show Platform;
-import 'dart:ui';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: deprecated_member_use
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
-import 'package:tugtog/theme/app_theme.dart';
-import 'package:tugtog/widgets/bouncing_button.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:tugtog/widgets/dispute_bottom_sheet.dart';
 import 'package:tugtog/widgets/order_status/order_summary_panel.dart';
 import 'package:tugtog/widgets/order_status/phase_pending_payment.dart';
 import 'package:tugtog/widgets/order_status/phase_paid_escrow.dart';
@@ -17,7 +10,6 @@ import 'package:tugtog/widgets/order_status/phase_shipped.dart';
 import 'package:tugtog/widgets/order_status/phase_delivered.dart';
 import 'package:tugtog/widgets/order_status/phase_terminal.dart';
 import 'package:tugtog/widgets/order_status/status_stepper.dart';
-import 'main_navigation_screen.dart';
 
 class OrderStatusScreen extends StatefulWidget {
   final String orderId;
@@ -30,9 +22,6 @@ class OrderStatusScreen extends StatefulWidget {
 
 class _OrderStatusScreenState extends State<OrderStatusScreen> {
   late final Stream<List<Map<String, dynamic>>> _orderStream;
-  bool _isDispatching = false;
-  bool _isCompleting = false;
-  bool _isCancelling = false;
   Timer? _timer;
 
   @override
@@ -43,7 +32,7 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
         .from('orders')
         .stream(primaryKey: ['id'])
         .eq('id', widget.orderId);
-        
+
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -55,16 +44,34 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
     super.dispose();
   }
 
-  Widget _buildStatusContent(String status, Map<String, dynamic> order, bool isDark, BuildContext context) {
-    final double price = (order['total_price_cents'] as int) / 100;
-    final isBuyer = order['buyer_id'] == SupabaseService.instance.client.auth.currentUser?.id;
-    final isSeller = order['seller_id'] == SupabaseService.instance.client.auth.currentUser?.id;
-    
+  Widget _buildStatusContent(
+    String status,
+    Map<String, dynamic> order,
+    bool isDark,
+    BuildContext context,
+  ) {
+    final isBuyer =
+        order['buyer_id'] ==
+        SupabaseService.instance.client.auth.currentUser?.id;
+    final isSeller =
+        order['seller_id'] ==
+        SupabaseService.instance.client.auth.currentUser?.id;
+
     switch (status) {
       case 'pending_payment':
-        return PhasePendingPayment(order: order, isDark: isDark, isBuyer: isBuyer, isSeller: isSeller);
+        return PhasePendingPayment(
+          order: order,
+          isDark: isDark,
+          isBuyer: isBuyer,
+          isSeller: isSeller,
+        );
       case 'paid_escrow':
-        return PhasePaidEscrow(order: order, isDark: isDark, isBuyer: isBuyer, isSeller: isSeller);
+        return PhasePaidEscrow(
+          order: order,
+          isDark: isDark,
+          isBuyer: isBuyer,
+          isSeller: isSeller,
+        );
       case 'shipped':
         return PhaseShipped(order: order, isDark: isDark);
       case 'delivered':
@@ -88,7 +95,11 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
       appBar: AppBar(
         title: const Text(
           'ORDER TRACKER',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: 1.0),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            letterSpacing: 1.0,
+          ),
         ),
         centerTitle: true,
       ),

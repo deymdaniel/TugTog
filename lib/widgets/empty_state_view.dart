@@ -1,5 +1,6 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 
@@ -34,7 +35,9 @@ class EmptyStateView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.05),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -66,11 +69,19 @@ class EmptyStateView extends StatelessWidget {
                 children: [
                   BouncingButton(
                     onPressed: onButtonPressed,
-                    backgroundColor: isDark ? AppColors.darkPrimary : AppColors.primary,
+                    backgroundColor: isDark
+                        ? AppColors.darkPrimary
+                        : AppColors.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     borderRadius: 30,
-                    child: Text(buttonText!, style: const TextStyle(fontSize: 14)),
+                    child: Text(
+                      buttonText!,
+                      style: const TextStyle(fontSize: 14),
+                    ),
                   ),
                 ],
               ),

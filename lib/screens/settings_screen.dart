@@ -1,5 +1,6 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
 import 'package:tugtog/screens/edit_profile_screen.dart';
 import 'package:tugtog/services/supabase_service.dart';
@@ -21,9 +22,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SETTINGS'),
-      ),
+      appBar: AppBar(title: const Text('SETTINGS')),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
@@ -35,8 +34,10 @@ class SettingsScreen extends StatelessWidget {
                 icon: LucideIcons.user,
                 title: 'Edit Profile',
                 onTap: () async {
-                  final result = await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                  final result = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => const EditProfileScreen(),
+                    ),
                   );
                   if (result == true && context.mounted) {
                     Navigator.of(context).pop(true);
@@ -58,7 +59,9 @@ class SettingsScreen extends StatelessWidget {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Subscription management is unavailable in mockup mode.'),
+                          content: Text(
+                            'Subscription management is unavailable in mockup mode.',
+                          ),
                         ),
                       );
                     }
@@ -103,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
                 icon: LucideIcons.info,
                 title: 'Discogs Data Attribution',
                 onTap: () {
-                  showDialog(
+                  showDialog<void>(
                     context: context,
                     builder: (context) => AlertDialog(
                       title: const Text('DISCOGS LEGAL NOTICE'),
@@ -131,7 +134,13 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Icon(LucideIcons.logOut, color: Colors.white, size: 18),
                 SizedBox(width: 8),
-                Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                Text(
+                  'LOG OUT',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ],
             ),
           ),
@@ -148,7 +157,7 @@ class SettingsScreen extends StatelessWidget {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -171,9 +180,7 @@ class SettingsScreen extends StatelessWidget {
             side: BorderSide(color: isDark ? Colors.white10 : Colors.black12),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: children,
-          ),
+          child: Column(children: children),
         ),
       ],
     );
@@ -186,7 +193,10 @@ class SettingsScreen extends StatelessWidget {
   }) {
     return ListTile(
       leading: Icon(icon, size: 20),
-      title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
       trailing: const Icon(LucideIcons.chevronRight, size: 16),
       onTap: onTap,
     );

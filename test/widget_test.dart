@@ -31,15 +31,20 @@ void main() {
     );
   });
 
-  testWidgets('App starts with MainNavigationScreen and displays discover title', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'App starts with MainNavigationScreen and displays discover title',
+    (WidgetTester tester) async {
+      // Build our app and trigger a frame.
+      await tester.pumpWidget(const MyApp());
 
-    // Verify that the discover header is present.
-    expect(find.text('Browse'), findsOneWidget);
-  });
+      // Verify that the discover header is present.
+      expect(find.text('Browse'), findsOneWidget);
+    },
+  );
 
-  testWidgets('MainNavigationScreen switches tabs instantly on tap', (WidgetTester tester) async {
+  testWidgets('MainNavigationScreen switches tabs instantly on tap', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 

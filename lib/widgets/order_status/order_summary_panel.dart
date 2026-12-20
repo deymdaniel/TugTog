@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:tugtog/services/supabase_service.dart';
@@ -16,13 +17,16 @@ class OrderSummaryPanel extends StatelessWidget {
     final res = await SupabaseService.instance.client
         .from('listings')
         .select('*')
-        .eq('order_id', order['id']);
+        .eq('order_id', order['id'] as Object);
     return List<Map<String, dynamic>>.from(res);
   }
 
   @override
   Widget build(BuildContext context) {
-    final subtotalCents = (order['total_price_cents'] as int) - (order['shipping_fee_cents'] as int) - (order['platform_fee_cents'] as int);
+    final subtotalCents =
+        (order['total_price_cents'] as int) -
+        (order['shipping_fee_cents'] as int) -
+        (order['platform_fee_cents'] as int);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,14 +54,17 @@ class OrderSummaryPanel extends StatelessWidget {
 
             final listings = snapshot.data!;
             if (listings.isEmpty) {
-              return const Text('No items found.', style: TextStyle(color: Colors.grey));
+              return const Text(
+                'No items found.',
+                style: TextStyle(color: Colors.grey),
+              );
             }
 
-              return Column(
-                children: listings.map((listing) {
-                  final images = listing['images'] as List<dynamic>? ?? [];
-                  final coverUrl = images.isNotEmpty ? images[0] : null;
-                  return Padding(
+            return Column(
+              children: listings.map((listing) {
+                final images = listing['images'] as List<dynamic>? ?? [];
+                final coverUrl = images.isNotEmpty ? images[0] : null;
+                return Padding(
                   padding: const EdgeInsets.only(bottom: 12.0),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,8 +79,9 @@ class OrderSummaryPanel extends StatelessWidget {
                               ? DecorationImage(
                                   image: ResizeImage(
                                     CachedNetworkImageProvider(
-                                      coverUrl,
-                                      headers: SupabaseService.instance.authHeaders,
+                                      coverUrl as String,
+                                      headers:
+                                          SupabaseService.instance.authHeaders,
                                     ),
                                     width: 96,
                                     height: 96,
@@ -92,7 +100,7 @@ class OrderSummaryPanel extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              listing['title'] ?? 'Unknown Item',
+                              listing['title'] as String? ?? 'Unknown Item',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
@@ -103,7 +111,7 @@ class OrderSummaryPanel extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              listing['artist'] ?? 'Unknown Artist',
+                              listing['artist'] as String? ?? 'Unknown Artist',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: isDark ? Colors.white70 : Colors.black87,
@@ -138,11 +146,13 @@ class OrderSummaryPanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        _buildDetailRow('Order ID', order['id'], isMonospace: true),
+        _buildDetailRow('Order ID', order['id'] as String, isMonospace: true),
         const SizedBox(height: 12),
         _buildDetailRow(
           'Date Created',
-          DateTime.parse(order['created_at']).toLocal().toString().substring(0, 16),
+          DateTime.parse(
+            order['created_at'] as String,
+          ).toLocal().toString().substring(0, 16),
         ),
         const SizedBox(height: 24),
         Text(
@@ -186,7 +196,11 @@ class OrderSummaryPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isMonospace = false}) {
+  Widget _buildDetailRow(
+    String label,
+    String value, {
+    bool isMonospace = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

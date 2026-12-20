@@ -26,22 +26,31 @@ void main() {
     );
   });
 
-  testWidgets('MaterialApp resolves /order-status route correctly', (WidgetTester tester) async {
+  testWidgets('MaterialApp resolves /order-status route correctly', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 
     // Trigger navigation using the navigatorKey
-    navigatorKey.currentState?.pushNamed('/order-status', arguments: 'test-order-id-123');
+    navigatorKey.currentState?.pushNamed(
+      '/order-status',
+      arguments: 'test-order-id-123',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
     // Verify OrderStatusScreen is pushed with the correct order ID
     expect(find.byType(OrderStatusScreen), findsOneWidget);
-    final statusScreen = tester.widget<OrderStatusScreen>(find.byType(OrderStatusScreen));
+    final statusScreen = tester.widget<OrderStatusScreen>(
+      find.byType(OrderStatusScreen),
+    );
     expect(statusScreen.orderId, 'test-order-id-123');
   });
 
-  testWidgets('MaterialApp resolves /likes route correctly', (WidgetTester tester) async {
+  testWidgets('MaterialApp resolves /likes route correctly', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
 

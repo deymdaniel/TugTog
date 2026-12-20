@@ -1,11 +1,12 @@
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:tugtog/utils/app_logger.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:tugtog/screens/item_details_screen.dart';
-import 'package:tugtog/widgets/bouncing_button.dart';
 import 'package:tugtog/widgets/interactive_card.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -27,7 +28,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     super.initState();
     _fetchNotifications();
     _scrollController.addListener(() {
-      if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 && !_isLoadingMore && _hasMore) {
+      if (_scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 200 &&
+          !_isLoadingMore &&
+          _hasMore) {
         _loadMoreNotifications();
       }
     });
@@ -53,7 +57,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
           .limit(20);
-      
+
       if (mounted) {
         setState(() {
           _notifications = List<Map<String, dynamic>>.from(response);
@@ -63,15 +67,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
 
       // Mark all as read
-      final unreadIds = _notifications.where((n) => !(n['is_read'] as bool? ?? false)).map((n) => n['id']).toList();
+      final unreadIds = _notifications
+          .where((n) => !(n['is_read'] as bool? ?? false))
+          .map((n) => n['id'])
+          .toList();
       if (unreadIds.isNotEmpty) {
         await SupabaseService.instance.client
             .from('in_app_notifications')
             .update({'is_read': true})
             .inFilter('id', unreadIds);
       }
-    } catch (e) {
-      debugPrint('Error fetching notifications: $e');
+    } catch (e, st) {
+      AppLogger.error('Error fetching notifications', error: e, stackTrace: st);
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -88,7 +95,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .from('in_app_notifications')
           .select()
           .eq('user_id', user.id)
-          .lt('created_at', lastNotification['created_at'])
+          .lt('created_at', lastNotification['created_at'] as Object)
           .order('created_at', ascending: false)
           .limit(20);
 
@@ -99,8 +106,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           _isLoadingMore = false;
         });
       }
-    } catch (e) {
-      debugPrint('Error loading more notifications: $e');
+    } catch (e, st) {
+      AppLogger.error(
+        'Error loading more notifications',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) setState(() => _isLoadingMore = false);
     }
   }
@@ -108,7 +119,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _clearAllNotifications() async {
     final user = SupabaseService.instance.client.auth.currentUser;
     if (user == null) return;
-    
+
     setState(() {
       _notifications.clear();
       _hasMore = false;
@@ -119,8 +130,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .from('in_app_notifications')
           .delete()
           .eq('user_id', user.id);
-    } catch (e) {
-      debugPrint('Error clearing notifications: $e');
+    } catch (e, st) {
+      AppLogger.error('Error clearing notifications', error: e, stackTrace: st);
     }
   }
 
@@ -132,7 +143,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : AppColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -145,8 +158,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             TextButton(
               onPressed: _clearAllNotifications,
               child: Text(
-                'Clear All', 
-                style: TextStyle(color: isDark ? AppColors.darkPrimary : AppColors.primary, fontWeight: FontWeight.bold)
+                'Clear All',
+                style: TextStyle(
+                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
         ],
@@ -154,26 +170,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _notifications.isEmpty
-              ? _buildEmptyState(isDark)
-              : RefreshIndicator(
-                  onRefresh: _fetchNotifications,
-                  child: ListView.separated(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: _notifications.length + (_isLoadingMore ? 1 : 0),
-                    separatorBuilder: (context, index) => const SizedBox(height: 0),
-                    itemBuilder: (context, index) {
-                      if (index == _notifications.length) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: Center(child: CircularProgressIndicator()),
-                        );
-                      }
-                      final n = _notifications[index];
-                      return _buildNotificationCard(n, isDark);
-                    },
-                  ),
-                ),
+          ? _buildEmptyState(isDark)
+          : RefreshIndicator(
+              onRefresh: _fetchNotifications,
+              child: ListView.separated(
+                controller: _scrollController,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: _notifications.length + (_isLoadingMore ? 1 : 0),
+                separatorBuilder: (context, index) => const SizedBox(height: 0),
+                itemBuilder: (context, index) {
+                  if (index == _notifications.length) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final n = _notifications[index];
+                  return _buildNotificationCard(n, isDark);
+                },
+              ),
+            ),
     );
   }
 
@@ -189,11 +205,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : Colors.black.withValues(alpha: 0.05),
                   shape: BoxShape.circle,
-                  border: Border.all(color: isDark ? Colors.white24 : Colors.black12, width: 0.5),
+                  border: Border.all(
+                    color: isDark ? Colors.white24 : Colors.black12,
+                    width: 0.5,
+                  ),
                 ),
-                child: Icon(LucideIcons.bellOff, size: 48, color: isDark ? Colors.white38 : Colors.black38),
+                child: Icon(
+                  LucideIcons.bellOff,
+                  size: 48,
+                  color: isDark ? Colors.white38 : Colors.black38,
+                ),
               ),
             ),
           ),
@@ -212,10 +237,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget _buildMessageWithBold(String message, TextStyle baseStyle) {
     if (!message.contains('**')) {
-      return Text(
-        message,
-        style: baseStyle,
-      );
+      return Text(message, style: baseStyle);
     }
 
     final parts = message.split('**');
@@ -223,33 +245,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     for (var i = 0; i < parts.length; i++) {
       if (i % 2 == 1) {
         // Bold part
-        children.add(TextSpan(
-          text: parts[i],
-          style: baseStyle.copyWith(fontWeight: FontWeight.w800),
-        ));
+        children.add(
+          TextSpan(
+            text: parts[i],
+            style: baseStyle.copyWith(fontWeight: FontWeight.w800),
+          ),
+        );
       } else {
         // Normal part
-        children.add(TextSpan(
-          text: parts[i],
-        ));
+        children.add(TextSpan(text: parts[i]));
       }
     }
 
     return RichText(
-      text: TextSpan(
-        style: baseStyle,
-        children: children,
-      ),
+      text: TextSpan(style: baseStyle, children: children),
     );
   }
 
   Widget _buildNotificationCard(Map<String, dynamic> n, bool isDark) {
     final isRead = n['is_read'] as bool? ?? false;
     final actionUrl = n['action_url'] as String? ?? '';
-    
+
     IconData icon = LucideIcons.bellRing;
     Color iconColor = isDark ? AppColors.darkPrimary : AppColors.primary;
-    
+
     if (actionUrl.startsWith('/listing/')) {
       icon = LucideIcons.shoppingBag;
       iconColor = const Color(0xFFF59E0B); // Amber
@@ -272,104 +291,133 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           await SupabaseService.instance.client
               .from('in_app_notifications')
               .delete()
-              .eq('id', n['id']);
-        } catch (e) {
-          debugPrint('Error dismissing notification: $e');
+              .eq('id', n['id'] as Object);
+        } catch (e, st) {
+          AppLogger.error(
+            'Error dismissing notification',
+            error: e,
+            stackTrace: st,
+          );
         }
       },
       child: InteractiveCard(
         scaleDownTo: 0.98,
         onTap: () async {
-        if (actionUrl.startsWith('/listing/')) {
-          final refId = actionUrl.split('/').last;
-          try {
-            final listingData = await SupabaseService.instance.client
-                .from('listings')
-                .select('*, profiles:seller_id(username, avatar_url)')
-                .eq('id', refId)
-                .single();
-                
-            if (mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => ItemDetailsScreen(listing: listingData, heroTag: 'notif_$refId')),
-              );
-            }
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Item no longer available')));
+          if (actionUrl.startsWith('/listing/')) {
+            final refId = actionUrl.split('/').last;
+            try {
+              final listingData = await SupabaseService.instance.client
+                  .from('listings')
+                  .select('*, profiles:seller_id(username, avatar_url)')
+                  .eq('id', refId)
+                  .single();
+
+              if (mounted) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (context) => ItemDetailsScreen(
+                      listing: listingData,
+                      heroTag: 'notif_$refId',
+                    ),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Item no longer available')),
+                );
+              }
             }
           }
-        }
-      },
-      child: Container(
-        color: Colors.transparent, // Cardless layout
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Icon Badge
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: !isRead ? iconColor.withOpacity(0.15) : (isDark ? Colors.white10 : Colors.black.withOpacity(0.05)),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: !isRead ? iconColor : (isDark ? Colors.white54 : Colors.black54), size: 20),
-            ),
-            const SizedBox(width: 16),
-            // Text Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          n['title'] ?? 'Notification', 
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontWeight: !isRead ? FontWeight.w800 : FontWeight.w700,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  _buildMessageWithBold(
-                    n['message'] ?? '',
-                    TextStyle(
-                      color: isDark ? Colors.white70 : Colors.black87,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    timeago.format(DateTime.parse(n['created_at']).toLocal()),
-                    style: TextStyle(
-                      fontSize: 10, 
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white54 : Colors.black54,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (!isRead) ...[
-              const SizedBox(width: 12),
+        },
+        child: Container(
+          color: Colors.transparent, // Cardless layout
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Icon Badge
               Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(color: iconColor, shape: BoxShape.circle),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: !isRead
+                      ? iconColor.withValues(alpha: 0.15)
+                      : (isDark
+                            ? Colors.white10
+                            : Colors.black.withValues(alpha: 0.05)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  icon,
+                  color: !isRead
+                      ? iconColor
+                      : (isDark ? Colors.white54 : Colors.black54),
+                  size: 20,
+                ),
               ),
+              const SizedBox(width: 16),
+              // Text Content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            n['title'] as String? ?? 'Notification',
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(
+                                  fontWeight: !isRead
+                                      ? FontWeight.w800
+                                      : FontWeight.w700,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    _buildMessageWithBold(
+                      n['message'] as String? ?? '',
+                      TextStyle(
+                        color: isDark ? Colors.white70 : Colors.black87,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      timeago.format(
+                        DateTime.parse(n['created_at'] as String).toLocal(),
+                      ),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white54 : Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isRead) ...[
+                const SizedBox(width: 12),
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: iconColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
-    ),
     );
   }
 }

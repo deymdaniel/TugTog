@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -28,14 +29,19 @@ class ListingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isSold = listing['is_sold'] as bool? ?? false;
-    
+
     final String? lockedUntilStr = listing['locked_until'] as String?;
-    final bool isReserved = !isSold && lockedUntilStr != null && DateTime.parse(lockedUntilStr).toLocal().isAfter(DateTime.now());
-    
+    final bool isReserved =
+        !isSold &&
+        lockedUntilStr != null &&
+        DateTime.parse(lockedUntilStr).toLocal().isAfter(DateTime.now());
+
     final double price = (listing['price_cents'] as int) / 100;
     final imageList = listing['image_urls'] as List?;
     String? rawCoverUrl;
-    if (imageList != null && imageList.isNotEmpty && imageList.first.toString().trim().isNotEmpty) {
+    if (imageList != null &&
+        imageList.isNotEmpty &&
+        imageList.first.toString().trim().isNotEmpty) {
       rawCoverUrl = imageList.first.toString();
     } else {
       rawCoverUrl = listing['cover_art_url'] as String?;
@@ -43,20 +49,23 @@ class ListingCard extends StatelessWidget {
     final coverUrl = (rawCoverUrl != null && rawCoverUrl.trim().isNotEmpty)
         ? SupabaseService.instance.getImageUrl(rawCoverUrl)
         : null;
-        
+
     final title = listing['title'] as String? ?? '';
     final artist = listing['artist'] as String? ?? '';
     final mediaType = listing['media_type'] as String? ?? 'CD';
-    
+
     String grade = listing['condition_grade'] as String? ?? 'VG+';
     if (grade.contains('(') && grade.contains(')')) {
       grade = grade.split('(').last.replaceAll(')', '').trim();
     }
-    
+
     final profiles = listing['profiles'] as Map?;
-    final sellerName = profiles != null ? (profiles['username'] as String? ?? 'seller') : 'seller';
-    
-    final Map<String, String> imageHeaders = SupabaseService.instance.authHeaders;
+    final sellerName = profiles != null
+        ? (profiles['username'] as String? ?? 'seller')
+        : 'seller';
+
+    final Map<String, String> imageHeaders =
+        SupabaseService.instance.authHeaders;
 
     return InteractiveCard(
       onTap: onTap,
@@ -88,14 +97,18 @@ class ListingCard extends StatelessWidget {
                               memCacheWidth: 350,
                               memCacheHeight: 350,
                               placeholder: (context, url) => Container(
-                                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                                color: isDark
+                                    ? Colors.white10
+                                    : Colors.black.withValues(alpha: 0.04),
                                 child: Center(
                                   child: SizedBox(
                                     width: 24,
                                     height: 24,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: isDark ? Colors.white24 : Colors.black12,
+                                      color: isDark
+                                          ? Colors.white24
+                                          : Colors.black12,
                                     ),
                                   ),
                                 ),
@@ -103,10 +116,14 @@ class ListingCard extends StatelessWidget {
                             ),
                           )
                         : Container(
-                            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04),
+                            color: isDark
+                                ? Colors.white10
+                                : Colors.black.withValues(alpha: 0.04),
                             alignment: Alignment.center,
                             child: SvgPicture.asset(
-                              mediaType == 'Vinyl' ? 'assets/svg/vinyl.svg' : 'assets/svg/cd.svg',
+                              mediaType == 'Vinyl'
+                                  ? 'assets/svg/vinyl.svg'
+                                  : 'assets/svg/cd.svg',
                               width: 48,
                               height: 48,
                               colorFilter: ColorFilter.mode(
@@ -115,13 +132,16 @@ class ListingCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                    
+
                     if (isSold)
                       Container(
                         color: Colors.black.withValues(alpha: 0.5),
                         child: Center(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.redAccent.withValues(alpha: 0.95),
                               borderRadius: BorderRadius.circular(8),
@@ -143,11 +163,17 @@ class ListingCard extends StatelessWidget {
                         color: Colors.black.withValues(alpha: 0.3),
                         child: Center(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white24, width: 0.5),
+                              border: Border.all(
+                                color: Colors.white24,
+                                width: 0.5,
+                              ),
                             ),
                             child: const Text(
                               'RESERVED',
@@ -161,7 +187,7 @@ class ListingCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    
+
                     Positioned(
                       top: 8,
                       right: 8,
@@ -169,27 +195,41 @@ class ListingCard extends StatelessWidget {
                         scaleDownTo: 0.85,
                         onTap: isSold ? () {} : onFavoriteTap,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white24, width: 0.5),
+                            border: Border.all(
+                              color: Colors.white24,
+                              width: 0.5,
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                isFavorited ? Icons.favorite : Icons.favorite_border,
-                                color: isFavorited ? Colors.redAccent : Colors.white,
+                                isFavorited
+                                    ? Icons.favorite
+                                    : Icons.favorite_border,
+                                color: isFavorited
+                                    ? Colors.redAccent
+                                    : Colors.white,
                                 size: 14,
                               ),
                               if (favoriteCount > 0) ...[
                                 const SizedBox(width: 4),
                                 Text(
                                   '$favoriteCount',
-                                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ]
+                              ],
                             ],
                           ),
                         ),
@@ -203,7 +243,7 @@ class ListingCard extends StatelessWidget {
                   ],
                 ),
               ),
-              
+
               Padding(
                 padding: const EdgeInsets.all(10.0),
                 child: Column(
@@ -216,13 +256,21 @@ class ListingCard extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
                         ),
                         Text(
                           artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -232,11 +280,13 @@ class ListingCard extends StatelessWidget {
                         _buildMicroBadge(grade, isDark, primary: true),
                         const SizedBox(width: 6),
                         Text(
-                          _formatListingAge(listing['created_at']),
+                          _formatListingAge(listing['created_at'] as String?),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -250,7 +300,9 @@ class ListingCard extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 14,
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            color: isDark
+                                ? AppColors.darkPrimary
+                                : AppColors.primary,
                           ),
                         ),
                         Expanded(
@@ -259,7 +311,12 @@ class ListingCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
-                            style: TextStyle(fontSize: 9, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                            style: TextStyle(
+                              fontSize: 9,
+                              color: isDark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600,
+                            ),
                           ),
                         ),
                       ],
@@ -274,16 +331,28 @@ class ListingCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMicroBadge(String text, bool isDark, {bool primary = false, Color? color, bool solid = false}) {
-    Color bgColor = primary 
-      ? (isDark ? AppColors.darkPrimary.withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.1))
-      : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05));
-    Color textColor = color ?? (primary 
-      ? (isDark ? AppColors.darkPrimary : AppColors.primary)
-      : (isDark ? Colors.grey.shade300 : Colors.grey.shade800));
+  Widget _buildMicroBadge(
+    String text,
+    bool isDark, {
+    bool primary = false,
+    Color? color,
+    bool solid = false,
+  }) {
+    Color bgColor = primary
+        ? (isDark
+              ? AppColors.darkPrimary.withValues(alpha: 0.15)
+              : AppColors.primary.withValues(alpha: 0.1))
+        : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05));
+    Color textColor =
+        color ??
+        (primary
+            ? (isDark ? AppColors.darkPrimary : AppColors.primary)
+            : (isDark ? Colors.grey.shade300 : Colors.grey.shade800));
 
     if (solid) {
-      bgColor = isDark ? Colors.black.withValues(alpha: 0.7) : Colors.black.withValues(alpha: 0.85);
+      bgColor = isDark
+          ? Colors.black.withValues(alpha: 0.7)
+          : Colors.black.withValues(alpha: 0.85);
       textColor = Colors.white;
     }
 
@@ -292,11 +361,17 @@ class ListingCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(8),
-        border: (primary && !solid) ? Border.all(color: textColor.withValues(alpha: 0.5), width: 0.5) : null,
+        border: (primary && !solid)
+            ? Border.all(color: textColor.withValues(alpha: 0.5), width: 0.5)
+            : null,
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: textColor),
+        style: TextStyle(
+          fontSize: 8,
+          fontWeight: FontWeight.bold,
+          color: textColor,
+        ),
       ),
     );
   }
@@ -344,19 +419,29 @@ class ListingSkeletonCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Container(
-              color: Colors.white,
-            ),
-          ),
+          Expanded(child: Container(color: Colors.white)),
           Padding(
             padding: const EdgeInsets.all(10.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(height: 16, width: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8))),
+                Container(
+                  height: 16,
+                  width: 120,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
                 const SizedBox(height: 6),
-                Container(height: 12, width: 80, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  height: 12,
+                  width: 80,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
               ],
             ),
           ),

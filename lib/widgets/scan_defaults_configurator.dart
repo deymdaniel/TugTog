@@ -1,10 +1,11 @@
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/models/scan_defaults.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ScanDefaultsConfigurator extends StatefulWidget {
   final ScanDefaults? initialDefaults;
@@ -34,22 +35,24 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
     'Very Good (VG)',
     'Good (G)',
     'Fair (F)',
-    'Poor (P)'
+    'Poor (P)',
   ];
 
   @override
   void initState() {
     super.initState();
-    _priceController =
-        TextEditingController(text: widget.initialDefaults?.price ?? '');
-    _notesController =
-        TextEditingController(text: widget.initialDefaults?.notes ?? '');
+    _priceController = TextEditingController(
+      text: widget.initialDefaults?.price ?? '',
+    );
+    _notesController = TextEditingController(
+      text: widget.initialDefaults?.notes ?? '',
+    );
     _conditionGrade = widget.initialDefaults?.condition;
     _gradingMethod = widget.initialDefaults?.gradingMethod;
     _takePhotoAfterScan = widget.initialDefaults?.takePhotoAfterScan ?? false;
     _groupDuplicates = widget.initialDefaults?.groupDuplicates ?? true;
-    _tags = widget.initialDefaults?.tags != null 
-        ? List.from(widget.initialDefaults!.tags!) 
+    _tags = widget.initialDefaults?.tags != null
+        ? List.from(widget.initialDefaults!.tags!)
         : [];
     _tagsController = TextEditingController(text: '\u200B');
     _tagsFocusNode = FocusNode();
@@ -83,10 +86,14 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
           _tags.removeLast();
         });
         _tagsController.text = '\u200B$lastTag';
-        _tagsController.selection = TextSelection.fromPosition(TextPosition(offset: _tagsController.text.length));
+        _tagsController.selection = TextSelection.fromPosition(
+          TextPosition(offset: _tagsController.text.length),
+        );
       } else {
         _tagsController.text = '\u200B';
-        _tagsController.selection = TextSelection.fromPosition(const TextPosition(offset: 1));
+        _tagsController.selection = TextSelection.fromPosition(
+          const TextPosition(offset: 1),
+        );
       }
       return;
     }
@@ -101,7 +108,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
         }
       }
       _tagsController.text = '\u200B';
-      _tagsController.selection = TextSelection.fromPosition(const TextPosition(offset: 1));
+      _tagsController.selection = TextSelection.fromPosition(
+        const TextPosition(offset: 1),
+      );
     }
   }
 
@@ -223,8 +232,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       Expanded(
                         child: TextFormField(
                           controller: _priceController,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -252,7 +262,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
                               borderSide: BorderSide(
-                                color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                                color: isDark
+                                    ? AppColors.darkPrimary
+                                    : AppColors.primary,
                                 width: 1.5,
                               ),
                             ),
@@ -279,30 +291,38 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                           InkWell(
                             onTap: () {
                               HapticFeedback.selectionClick();
-                              setState(() => _groupDuplicates = !_groupDuplicates);
+                              setState(
+                                () => _groupDuplicates = !_groupDuplicates,
+                              );
                             },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
                               height: 48,
                               width: 56,
                               decoration: BoxDecoration(
-                                color: _groupDuplicates 
-                                  ? AppColors.primary
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.05)
-                                      : Colors.black.withValues(alpha: 0.03)),
+                                color: _groupDuplicates
+                                    ? AppColors.primary
+                                    : (isDark
+                                          ? Colors.white.withValues(alpha: 0.05)
+                                          : Colors.black.withValues(
+                                              alpha: 0.03,
+                                            )),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: _groupDuplicates
-                                    ? AppColors.primary
-                                    : (isDark ? Colors.white10 : Colors.black12),
+                                      ? AppColors.primary
+                                      : (isDark
+                                            ? Colors.white10
+                                            : Colors.black12),
                                 ),
                               ),
                               child: Icon(
                                 LucideIcons.copy,
-                                color: _groupDuplicates 
-                                  ? Colors.white 
-                                  : (isDark ? Colors.white54 : Colors.black54),
+                                color: _groupDuplicates
+                                    ? Colors.white
+                                    : (isDark
+                                          ? Colors.white54
+                                          : Colors.black54),
                                 size: 20,
                               ),
                             ),
@@ -325,30 +345,39 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                           InkWell(
                             onTap: () {
                               HapticFeedback.selectionClick();
-                              setState(() => _takePhotoAfterScan = !_takePhotoAfterScan);
+                              setState(
+                                () =>
+                                    _takePhotoAfterScan = !_takePhotoAfterScan,
+                              );
                             },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
                               height: 48,
                               width: 56,
                               decoration: BoxDecoration(
-                                color: _takePhotoAfterScan 
-                                  ? AppColors.primary
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.05)
-                                      : Colors.black.withValues(alpha: 0.03)),
+                                color: _takePhotoAfterScan
+                                    ? AppColors.primary
+                                    : (isDark
+                                          ? Colors.white.withValues(alpha: 0.05)
+                                          : Colors.black.withValues(
+                                              alpha: 0.03,
+                                            )),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: _takePhotoAfterScan
-                                    ? AppColors.primary
-                                    : (isDark ? Colors.white10 : Colors.black12),
+                                      ? AppColors.primary
+                                      : (isDark
+                                            ? Colors.white10
+                                            : Colors.black12),
                                 ),
                               ),
                               child: Icon(
                                 LucideIcons.camera,
-                                color: _takePhotoAfterScan 
-                                  ? Colors.white 
-                                  : (isDark ? Colors.white54 : Colors.black54),
+                                color: _takePhotoAfterScan
+                                    ? Colors.white
+                                    : (isDark
+                                          ? Colors.white54
+                                          : Colors.black54),
                                 size: 20,
                               ),
                             ),
@@ -394,13 +423,17 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                 color: isSelected
                                     ? AppColors.primary
                                     : (isDark
-                                        ? Colors.white.withValues(alpha: 0.05)
-                                        : Colors.black.withValues(alpha: 0.03)),
+                                          ? Colors.white.withValues(alpha: 0.05)
+                                          : Colors.black.withValues(
+                                              alpha: 0.03,
+                                            )),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: isSelected
                                       ? AppColors.primary
-                                      : (isDark ? Colors.white10 : Colors.black12),
+                                      : (isDark
+                                            ? Colors.white10
+                                            : Colors.black12),
                                 ),
                               ),
                               child: Text(
@@ -408,9 +441,12 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                 style: TextStyle(
                                   color: isSelected
                                       ? Colors.white
-                                      : (isDark ? Colors.white70 : Colors.black87),
-                                  fontWeight:
-                                      isSelected ? FontWeight.bold : FontWeight.w500,
+                                      : (isDark
+                                            ? Colors.white70
+                                            : Colors.black87),
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
                                   fontSize: 13,
                                 ),
                               ),
@@ -433,8 +469,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                   ),
                   const SizedBox(height: 8),
                   Row(
-                    children: ['Play-Tested', 'Visual Grade Only']
-                        .map((method) {
+                    children: ['Play-Tested', 'Visual Grade Only'].map((
+                      method,
+                    ) {
                       final isSelected = _gradingMethod == method;
                       return Expanded(
                         child: Padding(
@@ -454,13 +491,17 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                 color: isSelected
                                     ? AppColors.accent
                                     : (isDark
-                                        ? Colors.white.withValues(alpha: 0.05)
-                                        : Colors.black.withValues(alpha: 0.03)),
+                                          ? Colors.white.withValues(alpha: 0.05)
+                                          : Colors.black.withValues(
+                                              alpha: 0.03,
+                                            )),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: isSelected
                                       ? AppColors.accent
-                                      : (isDark ? Colors.white10 : Colors.black12),
+                                      : (isDark
+                                            ? Colors.white10
+                                            : Colors.black12),
                                 ),
                               ),
                               child: Text(
@@ -469,8 +510,8 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                   color: isSelected
                                       ? Colors.white
                                       : (isDark
-                                          ? Colors.white70
-                                          : Colors.black87),
+                                            ? Colors.white70
+                                            : Colors.black87),
                                   fontWeight: isSelected
                                       ? FontWeight.bold
                                       : FontWeight.w500,
@@ -487,10 +528,13 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
 
                   // Tags
                   GestureDetector(
-                    onTap: () => FocusScope.of(context).requestFocus(_tagsFocusNode),
+                    onTap: () =>
+                        FocusScope.of(context).requestFocus(_tagsFocusNode),
                     child: InputDecorator(
                       isFocused: _tagsFocusNode.hasFocus,
-                      isEmpty: _tags.isEmpty && _tagsController.text.replaceAll('\u200B', '').isEmpty,
+                      isEmpty:
+                          _tags.isEmpty &&
+                          _tagsController.text.replaceAll('\u200B', '').isEmpty,
                       decoration: InputDecoration(
                         labelText: 'TAGS',
                         labelStyle: TextStyle(
@@ -513,7 +557,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide(
-                            color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                            color: isDark
+                                ? AppColors.darkPrimary
+                                : AppColors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -526,18 +572,30 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                         children: [
                           ..._tags.map((tag) {
                             return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.25),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.25,
+                                ),
                                 borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: AppColors.primary, width: 1.5),
+                                border: Border.all(
+                                  color: AppColors.primary,
+                                  width: 1.5,
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   GestureDetector(
                                     onTap: () => _removeTag(tag),
-                                    child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                    child: const Icon(
+                                      Icons.close,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
@@ -561,7 +619,11 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                   return Stack(
                                     alignment: Alignment.centerLeft,
                                     children: [
-                                      if (value.text.replaceAll('\u200B', '').isEmpty && (_tagsFocusNode.hasFocus || _tags.isNotEmpty))
+                                      if (value.text
+                                              .replaceAll('\u200B', '')
+                                              .isEmpty &&
+                                          (_tagsFocusNode.hasFocus ||
+                                              _tags.isNotEmpty))
                                         const Text(
                                           'Type tag (comma to add)...',
                                           style: TextStyle(
@@ -573,7 +635,8 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                         controller: _tagsController,
                                         focusNode: _tagsFocusNode,
                                         onChanged: _onTagChanged,
-                                        onSubmitted: (val) => _onTagChanged('$val,'),
+                                        onSubmitted: (val) =>
+                                            _onTagChanged('$val,'),
                                         decoration: const InputDecoration(
                                           border: InputBorder.none,
                                           enabledBorder: InputBorder.none,
@@ -637,7 +700,9 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide(
-                          color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                          color: isDark
+                              ? AppColors.darkPrimary
+                              : AppColors.primary,
                           width: 1.5,
                         ),
                       ),

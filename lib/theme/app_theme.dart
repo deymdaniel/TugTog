@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 class AppColors {
@@ -11,20 +12,20 @@ class AppColors {
   static const Color surface = Colors.white;
   static const Color foreground = Color(0xFF18181B); // Dark grey text
   static const Color textSecondary = Color(0xFF52525B);
-  static const Color border = Colors.transparent; 
+  static const Color border = Colors.transparent;
   static const Color muted = Color(0xFFE4E4E7);
   static const Color error = Color(0xFFEF4444);
 
   // Dark Theme Colors
-  static const Color darkPrimary = Color(0xFF8B5CF6); 
+  static const Color darkPrimary = Color(0xFF8B5CF6);
   static const Color darkOnPrimary = Colors.white;
   static const Color darkSecondary = Color(0xFFA78BFA);
   static const Color darkAccent = Color(0xFFC4B5FD);
   static const Color darkBackground = Color(0xFF18181B); // Dark grey
-  static const Color darkSurface = Color(0xFF27272A); 
-  static const Color darkForeground = Color(0xFFFAFAFA); 
+  static const Color darkSurface = Color(0xFF27272A);
+  static const Color darkForeground = Color(0xFFFAFAFA);
   static const Color darkTextSecondary = Color(0xFFA1A1AA);
-  static const Color darkBorder = Colors.transparent; 
+  static const Color darkBorder = Colors.transparent;
 }
 
 class AppTheme {
@@ -96,9 +97,15 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        labelStyle: const TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w600),
-        hintStyle: TextStyle(color: AppColors.textSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        labelStyle: const TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(color: AppColors.textSecondary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
         border: _buildInputBorder(AppColors.border),
         enabledBorder: _buildInputBorder(AppColors.border),
         focusedBorder: _buildInputBorder(AppColors.border),
@@ -106,11 +113,31 @@ class AppTheme {
         focusedErrorBorder: _buildInputBorder(AppColors.error),
       ),
       textTheme: const TextTheme(
-        headlineLarge: TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w800, fontSize: 32),
-        headlineMedium: TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w700, fontSize: 24),
-        titleLarge: TextStyle(color: AppColors.foreground, fontWeight: FontWeight.w700, fontSize: 20),
-        bodyLarge: TextStyle(color: AppColors.foreground, fontSize: 16, height: 1.4),
-        bodyMedium: TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.4),
+        headlineLarge: TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w800,
+          fontSize: 32,
+        ),
+        headlineMedium: TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w700,
+          fontSize: 24,
+        ),
+        titleLarge: TextStyle(
+          color: AppColors.foreground,
+          fontWeight: FontWeight.w700,
+          fontSize: 20,
+        ),
+        bodyLarge: TextStyle(
+          color: AppColors.foreground,
+          fontSize: 16,
+          height: 1.4,
+        ),
+        bodyMedium: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+          height: 1.4,
+        ),
       ),
     );
   }
@@ -159,7 +186,10 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.darkForeground,
-          side: const BorderSide(color: AppColors.darkTextSecondary, width: 1.0),
+          side: const BorderSide(
+            color: AppColors.darkTextSecondary,
+            width: 1.0,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(borderRadius),
@@ -169,9 +199,15 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkSurface,
-        labelStyle: const TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w600),
-        hintStyle: TextStyle(color: AppColors.darkTextSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        labelStyle: const TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w600,
+        ),
+        hintStyle: const TextStyle(color: AppColors.darkTextSecondary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 16,
+        ),
         border: _buildInputBorder(AppColors.darkBorder),
         enabledBorder: _buildInputBorder(AppColors.darkBorder),
         focusedBorder: _buildInputBorder(AppColors.darkBorder),
@@ -179,11 +215,31 @@ class AppTheme {
         focusedErrorBorder: _buildInputBorder(AppColors.error),
       ),
       textTheme: const TextTheme(
-        headlineLarge: TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w800, fontSize: 32),
-        headlineMedium: TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w700, fontSize: 24),
-        titleLarge: TextStyle(color: AppColors.darkForeground, fontWeight: FontWeight.w700, fontSize: 20),
-        bodyLarge: TextStyle(color: AppColors.darkForeground, fontSize: 16, height: 1.4),
-        bodyMedium: TextStyle(color: AppColors.darkTextSecondary, fontSize: 14, height: 1.4),
+        headlineLarge: TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w800,
+          fontSize: 32,
+        ),
+        headlineMedium: TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w700,
+          fontSize: 24,
+        ),
+        titleLarge: TextStyle(
+          color: AppColors.darkForeground,
+          fontWeight: FontWeight.w700,
+          fontSize: 20,
+        ),
+        bodyLarge: TextStyle(
+          color: AppColors.darkForeground,
+          fontSize: 16,
+          height: 1.4,
+        ),
+        bodyMedium: TextStyle(
+          color: AppColors.darkTextSecondary,
+          fontSize: 14,
+          height: 1.4,
+        ),
       ),
     );
   }

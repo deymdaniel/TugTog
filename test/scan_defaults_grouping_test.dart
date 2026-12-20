@@ -9,17 +9,23 @@ void main() {
       expect(defaults.isEmpty, isTrue);
     });
 
-    test('ScanDefaults isEmpty returns false when groupDuplicates is set to false', () {
-      final defaults = ScanDefaults(groupDuplicates: false);
-      expect(defaults.groupDuplicates, isFalse);
-      expect(defaults.isEmpty, isFalse);
-    });
+    test(
+      'ScanDefaults isEmpty returns false when groupDuplicates is set to false',
+      () {
+        final defaults = ScanDefaults(groupDuplicates: false);
+        expect(defaults.groupDuplicates, isFalse);
+        expect(defaults.isEmpty, isFalse);
+      },
+    );
 
-    test('ScanDefaults isEmpty returns true when groupDuplicates is set to true', () {
-      final defaults = ScanDefaults(groupDuplicates: true);
-      expect(defaults.groupDuplicates, isTrue);
-      expect(defaults.isEmpty, isTrue);
-    });
+    test(
+      'ScanDefaults isEmpty returns true when groupDuplicates is set to true',
+      () {
+        final defaults = ScanDefaults(groupDuplicates: true);
+        expect(defaults.groupDuplicates, isTrue);
+        expect(defaults.isEmpty, isTrue);
+      },
+    );
 
     test('ScanDefaults copyWith copies groupDuplicates correctly', () {
       final defaults = ScanDefaults(groupDuplicates: true);
@@ -28,11 +34,14 @@ void main() {
       expect(copied.isEmpty, isFalse);
     });
 
-    test('ScanDefaults copyWith preserves existing groupDuplicates if not specified', () {
-      final defaults = ScanDefaults(groupDuplicates: false);
-      final copied = defaults.copyWith(price: '500');
-      expect(copied.groupDuplicates, isFalse);
-      expect(copied.price, '500');
-    });
+    test(
+      'ScanDefaults copyWith preserves existing groupDuplicates if not specified',
+      () {
+        final defaults = ScanDefaults(groupDuplicates: false);
+        final copied = defaults.copyWith(price: '500');
+        expect(copied.groupDuplicates, isFalse);
+        expect(copied.price, '500');
+      },
+    );
   });
 }

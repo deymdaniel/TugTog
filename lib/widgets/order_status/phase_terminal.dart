@@ -1,16 +1,13 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
 
 class PhaseTerminal extends StatelessWidget {
   final Map<String, dynamic> order;
   final bool isDark;
 
-  const PhaseTerminal({
-    super.key,
-    required this.order,
-    required this.isDark,
-  });
+  const PhaseTerminal({super.key, required this.order, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
@@ -18,16 +15,16 @@ class PhaseTerminal extends StatelessWidget {
 
     switch (status) {
       case 'completed':
-        return Column(
+        return const Column(
           children: [
-            const Icon(LucideIcons.checkCircle2, size: 48, color: Color(0xFF10B981)),
-            const SizedBox(height: 24),
-            const Text(
+            Icon(LucideIcons.checkCircle2, size: 48, color: Color(0xFF10B981)),
+            SizedBox(height: 24),
+            Text(
               'Transaction Completed',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
-            const Text(
+            SizedBox(height: 8),
+            Text(
               'Escrow funds released to the seller. Thank you for using TugTog!',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey, fontSize: 13),
@@ -35,16 +32,16 @@ class PhaseTerminal extends StatelessWidget {
           ],
         );
       case 'disputed':
-        return Column(
+        return const Column(
           children: [
-            const Icon(LucideIcons.shieldAlert, size: 48, color: Colors.red),
-            const SizedBox(height: 24),
-            const Text(
+            Icon(LucideIcons.shieldAlert, size: 48, color: Colors.red),
+            SizedBox(height: 24),
+            Text(
               'Order Disputed',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
-            const Text(
+            SizedBox(height: 8),
+            Text(
               'Funds are held in escrow pending mediation. Please check dispute logs.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey, fontSize: 13),
@@ -52,16 +49,16 @@ class PhaseTerminal extends StatelessWidget {
           ],
         );
       case 'refunded':
-        return Column(
+        return const Column(
           children: [
-            const Icon(LucideIcons.refreshCw, size: 48, color: Colors.orange),
-            const SizedBox(height: 24),
-            const Text(
+            Icon(LucideIcons.refreshCw, size: 48, color: Colors.orange),
+            SizedBox(height: 24),
+            Text(
               'Order Refunded',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
-            const Text(
+            SizedBox(height: 8),
+            Text(
               'Funds have been returned to your original payment method.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey, fontSize: 13),
@@ -94,9 +91,19 @@ class PhaseTerminal extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(LucideIcons.arrowLeft, color: isDark ? Colors.white : Colors.black, size: 20),
+                    Icon(
+                      LucideIcons.arrowLeft,
+                      color: isDark ? Colors.white : Colors.black,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
-                    Text('GO BACK', style: TextStyle(color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.bold)),
+                    Text(
+                      'GO BACK',
+                      style: TextStyle(
+                        color: isDark ? Colors.white : Colors.black,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ),

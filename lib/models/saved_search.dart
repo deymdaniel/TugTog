@@ -19,7 +19,7 @@ class SavedSearch {
       userId: json['user_id'] as String,
       searchType: json['search_type'] as String,
       searchQuery: json['search_query'] as String,
-      createdAt: json['created_at'] != null 
+      createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : null,
     );

@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/theme/app_theme.dart';
@@ -51,7 +52,7 @@ class _BouncingButtonState extends State<BouncingButton> {
   Widget build(BuildContext context) {
     final bool isDisabled = widget.onPressed == null;
     final bgColor = widget.backgroundColor ?? AppColors.primary;
-    
+
     return GestureDetector(
       onTapDown: _handleTapDown,
       onTapUp: _handleTapUp,
@@ -71,11 +72,13 @@ class _BouncingButtonState extends State<BouncingButton> {
               border: widget.border,
               borderRadius: BorderRadius.circular(widget.borderRadius),
               boxShadow: [
-                if (!isDisabled && bgColor.opacity == 1.0)
+                if (!isDisabled && bgColor.a == 1.0)
                   BoxShadow(
                     color: bgColor.withValues(alpha: 0.3),
                     blurRadius: _isPressed ? 4 : 12,
-                    offset: _isPressed ? const Offset(0, 2) : const Offset(0, 6),
+                    offset: _isPressed
+                        ? const Offset(0, 2)
+                        : const Offset(0, 6),
                   ),
               ],
             ),

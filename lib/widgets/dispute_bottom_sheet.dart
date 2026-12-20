@@ -1,8 +1,9 @@
 import 'dart:io';
 import 'dart:ui';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/services/supabase_service.dart';
 import 'package:tugtog/theme/app_theme.dart';
 import 'package:tugtog/widgets/bouncing_button.dart';
@@ -30,7 +31,9 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
   @override
   void initState() {
     super.initState();
-    _compressionSubscription = VideoCompress.compressProgress$.subscribe((progress) {
+    _compressionSubscription = VideoCompress.compressProgress$.subscribe((
+      progress,
+    ) {
       if (mounted) {
         setState(() {
           _uploadProgress = progress / 100.0;
@@ -100,7 +103,8 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
       // 1. Compress Video
       final info = await VideoCompress.compressVideo(
         _videoFile!.path,
-        quality: VideoQuality.LowQuality, // Equivalent to low/480p suitable for small uploads
+        quality: VideoQuality
+            .LowQuality, // Equivalent to low/480p suitable for small uploads
         deleteOrigin: false,
         includeAudio: true,
       );
@@ -121,11 +125,13 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
       final filePath = '${widget.orderId}/$fileName';
 
       // 2. Upload to Storage Bucket 'disputes'
-      await client.storage.from('disputes').upload(
-        filePath,
-        info.file!,
-        fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
-      );
+      await client.storage
+          .from('disputes')
+          .upload(
+            filePath,
+            info.file!,
+            fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
+          );
 
       final videoUrl = client.storage.from('disputes').getPublicUrl(filePath);
 
@@ -143,19 +149,22 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
       });
 
       // 4. Update Order Status
-      await client.from('orders').update({
-        'status': 'disputed',
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', widget.orderId);
+      await client
+          .from('orders')
+          .update({
+            'status': 'disputed',
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', widget.orderId);
 
       if (mounted) {
         Navigator.pop(context, true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) {
@@ -184,7 +193,9 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
             bottom: mq.viewInsets.bottom + 24,
           ),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B).withValues(alpha: 0.8) : const Color(0xFFFAFAFA).withValues(alpha: 0.9),
+            color: isDark
+                ? const Color(0xFF18181B).withValues(alpha: 0.8)
+                : const Color(0xFFFAFAFA).withValues(alpha: 0.9),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             border: Border(
               top: BorderSide(
@@ -215,10 +226,7 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                   SizedBox(width: 8),
                   Text(
                     'File a Dispute',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -243,11 +251,15 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: isDark ? Colors.white30 : Colors.black26),
+                    borderSide: BorderSide(
+                      color: isDark ? Colors.white30 : Colors.black26,
+                    ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: isDark ? Colors.white24 : Colors.black12),
+                    borderSide: BorderSide(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -256,7 +268,10 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                       width: 1.5,
                     ),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -268,7 +283,9 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF27272A) : Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: isDark ? Colors.white24 : Colors.black12),
+                    border: Border.all(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -277,7 +294,10 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                       const Expanded(
                         child: Text(
                           'Video Evidence Attached',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -299,15 +319,29 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                     Expanded(
                       child: BouncingButton(
                         onPressed: _pickVideo,
-                        backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
-                        border: Border.all(color: isDark ? Colors.white24 : Colors.black12),
+                        backgroundColor: isDark
+                            ? const Color(0xFF27272A)
+                            : Colors.white,
+                        border: Border.all(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         borderRadius: 16,
                         child: const Column(
                           children: [
-                            Icon(LucideIcons.image, size: 24, color: Colors.grey),
+                            Icon(
+                              LucideIcons.image,
+                              size: 24,
+                              color: Colors.grey,
+                            ),
                             SizedBox(height: 4),
-                            Text('Gallery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            Text(
+                              'Gallery',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -316,15 +350,29 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                     Expanded(
                       child: BouncingButton(
                         onPressed: _recordVideo,
-                        backgroundColor: isDark ? const Color(0xFF27272A) : Colors.white,
-                        border: Border.all(color: isDark ? Colors.white24 : Colors.black12),
+                        backgroundColor: isDark
+                            ? const Color(0xFF27272A)
+                            : Colors.white,
+                        border: Border.all(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         borderRadius: 16,
                         child: const Column(
                           children: [
-                            Icon(LucideIcons.camera, size: 24, color: Colors.grey),
+                            Icon(
+                              LucideIcons.camera,
+                              size: 24,
+                              color: Colors.grey,
+                            ),
                             SizedBox(height: 4),
-                            Text('Record', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            Text(
+                              'Record',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -337,13 +385,23 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
               if (_isSubmitting)
                 Column(
                   children: [
-                    Text(_statusText, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(
+                      _statusText,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     if (_isCompressing)
                       LinearProgressIndicator(
                         value: _uploadProgress,
-                        backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.red),
+                        backgroundColor: isDark
+                            ? Colors.white12
+                            : Colors.black12,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Colors.red,
+                        ),
                         borderRadius: BorderRadius.circular(4),
                       )
                     else
@@ -358,7 +416,11 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
                   borderRadius: 16,
                   child: const Text(
                     'SUBMIT DISPUTE',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.0,
+                    ),
                   ),
                 ),
             ],
