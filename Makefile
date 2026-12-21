@@ -48,14 +48,43 @@ dev: ## Start local Supabase and launch dev flavor (config/dev.json)
 	supabase start
 	flutter run --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
 
-dev-ios: ## Run dev flavor on connected iOS device or simulator
+IOS_DEVICE ?= Daniel iPhone
+
+.PHONY: dev-iphone dev-sim check-ios-dev-config
+dev-ios: dev-iphone ## Alias for dev-iphone (physical phone)
+
+check-ios-dev-config:
 	@if [ ! -f config/dev.json ] && [ ! -f .env ]; then \
 		echo "Missing config/dev.json. Copy config/env.example.json to config/dev.json and fill in local values."; exit 1; \
 	fi
 	@if [ ! -f config/dev.json ] && [ -f .env ]; then \
 		echo "Warning: using legacy .env. Migrate to config/dev.json (see config/env.example.json)."; \
 	fi
-	flutter run -d Daniel iPhone --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
+
+IOS_DEV_ARGS = --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
+
+dev-iphone: check-ios-dev-config ## Run dev on the physical iPhone (override IOS_DEVICE if needed)
+	flutter run -d "$(IOS_DEVICE)" $(IOS_DEV_ARGS)
+
+dev-sim: check-ios-dev-config ## Run dev on the booted iPhone simulator (select with SIM_ID if several are open)
+	@devices=$$(xcrun simctl list devices booted | awk -F '[()]' '/^[[:space:]]+iPhone .*\(Booted\)/ {print $$(NF-3)}'); \
+	set -- $$devices; \
+	if [ "$$#" -eq 0 ]; then echo "Open an iPhone simulator first."; exit 1; fi; \
+	if [ "$$#" -gt 1 ] && [ -z "$(SIM_ID)" ]; then \
+		echo "Multiple iPhones open. Use make dev-sim SIM_ID=<UUID> with one of these IDs: $$*"; exit 1; \
+	fi; \
+	id="$(SIM_ID)"; id=$${id:-$$1}; \
+	case " $$* " in *" $$id "*) ;; *) echo "SIM_ID must identify a booted iPhone simulator."; exit 1 ;; esac; \
+	exec flutter run -d "$$id" $(IOS_DEV_ARGS)
+
+.PHONY: attach-ios
+attach-ios: ## Resume hot reload or attach to a running USB iPhone dev build
+	@if screen -ls | grep -q '[.]tugtog-ios[[:space:]]'; then \
+		exec screen -r tugtog-ios; \
+	else \
+		url=$$(python3 scripts/ios-dev-url.py) || exit 1; \
+		exec flutter attach -d "$(IOS_DEVICE)" -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG)) --debug-url="$$url"; \
+	fi
 
 dev-android: ## Run dev flavor on connected Android device or emulator
 	@if [ ! -f config/dev.json ] && [ ! -f .env ]; then \

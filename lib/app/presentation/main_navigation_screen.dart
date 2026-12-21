@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 // ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
-import 'package:tugtog/core/navigation/adaptive_sheet_route.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/features/marketplace/presentation/screens/marketplace_feed_screen.dart';
@@ -356,9 +357,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                 .auth
                                 .currentUser;
                             void navigateToScan() {
+                              final isIos =
+                                  Theme.of(context).platform ==
+                                  TargetPlatform.iOS;
                               Navigator.of(context).push(
-                                const ScanListingScreen()
-                                    .asAdaptiveSheetRoute<void>(),
+                                isIos
+                                    ? CupertinoPageRoute<void>(
+                                        fullscreenDialog: true,
+                                        builder: (_) =>
+                                            const ScanListingScreen(),
+                                      )
+                                    : MaterialPageRoute<void>(
+                                        fullscreenDialog: true,
+                                        builder: (_) =>
+                                            const ScanListingScreen(),
+                                      ),
                               );
                             }
 

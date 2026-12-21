@@ -252,7 +252,12 @@ class _ScanListingScreenState extends State<ScanListingScreen>
     detectionTimeoutMs: 250,
     cameraResolution: const Size(1280, 720),
   );
+  static const double _sheetMinSize = 0.30;
+  static const double _sheetMidSize = 0.52;
+  static const double _sheetMaxSize = 0.88;
+
   final TextEditingController _manualController = TextEditingController();
+  final FocusNode _manualFocusNode = FocusNode();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
   ScrollController? _listScrollController;
@@ -356,6 +361,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
       _handleSearchResult,
     );
     _sheetController.addListener(_onSheetScroll);
+    _manualFocusNode.addListener(_onManualFocusChanged);
     _laserController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
@@ -476,6 +482,8 @@ class _ScanListingScreenState extends State<ScanListingScreen>
     WidgetsBinding.instance.removeObserver(this);
     _resultsSubscription?.cancel();
     _scannerController.dispose();
+    _manualFocusNode.removeListener(_onManualFocusChanged);
+    _manualFocusNode.dispose();
     _manualController.dispose();
     _sheetController.removeListener(_onSheetScroll);
     _sheetController.dispose();
@@ -494,10 +502,23 @@ class _ScanListingScreenState extends State<ScanListingScreen>
     }
   }
 
+  void _onManualFocusChanged() {
+    if (_manualFocusNode.hasFocus &&
+        _sheetController.isAttached &&
+        _sheetController.size < _sheetMaxSize) {
+      _sheetController.animateTo(
+        _sheetMaxSize,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   void _collapseSheet() {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_sheetController.isAttached) {
       _sheetController.animateTo(
-        0.5,
+        _sheetMinSize,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
       );
@@ -509,6 +530,17 @@ class _ScanListingScreenState extends State<ScanListingScreen>
         curve: Curves.easeOutCubic,
       );
     }
+  }
+
+  void _submitManualBarcode() {
+    final rawInput = _manualController.text;
+    final sanitizedInput = rawInput.replaceAll(RegExp(r'[^0-9]'), '');
+    _submitBarcode(
+      sanitizedInput,
+      showDuplicateSnackBar: true,
+      isManual: true,
+    );
+    _manualController.clear();
   }
 
   void _handleSearchResult(MetadataSearchResponse response) {
@@ -1155,22 +1187,25 @@ class _ScanListingScreenState extends State<ScanListingScreen>
       },
       child: Scaffold(
         backgroundColor: Colors.black, // Dark behind camera
+        resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
-            // 1. Camera View
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: MediaQuery.of(context).size.height * 0.55, // Top portion
+            // 1. Camera View (Full-bleed behind floating drawer)
+            Positioned.fill(
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: _collapseSheet,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final viewportWidth = constraints.maxWidth;
                     final viewportHeight = constraints.maxHeight;
+                    final topSafe = MediaQuery.paddingOf(context).top + 64;
+                    final visibleCameraBottom =
+                        viewportHeight * (1.0 - _sheetMinSize);
+                    final scanCenterY =
+                        topSafe + (visibleCameraBottom - topSafe) / 2;
                     final scanBoxRect = Rect.fromCenter(
-                      center: Offset(viewportWidth / 2, viewportHeight / 2),
+                      center: Offset(viewportWidth / 2, scanCenterY),
                       width: 250,
                       height: 120,
                     );
@@ -1181,6 +1216,38 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                         MobileScanner(
                           controller: _scannerController,
                           scanWindow: scanBoxRect,
+                          errorBuilder: (context, error) {
+                            return Container(
+                              color: Colors.black,
+                              padding: EdgeInsets.fromLTRB(
+                                32,
+                                topSafe,
+                                32,
+                                viewportHeight * _sheetMinSize,
+                              ),
+                              alignment: Alignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.triangleAlert,
+                                    color: Colors.white70,
+                                    size: 32,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    error.errorDetails?.message ??
+                                        'Camera unavailable on this device.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                           onDetect: (capture) {
                             if (_isLoading || _isScannerPaused) return;
                             final List<Barcode> barcodes = capture.barcodes;
@@ -1225,7 +1292,8 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                           ),
                         ),
                         // Overlay frame and Animated Laser
-                        Center(
+                        Positioned.fromRect(
+                          rect: scanBoxRect,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
@@ -1449,6 +1517,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                     ),
                                   ),
                                   GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
                                     onTap: () {
                                       setState(() => _errorMessage = null);
                                     },
@@ -1536,6 +1605,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                           behavior: HitTestBehavior.opaque,
                           onTap: () async {
                             HapticFeedback.lightImpact();
+                            FocusManager.instance.primaryFocus?.unfocus();
                             _stopScanner();
                             await _showDraftsSheet();
                             if (_sheetController.isAttached &&
@@ -1640,11 +1710,11 @@ class _ScanListingScreenState extends State<ScanListingScreen>
             // 3. Draggable Scrollable Sheet (Queue & Manual Entry)
             DraggableScrollableSheet(
               controller: _sheetController,
-              initialChildSize: 0.5,
-              minChildSize: 0.5,
-              maxChildSize: 0.88,
+              initialChildSize: _sheetMinSize,
+              minChildSize: _sheetMinSize,
+              maxChildSize: _sheetMaxSize,
               snap: true,
-              snapSizes: const [0.5, 0.88],
+              snapSizes: const [_sheetMinSize, _sheetMidSize, _sheetMaxSize],
               builder: (context, scrollController) {
                 _listScrollController = scrollController;
                 final sheetContainer = Container(
@@ -1673,29 +1743,34 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                       ),
                     ],
                   ),
-                  child: CustomScrollView(
+                  child: Scrollbar(
                     controller: scrollController,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    physics: const ClampingScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: GestureDetector(
-                            onTap: () {
-                              if (_sheetController.isAttached) {
-                                if (_sheetController.size < 0.88) {
-                                  _sheetController.animateTo(
-                                    0.88,
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOutCubic,
-                                  );
-                                } else {
-                                  _collapseSheet();
+                    child: CustomScrollView(
+                      controller: scrollController,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const ClampingScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: GestureDetector(
+                              onTap: () {
+                                if (_sheetController.isAttached) {
+                                  if (_sheetController.size <
+                                      _sheetMaxSize - 0.05) {
+                                    _sheetController.animateTo(
+                                      _sheetMaxSize,
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                    );
+                                  } else {
+                                    _collapseSheet();
+                                  }
                                 }
-                              }
-                            },
+                              },
                             behavior: HitTestBehavior.opaque,
                             child: Container(
                               padding: const EdgeInsets.only(
@@ -1740,7 +1815,12 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                   Expanded(
                                     child: TextField(
                                       controller: _manualController,
-                                      keyboardType: TextInputType.text,
+                                      focusNode: _manualFocusNode,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.search,
+                                      autocorrect: false,
+                                      onSubmitted: (_) =>
+                                          _submitManualBarcode(),
                                       decoration: InputDecoration(
                                         labelText: 'BARCODE',
                                         labelStyle: TextStyle(
@@ -1801,19 +1881,9 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                   SizedBox(
                                     width: 52,
                                     height: 52,
-                                    child: BouncingButton(
-                                      onPressed: () {
-                                        final rawInput = _manualController.text;
-                                        final sanitizedInput = rawInput
-                                            .replaceAll(RegExp(r'[^0-9]'), '');
-                                        _submitBarcode(
-                                          sanitizedInput,
-                                          showDuplicateSnackBar: true,
-                                          isManual: true,
-                                        );
-                                        _manualController.clear();
-                                      },
-                                      padding: EdgeInsets.zero,
+                                      child: BouncingButton(
+                                        onPressed: _submitManualBarcode,
+                                        padding: EdgeInsets.zero,
                                       borderRadius: 16,
                                       child: const Icon(
                                         LucideIcons.search,
@@ -1826,10 +1896,12 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                   SizedBox(
                                     width: 52,
                                     height: 52,
-                                    child: BouncingButton(
-                                      onPressed: () {
-                                        _stopScanner();
-                                        Navigator.pushNamed<dynamic>(
+                                      child: BouncingButton(
+                                        onPressed: () {
+                                          FocusManager.instance.primaryFocus
+                                              ?.unfocus();
+                                          _stopScanner();
+                                          Navigator.pushNamed<dynamic>(
                                           context,
                                           AppRoutes.listingForm,
                                           arguments: const ListingFormRouteArgs(
@@ -2149,14 +2221,17 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                     ),
                                   ),
                                   if (_manualItems.isNotEmpty)
-                                    Text(
-                                      '${totalManualQuantity.humanizedCount()} items',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.bold,
+                                      Text(
+                                        '${totalManualQuantity.humanizedCount()} items',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.bold,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
                                       ),
-                                    ),
                                 ],
                               ),
                               const SizedBox(height: 8),
@@ -2527,13 +2602,19 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                           ),
                                         ),
                                 ),
-                              SizedBox(height: 100 + BottomPadding.of(context)),
+                              SizedBox(
+                                height:
+                                    100 +
+                                    BottomPadding.of(context) +
+                                    MediaQuery.viewInsetsOf(context).bottom,
+                              ),
                             ],
                           ),
                         ),
                       ),
                     ],
                   ),
+                ),
                 );
                 return ClipRRect(
                   borderRadius: const BorderRadius.vertical(
