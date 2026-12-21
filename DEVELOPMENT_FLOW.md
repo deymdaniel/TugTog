@@ -36,8 +36,7 @@ graph TD
     B --> C[3. Core Logic & Unit Tests]
     D[4. UI Layout & design.md Alignment] --> E[5. Verification Checklist]
     C --> D
-    E --> F[6. AST Knowledge Sync]
-    F --> G[7. Stage & Commit]
+    E --> F[6. Stage & Commit]
 ```
 
 ### Step 1: Design & Plan
@@ -62,12 +61,9 @@ graph TD
 * Test the implementation against the Edge-Case Matrix (see below).
 * Run `flutter analyze` to guarantee compilation is warnings-free.
 
-### Step 6: AST Knowledge Sync
-* Run `graphify update .` to keep the code relationship graph current.
-
-### Step 7: Stage & Commit
+### Step 6: Stage & Commit
 * Stage changes: `git add .`
-* Commit with a terse, imperative commit message following `caveman-commit` standards.
+* Commit using a concise, imperative commit message.
 
 ---
 

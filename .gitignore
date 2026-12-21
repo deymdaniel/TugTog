@@ -60,7 +60,5 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
-graphify-out/
-.superpowers/
 xcrun_calls.log
 *.pdf

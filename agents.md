@@ -18,25 +18,21 @@ This file defines the technical stack, core workflows, and compliance rules for 
 
 ```mermaid
 graph TD
-    A["Phase A: Plan & Validate (Rigor & Graphify)"] --> B["Phase B: Secure Development (Local-First & Vibe Security)"]
+    A["Phase A: Plan & Validate"] --> B["Phase B: Secure Development (Local-First)"]
     B --> C["Phase C: Verify & Document (Test & Crosscheck)"]
 ```
 
 ### Phase A: Plan & Validate
-1. **Requirements Validation:** If proposing a new feature or design idea, run the [collaborative-rigor](file:///Users/danielbiacan/Desktop/TugTog/.agent/skills/collaborative-rigor/SKILL.md) skill to stress-test assumptions before execution.
-2. **Consult Knowledge Graph (MCP & Skills):** Always use the **Graphify MCP server** (`query_graph`, `get_node`, `shortest_path`, etc.) or the [graphify](file:///Users/danielbiacan/.gemini/config/skills/graphify/SKILL.md) skill for codebase traversal and locating files/symbols. Do not execute manual or blind recursive `grep` searches to trace structure unless MCP/skill lookups are insufficient. This keeps token usage highly efficient.
-3. **Check Progress Checklist:** Read [project_crosscheck.md](file:///Users/danielbiacan/Desktop/TugTog/project_crosscheck.md) to align on what has already been built.
+1. **Check Progress Checklist:** Read [project_crosscheck.md](file:///Users/danielbiacan/Desktop/TugTog/project_crosscheck.md) to align on what has already been built.
 
 ### Phase B: Secure Development
 1. **Zero Cloud Bloat:** Develop and test all database migrations, RPCs, and Edge Functions locally using **Supabase CLI and Docker** (`supabase start`).
-2. **Security Checkpoint:** Invoke the [vibe-security](file:///Users/danielbiacan/Desktop/TugTog/.agent/skills/vibe-security/SKILL.md) skill before committing database schemas, RLS policies, RPCs, or payment webhook logic.
-3. **Design Guidelines:** Follow concentric corner scaling, dynamic feedback, and color rules defined in [DESIGN.md](file:///Users/danielbiacan/Desktop/TugTog/DESIGN.md).
+2. **Design Guidelines:** Follow concentric corner scaling, dynamic feedback, and color rules defined in [DESIGN.md](file:///Users/danielbiacan/Desktop/TugTog/DESIGN.md).
 
 ### Phase C: Verify & Document
 1. **Edge-Case Validation:** Test the implementation against the Edge-Case Matrix in [DEVELOPMENT_FLOW.md](file:///Users/danielbiacan/Desktop/TugTog/DEVELOPMENT_FLOW.md). Run `flutter analyze` and `flutter test`.
 2. **Deployment Safety:** Follow production deployment guidelines, additive-only migration rules, and RPC checklists in [PRODUCTION_DEPLOYMENT.md](file:///Users/danielbiacan/Desktop/TugTog/PRODUCTION_DEPLOYMENT.md).
-3. **AST Update:** Run `graphify update .` to keep the code relationship graph synchronized.
-4. **Update Progress:** Change features from `⏳ PENDING` to `✅ COMPLETED` in [project_crosscheck.md](file:///Users/danielbiacan/Desktop/TugTog/project_crosscheck.md).
+3. **Update Progress:** Change features from `⏳ PENDING` to `✅ COMPLETED` in [project_crosscheck.md](file:///Users/danielbiacan/Desktop/TugTog/project_crosscheck.md).
 
 ---
 
@@ -91,15 +87,3 @@ Once the changes have been fully tested and you are satisfied with the state of 
    flutter run --release --dart-define-from-file=.env.production
    ```
    *(Once the app launches on your screen, you can stop the command in the terminal and unplug the cable. The app will continue running standalone).*
-
----
-
-## Agent skills
-
-### Issue tracker
-
-Issues live in GitHub Issues (uses `gh` CLI for `deymdaniel/TugTog`). See [`docs/agents/issue-tracker.md`](file:///Users/danielbiacan/Desktop/TugTog/docs/agents/issue-tracker.md).
-
-### Domain docs
-
-Single-context layout (`CONTEXT.md` + `docs/adr/` at root). See [`docs/agents/domain.md`](file:///Users/danielbiacan/Desktop/TugTog/docs/agents/domain.md).

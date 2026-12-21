@@ -1,94 +1,10 @@
 {
   "skills": {
-    "cavecrew": {
-      "computedHash": "",
-      "skillPath": "skills/cavecrew/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman": {
-      "computedHash": "",
-      "skillPath": "skills/caveman/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-commit": {
-      "computedHash": "",
-      "skillPath": "skills/caveman-commit/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-compress": {
-      "computedHash": "",
-      "skillPath": "skills/caveman-compress/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-help": {
-      "computedHash": "",
-      "skillPath": "skills/caveman-help/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-review": {
-      "computedHash": "",
-      "skillPath": "skills/caveman-review/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "caveman-stats": {
-      "computedHash": "",
-      "skillPath": "skills/caveman-stats/SKILL.md",
-      "source": "JuliusBrussee/caveman",
-      "sourceType": "github"
-    },
-    "codebase-design": {
-      "computedHash": "814a4254c2e1f335620640ae2b658f59aa40afa3d136f0d67cfdc24a7d1c3b67",
-      "skillPath": "skills/engineering/codebase-design/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "domain-modeling": {
-      "computedHash": "7fdeabdeb6be303e327f282e766507929577356615521fcb1abd2ada9ab443b9",
-      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "flutter-improve-design": {
       "commit": "4ef7fe2c61ed3073e6164d4991c0422d7b4e070d",
       "computedHash": "d521db7a1389a9e75b9561dabc74e08a3dc5fb190d3593d50e9397fe2ecad7ca",
       "skillPath": "flutter-improve-design/SKILL.md",
       "source": "kamranbekirovyz/skills",
-      "sourceType": "github"
-    },
-    "grilling": {
-      "computedHash": "6363d5dd9c479161abd32030d83e81a59f2805159731fb75c76519f36f3caa15",
-      "skillPath": "skills/productivity/grilling/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "improve-codebase-architecture": {
-      "computedHash": "9ea8c8491bbf8aeb631a38ff859447a6e3c3fb04e3fece2ffae378540aeadfa8",
-      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "setup-matt-pocock-skills": {
-      "computedHash": "4914ab3c9a3f2a278c8eb4d01925283a9b80c0d2e34dc7589ced622bb5717ffc",
-      "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "supabase": {
-      "computedHash": "dbafa5295b215b51f9f84853fc4c3f8ced9b12b25348c1ae8c2817f895dec578",
-      "skillPath": "skills/supabase/SKILL.md",
-      "source": "supabase/agent-skills",
-      "sourceType": "github"
-    },
-    "supabase-postgres-best-practices": {
-      "computedHash": "96c838e76a0b174dd3acce84804d0bbe85832b0dc2ad1d6da6c292e8385f8bbd",
-      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
-      "source": "supabase/agent-skills",
       "sourceType": "github"
     }
   },
