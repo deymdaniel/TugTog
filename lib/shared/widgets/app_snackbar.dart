@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 
 class AppSnackBar {
   static void show(
@@ -28,6 +29,12 @@ class AppSnackBar {
     final IconData defaultIcon = isError
         ? LucideIcons.alertTriangle
         : LucideIcons.checkCircle;
+
+    if (isError) {
+      HapticsHelper.error();
+    } else {
+      HapticsHelper.success();
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

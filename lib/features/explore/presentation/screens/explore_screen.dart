@@ -12,10 +12,15 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
+import 'package:tugtog/shared/widgets/edgy.dart';
 import 'package:tugtog/features/explore/presentation/screens/watchlist_screen.dart';
 import 'package:tugtog/shared/widgets/listing_card.dart';
 import 'package:tugtog/features/explore/domain/saved_search.dart';
@@ -831,9 +836,11 @@ class ExploreScreenState extends State<ExploreScreen>
     final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
     final showHomepage = _searchController.text.isEmpty && !_isBrowsingGenre;
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: isDark
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: isDark
             ? AppColors.darkBackground
             : AppColors.background,
         elevation: 0,
@@ -1020,7 +1027,10 @@ class ExploreScreenState extends State<ExploreScreen>
             child: showHomepage
                 ? _buildInitialFeed(isDark)
                 : RefreshIndicator(
-                    onRefresh: () => _fetchListings(page: 0),
+                    onRefresh: () {
+                      HapticsHelper.medium();
+                      return _fetchListings(page: 0);
+                    },
                     child: CustomScrollView(
                       controller: _scrollController,
                       keyboardDismissBehavior:
@@ -1052,6 +1062,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                     ? Colors.white24
                                     : Colors.grey[100]!,
                                 child: GridView.builder(
+                                  primary: false,
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
                                   gridDelegate:
@@ -1160,13 +1171,18 @@ class ExploreScreenState extends State<ExploreScreen>
                               child: Center(child: CircularProgressIndicator()),
                             ),
                           ),
-                        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 100 + BottomPadding.of(context),
+                          ),
+                        ),
                       ],
                     ),
                   ),
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -1174,6 +1190,7 @@ class ExploreScreenState extends State<ExploreScreen>
     final user = SupabaseService.instance.client.auth.currentUser;
     return RefreshIndicator(
       onRefresh: () async {
+        HapticsHelper.medium();
         await _fetchSavedSearches();
         await _fetchTrending();
         await _fetchRecentlySold();
@@ -1182,13 +1199,19 @@ class ExploreScreenState extends State<ExploreScreen>
         await _fetchRecommendedSellers();
       },
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+        padding: const EdgeInsets.fromLTRB(0, 12, 0, 110).copyWith(
+          bottom: 100 + BottomPadding.of(context),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: user == null
               ? [
-                  _buildCTABanner(isDark),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _buildCTABanner(isDark),
+                  ),
                   const SizedBox(height: 24),
                   _buildNewReleasesShelf(isDark),
                   const SizedBox(height: 24),
@@ -1216,7 +1239,9 @@ class ExploreScreenState extends State<ExploreScreen>
                     _buildManageSavedSearchesButton(isDark),
                     const SizedBox(height: 24),
                   ] else ...[
-                    Container(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -1273,6 +1298,7 @@ class ExploreScreenState extends State<ExploreScreen>
                           ),
                         ],
                       ),
+                    ),
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -1378,65 +1404,73 @@ class ExploreScreenState extends State<ExploreScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              LucideIcons.trendingUp,
-              size: 18,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'TRENDING ITEMS',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.trendingUp,
+                size: 18,
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              const Text(
+                'TRENDING ITEMS',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         SizedBox(
           height: 250,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: _trendingListings.length,
-            itemBuilder: (context, index) {
-              final listing = _trendingListings[index];
-              final listingId = listing['id'] as String;
-              final isFavorited = _favoritedIds.contains(listingId);
+          child: Edgy(
+            axis: Axis.horizontal,
+            fadeStart: false,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _trendingListings.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final listing = _trendingListings[index];
+                final listingId = listing['id'] as String;
+                final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = listing['favorite_count'] as int? ?? 0;
+                int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
-              return Container(
-                width: 170,
-                margin: const EdgeInsets.only(right: 12),
-                child: ListingCard(
-                  listing: listing,
-                  heroTag: 'trending_cover_${listing['id']}',
-                  isFavorited: isFavorited,
-                  favoriteCount: favoriteCount,
-                  onTap: () async {
-                    await Navigator.pushNamed<void>(
-                      context,
-                      AppRoutes.itemDetails,
-                      arguments: ItemDetailsRouteArgs(
-                        listing: listing,
-                        heroTag: 'trending_cover_${listing['id']}',
-                      ),
-                    );
-                    _fetchFavorites();
-                    _initData();
-                  },
-                  onFavoriteTap: () => _toggleFavorite(
-                    listingId,
-                    listing['seller_id'] as String?,
+                return SizedBox(
+                  width: 170,
+                  child: ListingCard(
+                    listing: listing,
+                    heroTag: 'trending_cover_${listing['id']}',
+                    isFavorited: isFavorited,
+                    favoriteCount: favoriteCount,
+                    onTap: () async {
+                      await Navigator.pushNamed<void>(
+                        context,
+                        AppRoutes.itemDetails,
+                        arguments: ItemDetailsRouteArgs(
+                          listing: listing,
+                          heroTag: 'trending_cover_${listing['id']}',
+                        ),
+                      );
+                      _fetchFavorites();
+                      _initData();
+                    },
+                    onFavoriteTap: () => _toggleFavorite(
+                      listingId,
+                      listing['seller_id'] as String?,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -1451,7 +1485,9 @@ class ExploreScreenState extends State<ExploreScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
@@ -1517,47 +1553,53 @@ class ExploreScreenState extends State<ExploreScreen>
             ),
           ],
         ),
+        ),
         const SizedBox(height: 12),
         SizedBox(
           height: 250,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: listings.length > 8 ? 8 : listings.length,
-            itemBuilder: (context, index) {
-              final listing = listings[index];
-              final listingId = listing['id'] as String;
-              final isFavorited = _favoritedIds.contains(listingId);
+          child: Edgy(
+            axis: Axis.horizontal,
+            fadeStart: false,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: listings.length > 8 ? 8 : listings.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final listing = listings[index];
+                final listingId = listing['id'] as String;
+                final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = listing['favorite_count'] as int? ?? 0;
+                int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
-              return Container(
-                width: 170,
-                margin: const EdgeInsets.only(right: 12),
-                child: ListingCard(
-                  listing: listing,
-                  heroTag: 'watchlist_cover_${listing['id']}',
-                  isFavorited: isFavorited,
-                  favoriteCount: favoriteCount,
-                  onTap: () async {
-                    await Navigator.pushNamed<void>(
-                      context,
-                      AppRoutes.itemDetails,
-                      arguments: ItemDetailsRouteArgs(
-                        listing: listing,
-                        heroTag: 'watchlist_cover_${listing['id']}',
-                      ),
-                    );
-                    _fetchFavorites();
-                    _initData();
-                  },
-                  onFavoriteTap: () => _toggleFavorite(
-                    listingId,
-                    listing['seller_id'] as String?,
+                return SizedBox(
+                  width: 170,
+                  child: ListingCard(
+                    listing: listing,
+                    heroTag: 'watchlist_cover_${listing['id']}',
+                    isFavorited: isFavorited,
+                    favoriteCount: favoriteCount,
+                    onTap: () async {
+                      await Navigator.pushNamed<void>(
+                        context,
+                        AppRoutes.itemDetails,
+                        arguments: ItemDetailsRouteArgs(
+                          listing: listing,
+                          heroTag: 'watchlist_cover_${listing['id']}',
+                        ),
+                      );
+                      _fetchFavorites();
+                      _initData();
+                    },
+                    onFavoriteTap: () => _toggleFavorite(
+                      listingId,
+                      listing['seller_id'] as String?,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -1570,65 +1612,73 @@ class ExploreScreenState extends State<ExploreScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              LucideIcons.history,
-              size: 18,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'RECENTLY SOLD',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.history,
+                size: 18,
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              const Text(
+                'RECENTLY SOLD',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         SizedBox(
           height: 250,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: _recentlySoldListings.length,
-            itemBuilder: (context, index) {
-              final listing = _recentlySoldListings[index];
-              final listingId = listing['id'] as String;
-              final isFavorited = _favoritedIds.contains(listingId);
+          child: Edgy(
+            axis: Axis.horizontal,
+            fadeStart: false,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _recentlySoldListings.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final listing = _recentlySoldListings[index];
+                final listingId = listing['id'] as String;
+                final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = listing['favorite_count'] as int? ?? 0;
+                int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
-              return Container(
-                width: 170,
-                margin: const EdgeInsets.only(right: 12),
-                child: ListingCard(
-                  listing: listing,
-                  heroTag: 'sold_shelf_cover_${listing['id']}',
-                  isFavorited: isFavorited,
-                  favoriteCount: favoriteCount,
-                  onTap: () async {
-                    await Navigator.pushNamed<void>(
-                      context,
-                      AppRoutes.itemDetails,
-                      arguments: ItemDetailsRouteArgs(
-                        listing: listing,
-                        heroTag: 'sold_shelf_cover_${listing['id']}',
-                      ),
-                    );
-                    _fetchFavorites();
-                    _initData();
-                  },
-                  onFavoriteTap: () => _toggleFavorite(
-                    listingId,
-                    listing['seller_id'] as String?,
+                return SizedBox(
+                  width: 170,
+                  child: ListingCard(
+                    listing: listing,
+                    heroTag: 'sold_shelf_cover_${listing['id']}',
+                    isFavorited: isFavorited,
+                    favoriteCount: favoriteCount,
+                    onTap: () async {
+                      await Navigator.pushNamed<void>(
+                        context,
+                        AppRoutes.itemDetails,
+                        arguments: ItemDetailsRouteArgs(
+                          listing: listing,
+                          heroTag: 'sold_shelf_cover_${listing['id']}',
+                        ),
+                      );
+                      _fetchFavorites();
+                      _initData();
+                    },
+                    onFavoriteTap: () => _toggleFavorite(
+                      listingId,
+                      listing['seller_id'] as String?,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -1649,65 +1699,73 @@ class ExploreScreenState extends State<ExploreScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              LucideIcons.sparkles,
-              size: 18,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'NEW RELEASES',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.sparkles,
+                size: 18,
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              const Text(
+                'NEW RELEASES',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         SizedBox(
           height: 250,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: _newReleases.length,
-            itemBuilder: (context, index) {
-              final listing = _newReleases[index];
-              final listingId = listing['id'] as String;
-              final isFavorited = _favoritedIds.contains(listingId);
+          child: Edgy(
+            axis: Axis.horizontal,
+            fadeStart: false,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _newReleases.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final listing = _newReleases[index];
+                final listingId = listing['id'] as String;
+                final isFavorited = _favoritedIds.contains(listingId);
 
-              int favoriteCount = listing['favorite_count'] as int? ?? 0;
+                int favoriteCount = listing['favorite_count'] as int? ?? 0;
 
-              return Container(
-                width: 170,
-                margin: const EdgeInsets.only(right: 12),
-                child: ListingCard(
-                  listing: listing,
-                  heroTag: 'new_release_cover_${listing['id']}',
-                  isFavorited: isFavorited,
-                  favoriteCount: favoriteCount,
-                  onTap: () async {
-                    await Navigator.pushNamed<void>(
-                      context,
-                      AppRoutes.itemDetails,
-                      arguments: ItemDetailsRouteArgs(
-                        listing: listing,
-                        heroTag: 'new_release_cover_${listing['id']}',
-                      ),
-                    );
-                    _fetchFavorites();
-                    _initData();
-                  },
-                  onFavoriteTap: () => _toggleFavorite(
-                    listingId,
-                    listing['seller_id'] as String?,
+                return SizedBox(
+                  width: 170,
+                  child: ListingCard(
+                    listing: listing,
+                    heroTag: 'new_release_cover_${listing['id']}',
+                    isFavorited: isFavorited,
+                    favoriteCount: favoriteCount,
+                    onTap: () async {
+                      await Navigator.pushNamed<void>(
+                        context,
+                        AppRoutes.itemDetails,
+                        arguments: ItemDetailsRouteArgs(
+                          listing: listing,
+                          heroTag: 'new_release_cover_${listing['id']}',
+                        ),
+                      );
+                      _fetchFavorites();
+                      _initData();
+                    },
+                    onFavoriteTap: () => _toggleFavorite(
+                      listingId,
+                      listing['seller_id'] as String?,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -1728,42 +1786,52 @@ class ExploreScreenState extends State<ExploreScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              LucideIcons.users,
-              size: 18,
-              color: isDark ? AppColors.darkPrimary : AppColors.primary,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'RECOMMENDED SELLERS',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.users,
+                size: 18,
+                color: isDark ? AppColors.darkPrimary : AppColors.primary,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              const Text(
+                'RECOMMENDED SELLERS',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         SizedBox(
           height: 230,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: _recommendedSellers.length,
-            itemBuilder: (context, index) {
-              final seller = _recommendedSellers[index];
-              final sellerId = seller['id'] as String;
-              final username = seller['username'] as String? ?? 'seller';
-              final avatarUrl = seller['avatar_url'] as String?;
-              final sellerListings =
-                  seller['listings'] as List<Map<String, dynamic>>? ?? [];
+          child: Edgy(
+            axis: Axis.horizontal,
+            fadeStart: false,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _recommendedSellers.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final seller = _recommendedSellers[index];
+                final sellerId = seller['id'] as String;
+                final username = (seller['username'] as String?).orPlaceholder(
+                  'seller',
+                );
+                final avatarUrl = seller['avatar_url'] as String?;
+                final sellerListings =
+                    seller['listings'] as List<Map<String, dynamic>>? ?? [];
 
-              return Card(
-                elevation: 0,
-                margin: const EdgeInsets.only(right: 12),
+                return Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
                 color: isDark ? AppColors.darkSurface : Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -1793,24 +1861,50 @@ class ExploreScreenState extends State<ExploreScreen>
                         child: Column(
                           children: [
                             // Centered Avatar
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: isDark
-                                  ? Colors.white10
-                                  : Colors.black.withValues(alpha: 0.04),
-                              backgroundImage:
-                                  avatarUrl != null && avatarUrl.isNotEmpty
-                                  ? CachedNetworkImageProvider(avatarUrl)
-                                  : null,
-                              child: avatarUrl == null || avatarUrl.isEmpty
-                                  ? Icon(
-                                      LucideIcons.user,
-                                      size: 24,
-                                      color: isDark
-                                          ? Colors.white60
-                                          : Colors.black54,
-                                    )
-                                  : null,
+                            ClipOval(
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                color: isDark
+                                    ? Colors.white10
+                                    : Colors.black.withValues(alpha: 0.04),
+                                child: avatarUrl != null && avatarUrl.isNotEmpty
+                                    ? ImageFade(
+                                        image: CachedNetworkImageProvider(
+                                          avatarUrl,
+                                        ),
+                                        width: 48,
+                                        height: 48,
+                                        fit: BoxFit.cover,
+                                        placeholder: Container(
+                                          color: isDark
+                                              ? Colors.white10
+                                              : Colors.grey.shade100,
+                                        ),
+                                        errorBuilder: (context, exception) =>
+                                            Container(
+                                              color: isDark
+                                                  ? Colors.white10
+                                                  : Colors.grey.shade100,
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.error_outline,
+                                                  size: 20,
+                                                  color: isDark
+                                                      ? Colors.white30
+                                                      : Colors.grey.shade400,
+                                                ),
+                                              ),
+                                            ),
+                                      )
+                                    : Icon(
+                                        LucideIcons.user,
+                                        size: 24,
+                                        color: isDark
+                                            ? Colors.white60
+                                            : Colors.black54,
+                                      ),
+                              ),
                             ),
                             const SizedBox(height: 8),
 
@@ -1906,6 +2000,7 @@ class ExploreScreenState extends State<ExploreScreen>
                               : null;
 
                           return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
                             onTap: () {
                               HapticFeedback.lightImpact();
                               Navigator.pushNamed<void>(
@@ -1932,12 +2027,34 @@ class ExploreScreenState extends State<ExploreScreen>
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(7),
                                 child: coverUrl != null
-                                    ? CachedNetworkImage(
-                                        imageUrl: coverUrl,
-                                        httpHeaders: SupabaseService
-                                            .instance
-                                            .authHeaders,
+                                    ? ImageFade(
+                                        image: CachedNetworkImageProvider(
+                                          coverUrl,
+                                          headers: SupabaseService
+                                              .instance
+                                              .authHeaders,
+                                        ),
                                         fit: BoxFit.cover,
+                                        placeholder: Container(
+                                          color: isDark
+                                              ? Colors.white10
+                                              : Colors.grey.shade100,
+                                        ),
+                                        errorBuilder: (context, exception) =>
+                                            Container(
+                                              color: isDark
+                                                  ? Colors.white10
+                                                  : Colors.grey.shade100,
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.error_outline,
+                                                  size: 16,
+                                                  color: isDark
+                                                      ? Colors.white30
+                                                      : Colors.grey.shade400,
+                                                ),
+                                              ),
+                                            ),
                                       )
                                     : Container(
                                         color: isDark
@@ -2001,6 +2118,7 @@ class ExploreScreenState extends State<ExploreScreen>
               );
             },
           ),
+          ),
         ),
       ],
     );
@@ -2028,6 +2146,7 @@ class ExploreScreenState extends State<ExploreScreen>
   }
 
   void _showSavedSearchesBottomSheet() {
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -2044,6 +2163,7 @@ class ExploreScreenState extends State<ExploreScreen>
 
   void _showFilterBottomSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -2183,6 +2303,7 @@ class ExploreScreenState extends State<ExploreScreen>
                                     ? AppColors.darkPrimary
                                     : AppColors.primary,
                                 onChanged: (val) {
+                                  HapticsHelper.light();
                                   setSheetState(() => _includeSold = val);
                                   setState(() {});
                                   _fetchListings();

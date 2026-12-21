@@ -4,16 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
 import 'package:tugtog/shared/widgets/listing_card.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/features/profile/presentation/screens/settings_screen.dart';
 import 'package:tugtog/features/profile/presentation/screens/reviews_screen.dart';
@@ -106,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   String? _targetUsername;
   String? _targetAvatarUrl;
   String? _targetBio;
-  String? _memberSince;
+  DateTime? _memberSinceDate;
   bool _isFollowing = false;
 
   late TabController _tabController;
@@ -152,7 +158,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 _targetUsername = null;
                 _targetAvatarUrl = null;
                 _targetBio = null;
-                _memberSince = null;
+                _memberSinceDate = null;
                 _stats = {};
               }
             }
@@ -795,24 +801,9 @@ class _ProfileScreenState extends State<ProfileScreen>
             _targetAvatarUrl = data['avatar_url'] as String?;
             _targetBio = data['bio'] as String?;
             if (data['created_at'] != null) {
-              final date = DateTime.tryParse(data['created_at'] as String);
-              if (date != null) {
-                final months = [
-                  'Jan',
-                  'Feb',
-                  'Mar',
-                  'Apr',
-                  'May',
-                  'Jun',
-                  'Jul',
-                  'Aug',
-                  'Sep',
-                  'Oct',
-                  'Nov',
-                  'Dec',
-                ];
-                _memberSince = '${months[date.month - 1]} ${date.year}';
-              }
+              _memberSinceDate = DateTime.tryParse(
+                data['created_at'] as String,
+              );
             }
           });
         }
@@ -1024,14 +1015,17 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
               child: ClipOval(
                 child: avatarUrl != null && avatarUrl.isNotEmpty
-                    ? CachedNetworkImage(
-                        imageUrl: avatarUrl,
+                    ? ImageFade(
+                        image: ResizeImage(
+                          CachedNetworkImageProvider(avatarUrl),
+                          width: 120,
+                          height: 120,
+                        ),
                         fit: BoxFit.cover,
-                        memCacheWidth: 120,
-                        memCacheHeight: 120,
-                        placeholder: (context, url) =>
-                            const CircularProgressIndicator(),
-                        errorWidget: (context, url, err) =>
+                        placeholder: Container(
+                          color: isDark ? Colors.white10 : Colors.grey.shade100,
+                        ),
+                        errorBuilder: (context, exception) =>
                             _buildInitialsLabel(username),
                       )
                     : _buildInitialsLabel(username),
@@ -1166,9 +1160,10 @@ class _ProfileScreenState extends State<ProfileScreen>
     final targetUserId = widget.userId ?? currentUserId;
 
     if (targetUserId != null) {
-      final String username = _targetUsername ?? 'Collector';
-      final String bio =
-          _targetBio ?? 'Avid music collector and TugTog member.';
+      final String username = _targetUsername.orPlaceholder('Collector');
+      final String bio = _targetBio.orPlaceholder(
+        'Avid music collector and TugTog member.',
+      );
       final String? avatarUrl = _targetAvatarUrl;
 
       final rating = (_stats['avg_rating'] as num?)?.toDouble() ?? 0.0;
@@ -1176,10 +1171,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       final followers = _stats['followers'] as int? ?? 0;
       final following = _stats['following'] as int? ?? 0;
 
-      return Scaffold(
-        backgroundColor: isDark
-            ? AppColors.darkBackground
-            : AppColors.background,
+      return PrimaryScrollController(
+        controller: _scrollController,
+        child: Scaffold(
+          backgroundColor: isDark
+              ? AppColors.darkBackground
+              : AppColors.background,
         appBar: AppBar(
           backgroundColor: isDark
               ? AppColors.darkBackground
@@ -1241,7 +1238,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
         body: RefreshIndicator(
           color: AppColors.primary,
-          onRefresh: _fetchProfileData,
+          onRefresh: () {
+            HapticsHelper.medium();
+            return _fetchProfileData();
+          },
           child: CustomScrollView(
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(
@@ -1295,7 +1295,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                           Semantics(
                                             button: true,
                                             label:
-                                                'View $_reviewsCount reviews',
+                                                'View ${_reviewsCount.humanizedCount()} reviews',
                                             child: GestureDetector(
                                               onTap: () {
                                                 Navigator.of(context).push(
@@ -1315,7 +1315,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                   _buildStarRating(rating),
                                                   const SizedBox(width: 6),
                                                   Text(
-                                                    '($_reviewsCount reviews)',
+                                                    '(${_reviewsCount.humanizedCount()} reviews)',
                                                     style: TextStyle(
                                                       fontSize: 12,
                                                       fontWeight:
@@ -1343,10 +1343,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 Row(
                                   children: [
                                     Text(
-                                      '$followers',
+                                      followers.humanizedCompact(),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                     const SizedBox(width: 4),
@@ -1361,10 +1364,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                                     ),
                                     const SizedBox(width: 12),
                                     Text(
-                                      '$following',
+                                      following.humanizedCompact(),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                     const SizedBox(width: 4),
@@ -1385,10 +1391,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      '$likes',
+                                      likes.humanizedCompact(),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                     const SizedBox(width: 4),
@@ -1419,7 +1428,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           height: 1.4,
                         ),
                       ),
-                      if (_memberSince != null) ...[
+                      if (_memberSinceDate != null) ...[
                         const SizedBox(height: 12),
                         Row(
                           children: [
@@ -1430,7 +1439,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'Member since $_memberSince',
+                              'Member since ${_memberSinceDate.formattedMonthYear(Localizations.localeOf(context).languageCode)}',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -1460,6 +1469,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             ],
           ),
         ),
+      ),
       );
     }
 
@@ -1548,10 +1558,10 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     if (!show) return const SliverToBoxAdapter(child: SizedBox.shrink());
 
-    return const SliverToBoxAdapter(
+    return SliverToBoxAdapter(
       child: Padding(
-        padding: EdgeInsets.only(bottom: 120),
-        child: Center(child: CircularProgressIndicator()),
+        padding: EdgeInsets.only(bottom: 100 + BottomPadding.of(context)),
+        child: const Center(child: CircularProgressIndicator()),
       ),
     );
   }
@@ -1588,7 +1598,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         : 2;
 
     return SliverPadding(
-      padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
+      padding: const EdgeInsets.all(16.0).copyWith(
+        bottom: 100 + BottomPadding.of(context),
+      ),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,
@@ -1652,7 +1664,9 @@ class _ProfileScreenState extends State<ProfileScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SliverPadding(
-      padding: const EdgeInsets.all(16.0).copyWith(bottom: 100),
+      padding: const EdgeInsets.all(16.0).copyWith(
+        bottom: 100 + BottomPadding.of(context),
+      ),
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
           final order = orders[index];
@@ -1662,12 +1676,18 @@ class _ProfileScreenState extends State<ProfileScreen>
               ? listingsList.first
               : null;
 
-          final String title = listing?['title'] as String? ?? 'Physical Media';
-          final String artist =
-              listing?['artist'] as String? ?? 'Various Artists';
+          final String title = (listing?['title'] as String?).orPlaceholder(
+            'Physical Media',
+          );
+          final String artist = (listing?['artist'] as String?).orPlaceholder(
+            'Various Artists',
+          );
           final String? coverUrl = listing?['cover_art_url'] as String?;
-          final String mediaType = listing?['media_type'] as String? ?? 'CD';
-          final String status = order['status'] as String? ?? 'pending_payment';
+          final String mediaType = (listing?['media_type'] as String?)
+              .orPlaceholder('CD');
+          final String status = (order['status'] as String?).orPlaceholder(
+            'pending_payment',
+          );
 
           final resolvedCover = coverUrl != null
               ? SupabaseService.instance.getImageUrl(coverUrl)
@@ -1703,26 +1723,40 @@ class _ProfileScreenState extends State<ProfileScreen>
                         height: 60,
                         color: isDark ? Colors.white10 : Colors.black12,
                         child: resolvedCover != null
-                            ? CachedNetworkImage(
-                                imageUrl: resolvedCover,
-                                httpHeaders: imageHeaders,
+                            ? ImageFade(
+                                image: ResizeImage(
+                                  CachedNetworkImageProvider(
+                                    resolvedCover,
+                                    headers: imageHeaders,
+                                  ),
+                                  width: 150,
+                                  height: 150,
+                                ),
+                                width: 60,
+                                height: 60,
                                 fit: BoxFit.cover,
-                                memCacheWidth: 150,
-                                memCacheHeight: 150,
-                                errorWidget: (context, url, err) =>
-                                    SvgPicture.asset(
-                                      mediaType == 'Vinyl'
-                                          ? 'assets/svg/vinyl.svg'
-                                          : 'assets/svg/cd.svg',
-                                      width: 30,
-                                      height: 30,
-                                      colorFilter: ColorFilter.mode(
-                                        isDark
-                                            ? Colors.white30
-                                            : Colors.black26,
-                                        BlendMode.srcIn,
-                                      ),
+                                placeholder: Container(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.grey.shade100,
+                                ),
+                                errorBuilder: (context, exception) => Container(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.grey.shade100,
+                                  alignment: Alignment.center,
+                                  child: SvgPicture.asset(
+                                    mediaType == 'Vinyl'
+                                        ? 'assets/svg/vinyl.svg'
+                                        : 'assets/svg/cd.svg',
+                                    width: 30,
+                                    height: 30,
+                                    colorFilter: ColorFilter.mode(
+                                      isDark ? Colors.white30 : Colors.black26,
+                                      BlendMode.srcIn,
                                     ),
+                                  ),
+                                ),
                               )
                             : SvgPicture.asset(
                                 mediaType == 'Vinyl'
@@ -1799,10 +1833,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '₱${total.toStringAsFixed(2)}',
+                          total.humanizedCurrency('PHP'),
                           style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                             color: isDark
                                 ? AppColors.darkPrimary
                                 : AppColors.primary,

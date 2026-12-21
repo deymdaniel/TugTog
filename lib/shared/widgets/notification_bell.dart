@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 
 class NotificationBell extends StatefulWidget {
@@ -89,7 +90,7 @@ class _NotificationBellState extends State<NotificationBell> {
   @override
   Widget build(BuildContext context) {
     final semanticLabel = _unreadCount > 0
-        ? 'Notifications, $_unreadCount unread'
+        ? 'Notifications, ${_unreadCount.humanizedCount()} unread'
         : 'Notifications';
 
     return Semantics(
@@ -135,6 +136,7 @@ class _NotificationBellState extends State<NotificationBell> {
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         height: 1,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                       textAlign: TextAlign.center,
                     ),

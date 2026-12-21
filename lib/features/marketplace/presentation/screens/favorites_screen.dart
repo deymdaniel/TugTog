@@ -8,10 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/shared/widgets/listing_card.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -250,10 +252,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       );
     } else {
       bodyWidget = RefreshIndicator(
-        onRefresh: _fetchFavorites,
+        onRefresh: () {
+          HapticsHelper.medium();
+          return _fetchFavorites();
+        },
         child: GridView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16)
+              .copyWith(bottom: BottomPadding.of(context)),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: gridColumns,
             childAspectRatio: 0.62,

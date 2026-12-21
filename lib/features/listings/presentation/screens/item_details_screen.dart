@@ -4,15 +4,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
+import 'package:tugtog/shared/widgets/edgy.dart';
 import 'package:tugtog/features/listings/presentation/screens/listing_form_screen.dart';
 
 class ItemDetailsScreen extends StatefulWidget {
@@ -413,12 +419,21 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         DateTime.parse(lockedUntilStr).toLocal().isAfter(DateTime.now());
 
     final double price = (_listingData['price_cents'] as int) / 100;
-    final title = _listingData['title'] as String? ?? 'Unknown Title';
-    final artist = _listingData['artist'] as String? ?? 'Unknown Artist';
-    final mediaType = _listingData['media_type'] as String? ?? 'CD';
-    final grade = _listingData['condition_grade'] as String? ?? 'VG+';
-    final method =
-        _listingData['grading_method'] as String? ?? 'Visual Grade Only';
+    final title = (_listingData['title'] as String?).orPlaceholder(
+      'Unknown Title',
+    );
+    final artist = (_listingData['artist'] as String?).orPlaceholder(
+      'Unknown Artist',
+    );
+    final mediaType = (_listingData['media_type'] as String?).orPlaceholder(
+      'CD',
+    );
+    final grade = (_listingData['condition_grade'] as String?).orPlaceholder(
+      'VG+',
+    );
+    final method = (_listingData['grading_method'] as String?).orPlaceholder(
+      'Visual Grade Only',
+    );
     final genres = List<String>.from(
       (_listingData['genre'] as Iterable<Object?>?) ?? const [],
     );
@@ -480,14 +495,19 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (isHighlyInactiveSeller && !_isSelfSeller)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (isHighlyInactiveSeller && !_isSelfSeller)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(16),
@@ -641,34 +661,44 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                             );
                                           },
                                           itemBuilder: (context, index) {
-                                            return CachedNetworkImage(
-                                              imageUrl: _carouselImages[index],
-                                              httpHeaders: imageHeaders,
+                                            return ImageFade(
+                                              image: CachedNetworkImageProvider(
+                                                _carouselImages[index],
+                                                headers: imageHeaders,
+                                              ),
                                               fit: BoxFit.cover,
-                                              placeholder: (context, url) =>
-                                                  const Center(
-                                                    child:
-                                                        CircularProgressIndicator(),
-                                                  ),
-                                              errorWidget:
-                                                  (
-                                                    context,
-                                                    url,
-                                                    error,
-                                                  ) => SvgPicture.asset(
-                                                    mediaType == 'Vinyl'
-                                                        ? 'assets/svg/vinyl.svg'
-                                                        : 'assets/svg/cd.svg',
-                                                    width: 90,
-                                                    height: 90,
-                                                    colorFilter:
-                                                        ColorFilter.mode(
-                                                          isDark
-                                                              ? Colors.white30
-                                                              : Colors.black26,
-                                                          BlendMode.srcIn,
+                                              placeholder: Container(
+                                                color: isDark
+                                                    ? Colors.white10
+                                                    : Colors.grey.shade100,
+                                              ),
+                                              errorBuilder:
+                                                  (context, exception) =>
+                                                      Container(
+                                                        color: isDark
+                                                            ? Colors.white10
+                                                            : Colors
+                                                                  .grey
+                                                                  .shade100,
+                                                        alignment:
+                                                            Alignment.center,
+                                                        child: SvgPicture.asset(
+                                                          mediaType == 'Vinyl'
+                                                              ? 'assets/svg/vinyl.svg'
+                                                              : 'assets/svg/cd.svg',
+                                                          width: 90,
+                                                          height: 90,
+                                                          colorFilter:
+                                                              ColorFilter.mode(
+                                                                isDark
+                                                                    ? Colors
+                                                                          .white30
+                                                                    : Colors
+                                                                          .black26,
+                                                                BlendMode.srcIn,
+                                                              ),
                                                         ),
-                                                  ),
+                                                      ),
                                             );
                                           },
                                         ),
@@ -749,31 +779,44 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-
-                      // Metadata Chips
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _buildMetadataChip(
-                              mediaType,
-                              isDark,
-                              primary: true,
-                            ),
-                            if (year != null) ...[
-                              const SizedBox(width: 8),
-                              _buildMetadataChip('Year: $year', isDark),
-                            ],
-                            ...genres.map(
-                              (g) => Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: _buildMetadataChip(g, isDark),
-                              ),
-                            ),
                           ],
                         ),
                       ),
-                      if (_listingData['created_at'] != null) ...[
+
+                      // Metadata Chips
+                      Edgy(
+                        axis: Axis.horizontal,
+                        fadeStart: false,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Row(
+                            children: [
+                              _buildMetadataChip(
+                                mediaType,
+                                isDark,
+                                primary: true,
+                              ),
+                              if (year != null) ...[
+                                const SizedBox(width: 8),
+                                _buildMetadataChip('Year: $year', isDark),
+                              ],
+                              ...genres.map(
+                                (g) => Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: _buildMetadataChip(g, isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_listingData['created_at'] != null) ...[
                         const SizedBox(height: 12),
                         Row(
                           children: [
@@ -788,6 +831,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                             Text(
                               _formatUploadedDate(
                                 _listingData['created_at'] as String?,
+                                Localizations.localeOf(context).languageCode,
                               ),
                               style: TextStyle(
                                 fontSize: 12,
@@ -871,8 +915,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                       const SizedBox(height: 24),
 
                       // Seller Notes
-                      if (_listingData['notes'] != null &&
-                          _listingData['notes'].toString().isNotEmpty) ...[
+                      if ((_listingData['notes']?.toString()).isUsable) ...[
                         const Text(
                           'SELLER NOTES',
                           style: TextStyle(
@@ -883,7 +926,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          _listingData['notes'].toString(),
+                          (_listingData['notes']?.toString()).orPlaceholder(),
                           style: TextStyle(
                             fontSize: 14,
                             height: 1.5,
@@ -930,24 +973,55 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                             padding: const EdgeInsets.all(16.0),
                             child: Row(
                               children: [
-                                CircleAvatar(
-                                  radius: 32,
-                                  backgroundColor: isDark
-                                      ? Colors.white12
-                                      : Colors.black12,
-                                  backgroundImage:
-                                      _listingData['profiles']?['avatar_url'] !=
-                                          null
-                                      ? NetworkImage(
-                                          _listingData['profiles']['avatar_url']
-                                              as String,
-                                        )
-                                      : null,
-                                  child:
-                                      _listingData['profiles']?['avatar_url'] ==
-                                          null
-                                      ? const Icon(LucideIcons.user, size: 32)
-                                      : null,
+                                ClipOval(
+                                  child: Container(
+                                    width: 64,
+                                    height: 64,
+                                    color: isDark
+                                        ? Colors.white12
+                                        : Colors.black12,
+                                    child:
+                                        _listingData['profiles']?['avatar_url'] !=
+                                            null
+                                        ? ImageFade(
+                                            image: CachedNetworkImageProvider(
+                                              _listingData['profiles']['avatar_url']
+                                                  as String,
+                                            ),
+                                            width: 64,
+                                            height: 64,
+                                            fit: BoxFit.cover,
+                                            placeholder: Container(
+                                              color: isDark
+                                                  ? Colors.white10
+                                                  : Colors.grey.shade100,
+                                            ),
+                                            errorBuilder:
+                                                (context, exception) =>
+                                                    Container(
+                                                      color: isDark
+                                                          ? Colors.white10
+                                                          : Colors
+                                                                .grey
+                                                                .shade100,
+                                                      child: Center(
+                                                        child: Icon(
+                                                          Icons.error_outline,
+                                                          size: 20,
+                                                          color: isDark
+                                                              ? Colors.white30
+                                                              : Colors
+                                                                    .grey
+                                                                    .shade400,
+                                                        ),
+                                                      ),
+                                                    ),
+                                          )
+                                        : const Icon(
+                                            LucideIcons.user,
+                                            size: 32,
+                                          ),
+                                  ),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
@@ -956,7 +1030,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '@${_listingData['profiles']?['username'] ?? 'unknown'}',
+                                        '@${(_listingData['profiles']?['username']?.toString()).orPlaceholder('unknown')}',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w900,
                                           fontSize: 18,
@@ -1001,7 +1075,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                                 }),
                                                 const SizedBox(width: 8),
                                                 Text(
-                                                  '($_totalReviews)',
+                                                  '(${_totalReviews.humanizedCount()})',
                                                   style: TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.bold,
@@ -1089,6 +1163,9 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1165,10 +1242,11 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                     ),
                   ),
                   Text(
-                    '₱${price.toStringAsFixed(2)}',
+                    price.humanizedCurrency('PHP'),
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isDark ? AppColors.darkPrimary : AppColors.primary,
                     ),
                   ),
@@ -1259,6 +1337,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                   );
                                   if (!context.mounted) return;
                                   Navigator.pop(context);
+                                  HapticsHelper.success();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text(
@@ -1298,6 +1377,7 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
                                 } catch (e) {
                                   if (!context.mounted) return;
                                   Navigator.pop(context);
+                                  HapticsHelper.error();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text('Failed to update: $e'),
@@ -1666,27 +1746,10 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
     } catch (_) {}
   }
 
-  String _formatUploadedDate(String? createdAtStr) {
+  String _formatUploadedDate(String? createdAtStr, String languageCode) {
     if (createdAtStr == null) return 'Unknown Date';
-    try {
-      final date = DateTime.parse(createdAtStr).toLocal();
-      final months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-      ];
-      return 'Listed: ${months[date.month - 1]} ${date.day}, ${date.year}';
-    } catch (_) {
-      return 'Unknown Date';
-    }
+    final date = DateTime.tryParse(createdAtStr);
+    if (date == null) return 'Unknown Date';
+    return 'Listed: ${date.formattedDate(languageCode)}';
   }
 }

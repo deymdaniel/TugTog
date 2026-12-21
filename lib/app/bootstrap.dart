@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:marionette_flutter/marionette_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:tugtog/app/app.dart';
 import 'package:tugtog/app/providers/app_providers.dart';
+import 'package:tugtog/app/widgets/friendly_error_view.dart';
 import 'package:tugtog/core/config/env_config.dart';
 import 'package:tugtog/core/logging/app_logger.dart';
 import 'package:tugtog/core/services/metadata_engine_service.dart';
@@ -44,6 +46,9 @@ Future<void> bootstrap({AppEnvironment? expectedEnvironment}) async {
     );
     return true;
   };
+
+  ErrorWidget.builder = (FlutterErrorDetails details) =>
+      FriendlyErrorView(details: details);
 
   if (config.sentryDsn.isNotEmpty) {
     await SentryFlutter.init((options) {
@@ -84,6 +89,9 @@ Future<void> _bootstrapServicesAndRun(EnvConfig config) async {
 
   // Initialize Local Database (Hive)
   await Hive.initFlutter();
+
+  // Initialize intl date formatting symbols for user locales
+  await initializeDateFormatting();
 
   // Initialize Core Services concurrently
   await Future.wait([

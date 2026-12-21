@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/phone_number_formatter.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'dart:async';
 
 class EditProfileScreen extends StatefulWidget {
@@ -34,6 +36,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _fullNameController = TextEditingController();
   final _bioController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _phoneInputFormatter = createPhoneNumberInputFormatter();
 
   // Address Controllers
   final _searchAddressController = TextEditingController();
@@ -102,7 +105,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       _fullNameController.text = data['full_name'] as String? ?? '';
       _bioController.text = data['bio'] as String? ?? '';
-      _phoneController.text = data['phone'] as String? ?? '';
+      _phoneController.text = (data['phone'] as String? ?? '').maskPhoneNumber;
 
       final addr = data['shipping_address'] as Map<String, dynamic>?;
       if (addr != null) {
@@ -299,7 +302,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSaving = true);
 
     try {
-      final phone = _phoneController.text.trim();
+      final phone = _phoneController.text.unmaskPhoneNumber;
 
       // Enforce Philippine mobile phone validation for Lalamove validation
       final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
@@ -474,7 +477,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 40).copyWith(
+                  bottom: BottomPadding.of(context, minimum: 40),
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 640),
@@ -483,6 +488,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       children: [
                         TextFormField(
                           controller: _fullNameController,
+                          textInputAction: TextInputAction.next,
                           decoration: _buildInputDecoration(
                             labelText: 'FULL NAME',
                             isDark: isDark,
@@ -512,19 +518,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         TextFormField(
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: [_phoneInputFormatter],
                           decoration: _buildInputDecoration(
                             labelText: 'MOBILE PHONE NUMBER',
-                            hintText: 'e.g. 09171234567',
+                            hintText: 'e.g. 0917 123 4567',
                             isDark: isDark,
                             theme: theme,
                             prefixIcon: const Icon(LucideIcons.phone, size: 18),
                           ),
                           validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
+                            final rawPhone = (val ?? '').unmaskPhoneNumber;
+                            if (rawPhone.isEmpty) {
                               return 'Phone number is required for Lalamove';
                             }
                             final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
-                            if (!phoneRegex.hasMatch(val.trim())) {
+                            if (!phoneRegex.hasMatch(rawPhone)) {
                               return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
                             }
                             return null;
@@ -546,6 +555,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         // Autocomplete Search Field
                         TextFormField(
                           controller: _searchAddressController,
+                          textInputAction: TextInputAction.next,
                           onChanged: _onAddressChanged,
                           decoration: _buildInputDecoration(
                             labelText: 'SEARCH ADDRESS',
@@ -617,6 +627,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         const SizedBox(height: 16),
                         TextFormField(
                           controller: _streetController,
+                          textInputAction: TextInputAction.next,
                           decoration: _buildInputDecoration(
                             labelText: 'STREET ADDRESS / HOUSE NO.',
                             isDark: isDark,
@@ -633,6 +644,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             Expanded(
                               child: TextFormField(
                                 controller: _cityController,
+                                textInputAction: TextInputAction.next,
                                 decoration: _buildInputDecoration(
                                   labelText: 'CITY',
                                   isDark: isDark,
@@ -648,6 +660,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             Expanded(
                               child: TextFormField(
                                 controller: _provinceController,
+                                textInputAction: TextInputAction.next,
                                 decoration: _buildInputDecoration(
                                   labelText: 'PROVINCE',
                                   isDark: isDark,
@@ -668,6 +681,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               child: TextFormField(
                                 controller: _postalCodeController,
                                 keyboardType: TextInputType.number,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _saveProfile(),
                                 decoration: _buildInputDecoration(
                                   labelText: 'ZIP CODE',
                                   isDark: isDark,

@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 
 class PhasePaidEscrow extends StatefulWidget {
@@ -54,8 +56,8 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
         const SizedBox(height: 8),
         Text(
           widget.isSeller
-              ? 'The buyer has secured ₱${price.toStringAsFixed(2)} in escrow. You may now pack the item and dispatch it via Lalamove.'
-              : '₱${price.toStringAsFixed(2)} is locked in escrow. The seller has been notified to dispatch the item.',
+              ? 'The buyer has secured ${price.humanizedCurrency('PHP')} in escrow. You may now pack the item and dispatch it via Lalamove.'
+              : '${price.humanizedCurrency('PHP')} is locked in escrow. The seller has been notified to dispatch the item.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: widget.isDark
@@ -77,6 +79,7 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
                         body: {'order_id': widget.order['id']},
                       );
                       if (!context.mounted) return;
+                      HapticsHelper.success();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
@@ -86,6 +89,7 @@ class _PhasePaidEscrowState extends State<PhasePaidEscrow> {
                       );
                     } catch (e) {
                       if (!context.mounted) return;
+                      HapticsHelper.error();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('Failed to dispatch: $e')),
                       );

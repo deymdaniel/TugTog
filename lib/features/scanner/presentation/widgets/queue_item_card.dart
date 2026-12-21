@@ -2,10 +2,15 @@ import 'dart:io';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:image_fade/image_fade.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
 
 class QueueItemCard extends StatefulWidget {
   final Map<String, dynamic> item;
@@ -20,6 +25,7 @@ class QueueItemCard extends StatefulWidget {
   final VoidCallback onConditionTapped;
   final VoidCallback onPhotoTapped;
   final VoidCallback onDelete;
+  final bool isFirst;
   final VoidCallback onTap;
 
   const QueueItemCard({
@@ -29,6 +35,7 @@ class QueueItemCard extends StatefulWidget {
     required this.isSelectionMode,
     required this.isInvalid,
     required this.isPro,
+    this.isFirst = false,
     this.onSplit,
     required this.onSelect,
     required this.onLongPress,
@@ -43,9 +50,46 @@ class QueueItemCard extends StatefulWidget {
   State<QueueItemCard> createState() => _QueueItemCardState();
 }
 
-class _QueueItemCardState extends State<QueueItemCard> {
-  double _dismissProgress = 0.0;
-  bool _dismissThresholdReached = false;
+class _QueueItemCardState extends State<QueueItemCard>
+    with SingleTickerProviderStateMixin {
+  late final SlidableController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = SlidableController(this);
+    if (widget.isFirst && !widget.isSelectionMode) {
+      _maybeRunPreview();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _maybeRunPreview() async {
+    final box = Hive.isBoxOpen('ui_hints')
+        ? Hive.box<bool>('ui_hints')
+        : await Hive.openBox<bool>('ui_hints');
+    if (box.get('queue_item_swipe_hint', defaultValue: false) == true) {
+      return;
+    }
+    await box.put('queue_item_swipe_hint', true);
+    await _runPreview();
+  }
+
+  Future<void> _runPreview() async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    await _controller.openEndActionPane(
+      duration: const Duration(milliseconds: 400),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    await _controller.close(duration: const Duration(milliseconds: 300));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +106,9 @@ class _QueueItemCardState extends State<QueueItemCard> {
         : <dynamic, dynamic>{};
 
     // Parse title and artist
-    final String fullTitle = result['title'] as String? ?? 'Unknown Release';
+    final String fullTitle = (result['title'] as String?).orPlaceholder(
+      'Unknown Release',
+    );
     String parsedTitle = fullTitle;
     String parsedArtist = 'Unknown Artist';
     if (fullTitle.contains(' - ')) {
@@ -82,7 +128,8 @@ class _QueueItemCardState extends State<QueueItemCard> {
 
     final coverUrl = result['cover_image'] as String?;
 
-    final String rawCondition = widget.item['condition'] as String? ?? 'Grade';
+    final String rawCondition = (widget.item['condition'] as String?)
+        .orPlaceholder('Grade');
     final String compactCondition = rawCondition.contains('(')
         ? rawCondition.split('(').last.replaceAll(')', '').trim()
         : rawCondition;
@@ -112,16 +159,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
         padding: EdgeInsets.all(widget.isSelected ? 11 : 12),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            bottomLeft: const Radius.circular(16),
-            topRight: Radius.circular(
-              (16.0 * (1.0 - _dismissProgress * 20)).clamp(0.0, 16.0),
-            ),
-            bottomRight: Radius.circular(
-              (16.0 * (1.0 - _dismissProgress * 20)).clamp(0.0, 16.0),
-            ),
-          ),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: borderColor,
             width: widget.isSelected ? 2 : 1,
@@ -132,6 +170,7 @@ class _QueueItemCardState extends State<QueueItemCard> {
             // Checkbox (Selection Mode Only)
             if (widget.isSelectionMode)
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: widget.onSelect,
                 child: Padding(
                   padding: const EdgeInsets.only(right: 12),
@@ -185,19 +224,43 @@ class _QueueItemCardState extends State<QueueItemCard> {
                             fit: BoxFit.cover,
                           )
                         : (coverUrl != null
-                              ? Image.network(
-                                  coverUrl,
-                                  headers: SupabaseService.instance.authHeaders,
+                              ? ImageFade(
+                                  image: ResizeImage(
+                                    NetworkImage(
+                                      coverUrl,
+                                      headers:
+                                          SupabaseService.instance.authHeaders,
+                                    ),
+                                    width: 120,
+                                    height: 120,
+                                  ),
                                   width: 60,
                                   height: 60,
-                                  cacheWidth: 120,
-                                  cacheHeight: 120,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
+                                  placeholder: Container(
                                     width: 60,
                                     height: 60,
-                                    color: Colors.grey,
+                                    color: isDark
+                                        ? Colors.white10
+                                        : Colors.grey.shade100,
                                   ),
+                                  errorBuilder: (context, exception) =>
+                                      Container(
+                                        width: 60,
+                                        height: 60,
+                                        color: isDark
+                                            ? Colors.white10
+                                            : Colors.grey.shade100,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.error_outline,
+                                            size: 20,
+                                            color: isDark
+                                                ? Colors.white30
+                                                : Colors.grey.shade400,
+                                          ),
+                                        ),
+                                      ),
                                 )
                               : Container(
                                   width: 60,
@@ -247,12 +310,13 @@ class _QueueItemCardState extends State<QueueItemCard> {
                         ),
                         child: Center(
                           child: Text(
-                            '$quantity',
+                            quantity.humanizedCount(),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                               height: 1.0,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
@@ -342,10 +406,20 @@ class _QueueItemCardState extends State<QueueItemCard> {
                               children: [
                                 Text(
                                   widget.item['price'] != null
-                                      ? '₱${widget.item['price']}'
+                                      ? (widget.item['price'] is num
+                                                ? widget.item['price'] as num
+                                                : num.tryParse(
+                                                        widget.item['price']
+                                                            .toString(),
+                                                      ) ??
+                                                      0)
+                                            .humanizedCurrency('PHP')
                                       : 'Price',
                                   style: TextStyle(
                                     fontSize: 12,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                     color: widget.item['price'] != null
                                         ? (isDark
                                               ? Colors.white70
@@ -491,66 +565,25 @@ class _QueueItemCardState extends State<QueueItemCard> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Dismissible(
-        key: Key(widget.item['id']?.toString() ?? UniqueKey().toString()),
-        direction: DismissDirection.endToStart,
-        background: const SizedBox.shrink(),
-        onUpdate: (details) {
-          if (details.reached != _dismissThresholdReached) {
-            setState(() {
-              _dismissThresholdReached = details.reached;
-            });
-            if (details.reached) {
-              HapticFeedback.mediumImpact();
-            } else {
-              HapticFeedback.lightImpact();
-            }
-          }
-          setState(() {
-            _dismissProgress = details.progress;
-          });
-        },
-        secondaryBackground: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 24),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Colors.redAccent.withValues(alpha: 0.4),
-                Colors.redAccent.withValues(alpha: 0.95),
-              ],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
+      child: Slidable(
+        controller: _controller,
+        endActionPane: ActionPane(
+          extentRatio: 0.2,
+          motion: const DrawerMotion(),
+          children: [
+            SlidableAction(
+              onPressed: (_) {
+                HapticFeedback.mediumImpact();
+                widget.onDelete();
+              },
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              icon: LucideIcons.trash2,
+              borderRadius: BorderRadius.circular(16),
             ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Colors.redAccent.withValues(alpha: 0.3),
-              width: 1,
-            ),
-          ),
-          child: AnimatedScale(
-            scale: _dismissThresholdReached ? 1.25 : 1.0,
-            duration: const Duration(milliseconds: 150),
-            child: AnimatedRotation(
-              turns: _dismissThresholdReached ? -0.05 : 0.0,
-              duration: const Duration(milliseconds: 150),
-              child: Icon(
-                LucideIcons.trash2,
-                color: _dismissThresholdReached
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.7),
-                size: 24,
-              ),
-            ),
-          ),
+          ],
         ),
-        onDismissed: (_) {
-          widget.onDelete();
-        },
-        child: Opacity(
-          opacity: (1.0 - _dismissProgress).clamp(0.1, 1.0),
-          child: cardWidget,
-        ),
+        child: cardWidget,
       ),
     );
   }

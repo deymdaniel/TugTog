@@ -61,6 +61,12 @@ dependencies:
   path: ^1.9.1
   marionette_flutter: ^0.6.0
   sentry_flutter: ^10.9.0
+  stupid_simple_sheet: ^0.0.2
+  flutter_slidable: ^5.2.0
+  intl: ^0.20.3
+  mask_text_input_formatter: ^2.9.0
+  haptic_feedback: ^1.0.0
+  image_fade: ^0.6.2
 
 dev_dependencies:
   flutter_test:

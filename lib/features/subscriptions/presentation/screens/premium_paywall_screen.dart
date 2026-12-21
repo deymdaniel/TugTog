@@ -6,6 +6,8 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/revenuecat_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/shared/widgets/progressive_fade.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 
 class PremiumPaywallScreen extends StatefulWidget {
   const PremiumPaywallScreen({super.key});
@@ -434,8 +436,9 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: SingleChildScrollView(
-        child: Center(
+      body: ProgressiveFade(
+        child: SingleChildScrollView(
+          child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
@@ -669,6 +672,9 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                                           fontSize: 22,
                                           fontWeight: FontWeight.w900,
                                           color: Colors.white,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                       ),
                                       SizedBox(height: 4),
@@ -738,6 +744,9 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                                               fontSize: 22,
                                               fontWeight: FontWeight.w900,
                                               color: Colors.white,
+                                              fontFeatures: [
+                                                FontFeature.tabularFigures(),
+                                              ],
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -939,13 +948,14 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 32),
+                      SizedBox(height: BottomPadding.of(context, minimum: 32)),
                     ],
                   ),
                 ),
               ],
             ),
           ),
+        ),
         ),
       ),
     );

@@ -11,6 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:dotted_border/dotted_border.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 
 // Background isolate function for cropping to perfectly match the 1:1 preview
 Future<String> _processImageCrop(List<String> args) async {
@@ -114,6 +115,7 @@ class _InAppCameraScreenState extends State<InAppCameraScreen> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error: $e')));

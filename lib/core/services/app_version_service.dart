@@ -38,6 +38,22 @@ class AppVersionService {
 
   static final AppVersionService instance = AppVersionService._internal();
 
+  /// Compares two semantic version strings using numeric major.minor.patch
+  /// ordering. Returns `-1` when [a] < [b], `0` when equal, `1` when [a] > [b],
+  /// or `null` when either input is malformed.
+  static int? compareVersions(String a, String b) {
+    final parsedA = _parseSemver(a);
+    final parsedB = _parseSemver(b);
+    if (parsedA == null || parsedB == null) {
+      return null;
+    }
+    for (var i = 0; i < 3; i++) {
+      if (parsedA[i] < parsedB[i]) return -1;
+      if (parsedA[i] > parsedB[i]) return 1;
+    }
+    return 0;
+  }
+
   /// Returns `true` strictly when [currentVersion] is older than
   /// [minSupportedVersion] using numeric major.minor.patch comparison.
   /// Returns `false` for malformed inputs (fail-open).
@@ -45,16 +61,8 @@ class AppVersionService {
     String currentVersion,
     String minSupportedVersion,
   ) {
-    final current = _parseSemver(currentVersion);
-    final minimum = _parseSemver(minSupportedVersion);
-    if (current == null || minimum == null) {
-      return false;
-    }
-    for (var i = 0; i < 3; i++) {
-      if (current[i] < minimum[i]) return true;
-      if (current[i] > minimum[i]) return false;
-    }
-    return false;
+    final cmp = compareVersions(currentVersion, minSupportedVersion);
+    return cmp != null && cmp < 0;
   }
 
   static List<int>? _parseSemver(String raw) {

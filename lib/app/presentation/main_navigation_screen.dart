@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/navigation/adaptive_sheet_route.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/features/marketplace/presentation/screens/marketplace_feed_screen.dart';
@@ -133,7 +134,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final segmentWidth = width / 4;
     int newIndex = (localPosition.dx / segmentWidth).floor().clamp(0, 3);
 
-    if (_currentIndex == newIndex) {
+    if (_pressedIndex == null && _currentIndex == newIndex) {
       SupabaseService.instance.notifyNavigationTabTapped(newIndex);
     }
 
@@ -355,41 +356,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                 .auth
                                 .currentUser;
                             void navigateToScan() {
-                              Navigator.push(
-                                context,
-                                PageRouteBuilder<void>(
-                                  pageBuilder:
-                                      (
-                                        context,
-                                        animation,
-                                        secondaryAnimation,
-                                      ) => const ScanListingScreen(),
-                                  transitionsBuilder:
-                                      (
-                                        context,
-                                        animation,
-                                        secondaryAnimation,
-                                        child,
-                                      ) {
-                                        const begin = Offset(
-                                          0.0,
-                                          1.0,
-                                        ); // Slide up from bottom
-                                        const end = Offset.zero;
-                                        const curve = Curves.easeOutCubic;
-                                        final tween = Tween(
-                                          begin: begin,
-                                          end: end,
-                                        ).chain(CurveTween(curve: curve));
-                                        return SlideTransition(
-                                          position: animation.drive(tween),
-                                          child: child,
-                                        );
-                                      },
-                                  transitionDuration: disableAnimations
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 300),
-                                ),
+                              Navigator.of(context).push(
+                                const ScanListingScreen()
+                                    .asAdaptiveSheetRoute<void>(),
                               );
                             }
 

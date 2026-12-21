@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/features/orders/presentation/widgets/order_summary_panel.dart';
 import 'package:tugtog/features/orders/presentation/widgets/phase_pending_payment.dart';
 import 'package:tugtog/features/orders/presentation/widgets/phase_paid_escrow.dart';
@@ -145,7 +146,9 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
               Expanded(
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24.0),
+                    padding: const EdgeInsets.all(24.0).copyWith(
+                      bottom: BottomPadding.of(context, minimum: 24),
+                    ),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: Column(

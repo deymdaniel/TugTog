@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/shared/widgets/edgy.dart';
 
 class StatusStepper extends StatelessWidget {
   final String currentStatus;
@@ -60,11 +61,14 @@ class StatusStepper extends StatelessWidget {
       }
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return Edgy(
+      axis: Axis.horizontal,
+      fadeStart: false,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
         children: List.generate(steps.length, (index) {
           final step = steps[index];
           final isCompleted = currentIndex > index;
@@ -154,6 +158,7 @@ class StatusStepper extends StatelessWidget {
             ],
           );
         }),
+      ),
       ),
     );
   }

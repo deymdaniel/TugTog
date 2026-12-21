@@ -12,12 +12,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/shared/widgets/listing_card.dart';
 import 'package:tugtog/shared/widgets/media_type_selector.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/notification_bell.dart';
+import 'package:tugtog/shared/widgets/edgy.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/core/utils/device_performance.dart';
 import 'package:tugtog/features/marketplace/data/feed_cache_service.dart';
 import 'package:tugtog/features/marketplace/presentation/screens/favorites_screen.dart';
@@ -458,8 +461,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
     final showInitialShimmer =
         (_isLoading || _isFeedsLoading) && _listings.isEmpty;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       appBar: AppBar(
         backgroundColor: isDark
             ? AppColors.darkBackground
@@ -497,7 +502,10 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => _fetchListings(isRefresh: true),
+        onRefresh: () {
+          HapticsHelper.medium();
+          return _fetchListings(isRefresh: true);
+        },
         child: CustomScrollView(
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -591,6 +599,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                       ),
                       const SizedBox(height: 12),
                       GridView.builder(
+                        primary: false,
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -651,11 +660,14 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                       const SizedBox(height: 12),
                       SizedBox(
                         height: 280,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          itemCount: _staffPicks.length,
-                          itemBuilder: (context, index) {
+                        child: Edgy(
+                          axis: Axis.horizontal,
+                          fadeStart: false,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            itemCount: _staffPicks.length,
+                            itemBuilder: (context, index) {
                             final l = _staffPicks[index];
                             final listingId = l['id'] as String;
                             final isFavorited = _favoritedIds.contains(
@@ -708,6 +720,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                                 .fadeIn(duration: 200.ms)
                                 .slideY(begin: 0.05);
                           },
+                        ),
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -830,10 +843,13 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                 ),
 
               // Bottom padding spacing to account for floating frosted glass navigation bar
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              SliverToBoxAdapter(
+                child: SizedBox(height: 100 + BottomPadding.of(context)),
+              ),
             ],
           ],
         ),
+      ),
       ),
     );
   }

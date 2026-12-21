@@ -1,13 +1,18 @@
 import 'dart:ui';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/core/logging/app_logger.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:tugtog/shared/widgets/interactive_card.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -170,10 +175,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
-      appBar: AppBar(
-        backgroundColor: isDark
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        appBar: AppBar(
+          backgroundColor: isDark
             ? AppColors.darkBackground
             : AppColors.background,
         elevation: 0,
@@ -203,10 +210,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           : _notifications.isEmpty
           ? _buildEmptyState(isDark)
           : RefreshIndicator(
-              onRefresh: _fetchNotifications,
+              onRefresh: () {
+                HapticsHelper.medium();
+                return _fetchNotifications();
+              },
               child: ListView.separated(
                 controller: _scrollController,
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: 8).copyWith(
+                  bottom: BottomPadding.of(context),
+                ),
                 itemCount: _notifications.length + (_isLoadingMore ? 1 : 0),
                 separatorBuilder: (context, index) => const SizedBox(height: 0),
                 itemBuilder: (context, index) {
@@ -217,10 +229,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     );
                   }
                   final n = _notifications[index];
-                  return _buildNotificationCard(n, isDark);
+                  return _buildNotificationCard(
+                    n,
+                    isDark,
+                    isFirst: index == 0,
+                  );
                 },
               ),
             ),
+      ),
     );
   }
 
@@ -302,7 +319,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _buildNotificationCard(Map<String, dynamic> n, bool isDark) {
+  Widget _buildNotificationCard(
+    Map<String, dynamic> n,
+    bool isDark, {
+    required bool isFirst,
+  }) {
     final isRead = n['is_read'] as bool? ?? false;
     final actionUrl = n['action_url'] as String? ?? '';
 
@@ -314,16 +335,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       iconColor = const Color(0xFFF59E0B); // Amber
     }
 
-    return Dismissible(
+    return _NotificationSlidableItem(
       key: Key(n['id'].toString()),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        color: const Color(0xFFEF4444), // Tailwind Red 500
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20.0),
-        child: const Icon(LucideIcons.trash, color: Colors.white),
-      ),
-      onDismissed: (direction) async {
+      isFirst: isFirst,
+      onDelete: () async {
         setState(() {
           _notifications.removeWhere((item) => item['id'] == n['id']);
         });
@@ -364,6 +379,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               }
             } catch (e) {
               if (mounted) {
+                HapticsHelper.error();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Item no longer available')),
                 );
@@ -407,7 +423,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            n['title'] as String? ?? 'Notification',
+                            (n['title'] as String?).orPlaceholder(
+                              'Notification',
+                            ),
                             style: Theme.of(context).textTheme.bodyLarge
                                 ?.copyWith(
                                   fontWeight: !isRead
@@ -422,7 +440,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                     const SizedBox(height: 6),
                     _buildMessageWithBold(
-                      n['message'] as String? ?? '',
+                      (n['message'] as String?).orPlaceholder(),
                       TextStyle(
                         color: isDark ? Colors.white70 : Colors.black87,
                         fontSize: 14,
@@ -457,6 +475,85 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NotificationSlidableItem extends StatefulWidget {
+  final bool isFirst;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  const _NotificationSlidableItem({
+    super.key,
+    required this.isFirst,
+    required this.onDelete,
+    required this.child,
+  });
+
+  @override
+  State<_NotificationSlidableItem> createState() =>
+      _NotificationSlidableItemState();
+}
+
+class _NotificationSlidableItemState extends State<_NotificationSlidableItem>
+    with SingleTickerProviderStateMixin {
+  late final SlidableController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = SlidableController(this);
+    if (widget.isFirst) {
+      _maybeRunPreview();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _maybeRunPreview() async {
+    final box = Hive.isBoxOpen('ui_hints')
+        ? Hive.box<bool>('ui_hints')
+        : await Hive.openBox<bool>('ui_hints');
+    if (box.get('notifications_swipe_hint', defaultValue: false) == true) {
+      return;
+    }
+    await box.put('notifications_swipe_hint', true);
+    await _runPreview();
+  }
+
+  Future<void> _runPreview() async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    await _controller.openEndActionPane(
+      duration: const Duration(milliseconds: 400),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    await _controller.close(duration: const Duration(milliseconds: 300));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Slidable(
+      controller: _controller,
+      endActionPane: ActionPane(
+        extentRatio: 0.2,
+        motion: const DrawerMotion(),
+        children: [
+          SlidableAction(
+            onPressed: (_) => widget.onDelete(),
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+            icon: LucideIcons.trash,
+          ),
+        ],
+      ),
+      child: widget.child,
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:tugtog/app/presentation/main_navigation_screen.dart';
 import 'package:tugtog/app/router/app_router.dart';
 import 'package:tugtog/app/theme/app_theme.dart';
+import 'package:tugtog/app/widgets/changelog_gate.dart';
 import 'package:tugtog/app/widgets/flavor_banner.dart';
 import 'package:tugtog/app/widgets/force_update_gate.dart';
 import 'package:tugtog/core/config/env_config.dart';
@@ -83,15 +84,45 @@ class _MyAppState extends State<MyApp> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      builder: (context, child) => FlavorBanner(
-        environment: _env.environment,
-        child: GestureDetector(
-          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-          child: child!,
-        ),
+      scrollBehavior: const AlwaysScrollbarBehavior(),
+      builder: (context, child) {
+        final MediaQueryData mediaQueryData = MediaQuery.of(context);
+
+        return MediaQuery(
+          data: mediaQueryData.copyWith(
+            textScaler: mediaQueryData.textScaler.clamp(
+              maxScaleFactor: 1.1,
+            ),
+          ),
+          child: FlavorBanner(
+            environment: _env.environment,
+            child: GestureDetector(
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: child!,
+            ),
+          ),
+        );
+      },
+      home: const ForceUpdateGate(
+        child: ChangelogGate(child: MainNavigationScreen()),
       ),
-      home: const ForceUpdateGate(child: MainNavigationScreen()),
       onGenerateRoute: AppRouter.onGenerateRoute,
+    );
+  }
+}
+
+class AlwaysScrollbarBehavior extends MaterialScrollBehavior {
+  const AlwaysScrollbarBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return Scrollbar(
+      controller: details.controller,
+      child: child,
     );
   }
 }

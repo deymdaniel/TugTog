@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:tugtog/features/chat/domain/chat_room.dart';
 import 'package:tugtog/features/chat/domain/chat_message.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/features/chat/data/chat_repository.dart';
@@ -14,6 +16,9 @@ import 'package:tugtog/features/chat/presentation/widgets/offer_dialog_sheet.dar
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/features/chat/presentation/widgets/chat_offer_bubble.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 
 class ChatRoomScreen extends StatefulWidget {
   final ChatRoom room;
@@ -105,6 +110,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               'Message blocked: Sharing external contact info or payment methods is not allowed.';
         }
 
+        HapticsHelper.error();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -154,7 +160,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         widget.currentUserIdOverride ??
         SupabaseService.instance.client.auth.currentUser?.id ??
         '';
-    final otherName = widget.room.otherMember?['username'] as String? ?? 'User';
+    final otherName = (widget.room.otherMember?['username'] as String?)
+        .orPlaceholder('User');
 
     final imageList = _listingData?['image_urls'] as List?;
     String? rawCoverUrl;
@@ -169,9 +176,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         ? SupabaseService.instance.getImageUrl(rawCoverUrl)
         : null;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(otherName)),
-      body: Column(
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        appBar: AppBar(title: Text(otherName)),
+        body: Column(
         children: [
           // Glassmorphic Listing Header Banner
           if (_listingData != null) ...[
@@ -203,20 +212,40 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       if (coverUrl != null) ...[
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8.0),
-                          child: CachedNetworkImage(
-                            imageUrl: coverUrl,
-                            httpHeaders: SupabaseService.instance.authHeaders,
+                          child: ImageFade(
+                            image: ResizeImage(
+                              CachedNetworkImageProvider(
+                                coverUrl,
+                                headers: SupabaseService.instance.authHeaders,
+                              ),
+                              width: 100,
+                              height: 100,
+                            ),
                             width: 40,
                             height: 40,
                             fit: BoxFit.cover,
-                            memCacheWidth: 100,
-                            memCacheHeight: 100,
-                            placeholder: (context, url) => Container(
+                            placeholder: Container(
                               width: 40,
                               height: 40,
                               color: isDark
                                   ? Colors.white10
-                                  : Colors.black.withValues(alpha: 0.04),
+                                  : Colors.grey.shade100,
+                            ),
+                            errorBuilder: (context, exception) => Container(
+                              width: 40,
+                              height: 40,
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.grey.shade100,
+                              child: Center(
+                                child: Icon(
+                                  Icons.error_outline,
+                                  size: 18,
+                                  color: isDark
+                                      ? Colors.white30
+                                      : Colors.grey.shade400,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -245,7 +274,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _listingData!['title'] as String? ?? '',
+                              (_listingData!['title'] as String?)
+                                  .orPlaceholder(),
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
@@ -255,7 +285,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '₱${((_listingData!['price_cents'] ?? 0) / 100).toStringAsFixed(2)}',
+                              (((_listingData!['price_cents'] as num?) ?? 0) /
+                                      100)
+                                  .humanizedCurrency('PHP'),
                               style: TextStyle(
                                 color: theme.primaryColor,
                                 fontWeight: FontWeight.bold,
@@ -470,7 +502,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                               vertical: 1,
                             ),
                             child: Text(
-                              _formatTimestamp(message.createdAt),
+                              message.createdAt.formattedTime,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isDark ? Colors.white60 : Colors.black54,
@@ -624,10 +656,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
   void _showOfferDialog(BuildContext context, int listingPriceCents) {
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -638,14 +672,5 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         onSendOfferOverride: widget.onSendOfferOverride,
       ),
     );
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final local = dt.toLocal();
-    final hour = local.hour;
-    final minute = local.minute.toString().padLeft(2, '0');
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final formattedHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    return '$formattedHour:$minute $period';
   }
 }

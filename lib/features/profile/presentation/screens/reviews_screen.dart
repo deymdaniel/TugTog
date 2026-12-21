@@ -1,9 +1,11 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class ReviewsScreen extends StatefulWidget {
@@ -86,13 +88,16 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                   'Completed collector transactions and ratings will appear here.',
             )
           : ListView.separated(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(16.0).copyWith(
+                bottom: BottomPadding.of(context),
+              ),
               itemCount: _reviews.length,
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final review = _reviews[index];
                 final reviewer = review['reviewer'] as Map<String, dynamic>?;
-                final reviewerName = reviewer?['username'] as String? ?? 'User';
+                final reviewerName = (reviewer?['username'] as String?)
+                    .orPlaceholder('User');
                 final rating = (review['rating'] as num?)?.toDouble() ?? 0.0;
                 final gradingAccuracy =
                     (review['grading_accuracy'] as num?)?.toDouble() ?? 0.0;
@@ -161,8 +166,8 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        if (comment != null && comment.isNotEmpty) ...[
-                          Text(comment, style: const TextStyle(fontSize: 13)),
+                        if (comment.isUsable) ...[
+                          Text(comment!, style: const TextStyle(fontSize: 13)),
                           const SizedBox(height: 12),
                         ],
                         Container(

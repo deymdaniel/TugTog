@@ -55,7 +55,7 @@ dev-ios: ## Run dev flavor on connected iOS device or simulator
 	@if [ ! -f config/dev.json ] && [ -f .env ]; then \
 		echo "Warning: using legacy .env. Migrate to config/dev.json (see config/env.example.json)."; \
 	fi
-	flutter run -d iphone --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
+	flutter run -d Daniel iPhone --flavor dev -t lib/main_dev.dart $(strip $(DEV_CONFIG_ARG))
 
 dev-android: ## Run dev flavor on connected Android device or emulator
 	@if [ ! -f config/dev.json ] && [ ! -f .env ]; then \

@@ -1,8 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 
 class OrderSummaryPanel extends StatelessWidget {
   final Map<String, dynamic> order;
@@ -82,8 +86,11 @@ class OrderSummaryPanel extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isDark ? Colors.white10 : Colors.black12,
                           borderRadius: BorderRadius.circular(8),
-                          image: coverUrl != null
-                              ? DecorationImage(
+                        ),
+                        child: coverUrl != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: ImageFade(
                                   image: ResizeImage(
                                     CachedNetworkImageProvider(
                                       coverUrl as String,
@@ -93,18 +100,37 @@ class OrderSummaryPanel extends StatelessWidget {
                                     width: 96,
                                     height: 96,
                                   ),
+                                  width: 48,
+                                  height: 48,
                                   fit: BoxFit.cover,
-                                )
-                              : null,
-                        ),
-                        child: coverUrl == null
-                            ? Icon(
+                                  placeholder: Container(
+                                    color: isDark
+                                        ? Colors.white10
+                                        : Colors.grey.shade100,
+                                  ),
+                                  errorBuilder: (context, exception) =>
+                                      Container(
+                                        color: isDark
+                                            ? Colors.white10
+                                            : Colors.grey.shade100,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.error_outline,
+                                            size: 20,
+                                            color: isDark
+                                                ? Colors.white30
+                                                : Colors.grey.shade400,
+                                          ),
+                                        ),
+                                      ),
+                                ),
+                              )
+                            : Icon(
                                 Icons.album,
                                 color: isDark
                                     ? AppColors.darkTextSecondary
                                     : AppColors.textSecondary,
-                              )
-                            : null,
+                              ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -112,7 +138,9 @@ class OrderSummaryPanel extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              listing['title'] as String? ?? 'Unknown Item',
+                              (listing['title'] as String?).orPlaceholder(
+                                'Unknown Item',
+                              ),
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
@@ -123,7 +151,9 @@ class OrderSummaryPanel extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              listing['artist'] as String? ?? 'Unknown Artist',
+                              (listing['artist'] as String?).orPlaceholder(
+                                'Unknown Artist',
+                              ),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: isDark ? Colors.white70 : Colors.black87,
@@ -133,10 +163,12 @@ class OrderSummaryPanel extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '₱${((listing['price_cents'] as int) / 100).toStringAsFixed(2)}',
+                        ((listing['price_cents'] as int) / 100)
+                            .humanizedCurrency('PHP'),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           color: isDark ? Colors.white : Colors.black,
                         ),
                       ),
@@ -164,9 +196,9 @@ class OrderSummaryPanel extends StatelessWidget {
         const SizedBox(height: 12),
         _buildDetailRow(
           'Date Created',
-          DateTime.parse(
-            order['created_at'] as String,
-          ).toLocal().toString().substring(0, 16),
+          DateTime.tryParse(
+            order['created_at'] as String? ?? '',
+          ).formattedDateTime(Localizations.localeOf(context).languageCode),
         ),
         const SizedBox(height: 24),
         Text(
@@ -199,10 +231,12 @@ class OrderSummaryPanel extends StatelessWidget {
               ),
             ),
             Text(
-              '₱${((order['total_price_cents'] as int) / 100).toStringAsFixed(2)}',
+              ((order['total_price_cents'] as int) / 100)
+                  .humanizedCurrency('PHP'),
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
+                fontFeatures: const [FontFeature.tabularFigures()],
                 color: isDark ? Colors.white : Colors.black,
               ),
             ),
@@ -260,9 +294,10 @@ class OrderSummaryPanel extends StatelessWidget {
           ),
         ),
         Text(
-          '₱${(cents / 100).toStringAsFixed(2)}',
+          (cents / 100).humanizedCurrency('PHP'),
           style: TextStyle(
             fontSize: 13,
+            fontFeatures: const [FontFeature.tabularFigures()],
             color: isDark ? Colors.white : Colors.black,
           ),
         ),

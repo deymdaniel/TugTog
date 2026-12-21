@@ -1,9 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
 
 class ListingCard extends StatelessWidget {
@@ -50,23 +53,23 @@ class ListingCard extends StatelessWidget {
         ? SupabaseService.instance.getImageUrl(rawCoverUrl)
         : null;
 
-    final title = listing['title'] as String? ?? '';
-    final artist = listing['artist'] as String? ?? '';
-    final mediaType = listing['media_type'] as String? ?? 'CD';
+    final title = (listing['title'] as String?).orPlaceholder();
+    final artist = (listing['artist'] as String?).orPlaceholder();
+    final mediaType = (listing['media_type'] as String?).orPlaceholder('CD');
 
-    String grade = listing['condition_grade'] as String? ?? 'VG+';
+    String grade = (listing['condition_grade'] as String?).orPlaceholder('VG+');
     if (grade.contains('(') && grade.contains(')')) {
       grade = grade.split('(').last.replaceAll(')', '').trim();
     }
 
     final profiles = listing['profiles'] as Map?;
-    final sellerName = profiles != null
-        ? (profiles['username'] as String? ?? 'seller')
-        : 'seller';
+    final sellerName = (profiles?['username'] as String?).orPlaceholder(
+      'seller',
+    );
 
     final Map<String, String> imageHeaders =
         SupabaseService.instance.authHeaders;
-    final formattedPrice = '₱${price.toStringAsFixed(2)}';
+    final formattedPrice = price.humanizedCurrency('PHP');
 
     return Semantics(
       label: '$title by $artist, $formattedPrice, condition $grade',
@@ -93,26 +96,32 @@ class ListingCard extends StatelessWidget {
                       coverUrl != null
                           ? Hero(
                               tag: heroTag,
-                              child: CachedNetworkImage(
-                                imageUrl: coverUrl,
-                                httpHeaders: imageHeaders,
+                              child: ImageFade(
+                                image: ResizeImage(
+                                  CachedNetworkImageProvider(
+                                    coverUrl,
+                                    headers: imageHeaders,
+                                  ),
+                                  width: 350,
+                                  height: 350,
+                                ),
                                 fit: BoxFit.cover,
-                                memCacheWidth: 350,
-                                memCacheHeight: 350,
-                                placeholder: (context, url) => Container(
+                                placeholder: Container(
                                   color: isDark
                                       ? Colors.white10
-                                      : Colors.black.withValues(alpha: 0.04),
+                                      : Colors.grey.shade100,
+                                ),
+                                errorBuilder: (context, exception) => Container(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.grey.shade100,
                                   child: Center(
-                                    child: SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: isDark
-                                            ? Colors.white24
-                                            : Colors.black12,
-                                      ),
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      size: 20,
+                                      color: isDark
+                                          ? Colors.white30
+                                          : Colors.grey.shade400,
                                     ),
                                   ),
                                 ),
@@ -242,6 +251,9 @@ class ListingCard extends StatelessWidget {
                                             color: Colors.white,
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
+                                            fontFeatures: [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -324,6 +336,9 @@ class ListingCard extends StatelessWidget {
                             style: TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 14,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                               color: isDark
                                   ? AppColors.darkPrimary
                                   : AppColors.primary,

@@ -8,13 +8,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:tugtog/features/scanner/domain/scan_defaults.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/metadata_engine_service.dart';
 import 'package:tugtog/features/scanner/data/scan_drafts_service.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/features/scanner/presentation/widgets/batch_action_bar.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
@@ -22,6 +26,7 @@ import 'package:tugtog/features/scanner/presentation/widgets/queue_item_card.dar
 import 'package:tugtog/features/scanner/presentation/widgets/price_input_sheet.dart';
 import 'package:tugtog/features/scanner/presentation/controllers/scan_queue_engine.dart';
 import 'package:tugtog/features/scanner/presentation/widgets/scan_defaults_configurator.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 
 class ScanListingScreen extends StatefulWidget {
   const ScanListingScreen({super.key});
@@ -44,12 +49,29 @@ class ScanListingScreen extends StatefulWidget {
       if (customImages != null && customImages.isNotEmpty) {
         final path = customImages.first as String;
         img = path.startsWith('http')
-            ? Image.network(
-                path,
-                headers: SupabaseService.instance.authHeaders,
+            ? ImageFade(
+                image: ResizeImage(
+                  NetworkImage(
+                    path,
+                    headers: SupabaseService.instance.authHeaders,
+                  ),
+                  width: 100,
+                  height: 100,
+                ),
                 fit: BoxFit.cover,
-                cacheWidth: 100,
-                cacheHeight: 100,
+                placeholder: Container(
+                  color: isDark ? Colors.white10 : Colors.grey.shade100,
+                ),
+                errorBuilder: (context, exception) => Container(
+                  color: isDark ? Colors.white10 : Colors.grey.shade100,
+                  child: Center(
+                    child: Icon(
+                      Icons.error_outline,
+                      size: items.length > 1 ? 14 : 20,
+                      color: isDark ? Colors.white30 : Colors.grey.shade400,
+                    ),
+                  ),
+                ),
               )
             : Image.file(
                 File(path),
@@ -59,12 +81,29 @@ class ScanListingScreen extends StatefulWidget {
               );
       } else if (customImage != null) {
         img = customImage.startsWith('http')
-            ? Image.network(
-                customImage,
-                headers: SupabaseService.instance.authHeaders,
+            ? ImageFade(
+                image: ResizeImage(
+                  NetworkImage(
+                    customImage,
+                    headers: SupabaseService.instance.authHeaders,
+                  ),
+                  width: 100,
+                  height: 100,
+                ),
                 fit: BoxFit.cover,
-                cacheWidth: 100,
-                cacheHeight: 100,
+                placeholder: Container(
+                  color: isDark ? Colors.white10 : Colors.grey.shade100,
+                ),
+                errorBuilder: (context, exception) => Container(
+                  color: isDark ? Colors.white10 : Colors.grey.shade100,
+                  child: Center(
+                    child: Icon(
+                      Icons.error_outline,
+                      size: items.length > 1 ? 14 : 20,
+                      color: isDark ? Colors.white30 : Colors.grey.shade400,
+                    ),
+                  ),
+                ),
               )
             : Image.file(
                 File(customImage),
@@ -73,12 +112,29 @@ class ScanListingScreen extends StatefulWidget {
                 cacheHeight: 100,
               );
       } else if (coverUrl != null && coverUrl.isNotEmpty) {
-        img = Image.network(
-          coverUrl,
-          headers: SupabaseService.instance.authHeaders,
+        img = ImageFade(
+          image: ResizeImage(
+            NetworkImage(
+              coverUrl,
+              headers: SupabaseService.instance.authHeaders,
+            ),
+            width: 100,
+            height: 100,
+          ),
           fit: BoxFit.cover,
-          cacheWidth: 100,
-          cacheHeight: 100,
+          placeholder: Container(
+            color: isDark ? Colors.white10 : Colors.grey.shade100,
+          ),
+          errorBuilder: (context, exception) => Container(
+            color: isDark ? Colors.white10 : Colors.grey.shade100,
+            child: Center(
+              child: Icon(
+                Icons.error_outline,
+                size: items.length > 1 ? 14 : 20,
+                color: isDark ? Colors.white30 : Colors.grey.shade400,
+              ),
+            ),
+          ),
         );
       } else {
         img = Container(
@@ -590,10 +646,9 @@ class _ScanListingScreenState extends State<ScanListingScreen>
       return;
     }
     HapticFeedback.selectionClick();
-    showModalBottomSheet<String>(
+    FocusManager.instance.primaryFocus?.unfocus();
+    showSpringBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => PriceInputSheet(
         title: 'Set Price',
         submitLabel: 'SAVE PRICE',
@@ -626,18 +681,14 @@ class _ScanListingScreenState extends State<ScanListingScreen>
       'Fair (F)',
       'Poor (P)',
     ];
-    showModalBottomSheet<dynamic>(
+    FocusManager.instance.primaryFocus?.unfocus();
+    showSpringBottomSheet<dynamic>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
-        return Container(
+        return Padding(
           padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
           child: SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -727,13 +778,12 @@ class _ScanListingScreenState extends State<ScanListingScreen>
 
   void _batchEditPrice() {
     HapticFeedback.selectionClick();
-    showModalBottomSheet<String>(
+    FocusManager.instance.primaryFocus?.unfocus();
+    showSpringBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => PriceInputSheet(
         title: 'Set Price for Selected',
-        submitLabel: 'APPLY TO ${_selectedIndexes.length} ITEMS',
+        submitLabel: 'APPLY TO ${_selectedIndexes.length.humanizedCount()} ITEMS',
       ),
     ).then((value) {
       if (value != null && value.isNotEmpty && mounted) {
@@ -761,18 +811,14 @@ class _ScanListingScreenState extends State<ScanListingScreen>
       'Fair (F)',
       'Poor (P)',
     ];
-    showModalBottomSheet<dynamic>(
+    FocusManager.instance.primaryFocus?.unfocus();
+    showSpringBottomSheet<dynamic>(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
-        return Container(
+        return Padding(
           padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF18181B) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
           child: SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -980,6 +1026,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    FocusManager.instance.primaryFocus?.unfocus();
     final result = await showDialog<String>(
       context: context,
       builder: (context) {
@@ -1422,7 +1469,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
               ),
             ),
 
-            // 2. Custom Header (Back button + Title)
+            // 2. Custom Header (Close button + Title)
             Positioned(
               top: MediaQuery.of(context).padding.top + 8,
               left: 16,
@@ -1431,7 +1478,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                 children: [
                   Semantics(
                     button: true,
-                    label: 'Back',
+                    label: 'Close',
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(100),
                       child: BackdropFilter(
@@ -1457,7 +1504,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                               ),
                             ),
                             child: const Icon(
-                              LucideIcons.arrowLeft,
+                              LucideIcons.x,
                               color: Colors.white,
                               size: 24,
                             ),
@@ -1536,6 +1583,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                               return;
                             }
                             _stopScanner();
+                            FocusManager.instance.primaryFocus?.unfocus();
                             final result =
                                 await showModalBottomSheet<ScanDefaults>(
                                   context: context,
@@ -1627,6 +1675,8 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                   ),
                   child: CustomScrollView(
                     controller: scrollController,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     physics: const ClampingScrollPhysics(),
                     slivers: [
                       SliverToBoxAdapter(
@@ -1854,11 +1904,14 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                   ),
                                   if (_queuedItems.isNotEmpty)
                                     Text(
-                                      '$totalQueuedQuantity items',
+                                      '${totalQueuedQuantity.humanizedCount()} items',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         color: AppColors.primary,
                                         fontWeight: FontWeight.bold,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                 ],
@@ -1922,6 +1975,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                       UniqueKey().toString(),
                                 ),
                                 item: item,
+                                isFirst: index == 0,
                                 isSelected: _selectedIndexes.contains(index),
                                 isSelectionMode: _selectedIndexes.isNotEmpty,
                                 isInvalid: isInvalid,
@@ -2096,7 +2150,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                   ),
                                   if (_manualItems.isNotEmpty)
                                     Text(
-                                      '$totalManualQuantity items',
+                                      '${totalManualQuantity.humanizedCount()} items',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         color: AppColors.primary,
@@ -2241,6 +2295,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                     child: Row(
                                       children: [
                                         GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
                                           onTap: () {
                                             setState(() {
                                               _manualItems.removeAt(index);
@@ -2266,49 +2321,81 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                             borderRadius: BorderRadius.circular(
                                               8,
                                             ),
-                                            image:
-                                                (item['custom_images'] !=
-                                                        null &&
-                                                    (item['custom_images']
-                                                            as List)
-                                                        .isNotEmpty)
-                                                ? DecorationImage(
-                                                    image:
-                                                        ((item['custom_images']
-                                                                        as List)
-                                                                    .first
-                                                                as String)
-                                                            .startsWith('http')
-                                                        ? NetworkImage(
-                                                                (item['custom_images']
-                                                                            as List)
-                                                                        .first
-                                                                    as String,
-                                                              )
-                                                              as ImageProvider
-                                                        : FileImage(
-                                                            File(
-                                                              (item['custom_images']
-                                                                          as List)
-                                                                      .first
-                                                                  as String,
-                                                            ),
-                                                          ),
-                                                    fit: BoxFit.cover,
-                                                  )
-                                                : null,
                                           ),
                                           child:
-                                              (item['custom_images'] == null ||
+                                              (item['custom_images'] != null &&
                                                   (item['custom_images']
                                                           as List)
-                                                      .isEmpty)
-                                              ? const Icon(
+                                                      .isNotEmpty)
+                                              ? ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  child:
+                                                      ((item['custom_images']
+                                                                      as List)
+                                                                  .first
+                                                              as String)
+                                                          .startsWith('http')
+                                                      ? ImageFade(
+                                                          image: NetworkImage(
+                                                            (item['custom_images']
+                                                                        as List)
+                                                                    .first
+                                                                as String,
+                                                          ),
+                                                          width: 50,
+                                                          height: 50,
+                                                          fit: BoxFit.cover,
+                                                          placeholder: Container(
+                                                            color: isDark
+                                                                ? Colors.white10
+                                                                : Colors
+                                                                      .grey
+                                                                      .shade100,
+                                                          ),
+                                                          errorBuilder:
+                                                              (
+                                                                context,
+                                                                exception,
+                                                              ) => Container(
+                                                                color: isDark
+                                                                    ? Colors
+                                                                          .white10
+                                                                    : Colors
+                                                                          .grey
+                                                                          .shade100,
+                                                                child: Center(
+                                                                  child: Icon(
+                                                                    Icons
+                                                                        .error_outline,
+                                                                    size: 20,
+                                                                    color: isDark
+                                                                        ? Colors
+                                                                              .white30
+                                                                        : Colors
+                                                                              .grey
+                                                                              .shade400,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                        )
+                                                      : Image.file(
+                                                          File(
+                                                            (item['custom_images']
+                                                                        as List)
+                                                                    .first
+                                                                as String,
+                                                          ),
+                                                          width: 50,
+                                                          height: 50,
+                                                          fit: BoxFit.cover,
+                                                        ),
+                                                )
+                                              : const Icon(
                                                   LucideIcons.edit3,
                                                   color:
                                                       AppColors.textSecondary,
-                                                )
-                                              : null,
+                                                ),
                                         ),
                                         const SizedBox(width: 16),
                                         Expanded(
@@ -2433,14 +2520,14 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                           ),
                                         )
                                       : Text(
-                                          'List $totalQuantity Items',
+                                          'List ${totalQuantity.humanizedCount()} Items',
                                           style: const TextStyle(
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
                                 ),
-                              const SizedBox(height: 100),
+                              SizedBox(height: 100 + BottomPadding.of(context)),
                             ],
                           ),
                         ),
@@ -2602,7 +2689,8 @@ class _ScanListingScreenState extends State<ScanListingScreen>
       if (mounted) {
         AppSnackBar.show(
           context,
-          message: 'Successfully published $totalCopies listings!',
+          message:
+              'Successfully published ${totalCopies.humanizedCount()} listings!',
         );
       }
     } catch (e) {
@@ -2618,6 +2706,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
   }
 
   Future<void> _showDraftsSheet() {
+    FocusManager.instance.primaryFocus?.unfocus();
     return showModalBottomSheet<dynamic>(
       context: context,
       isScrollControlled: true,
@@ -2768,7 +2857,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                             Text(
                               _activeDraftId != null
                                   ? 'SAVE AS NEW BATCH'
-                                  : 'SAVE CURRENT QUEUE AS DRAFT ($totalItems)',
+                                  : 'SAVE CURRENT QUEUE AS DRAFT (${totalItems.humanizedCount()})',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -2918,7 +3007,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Text(
-                                                  '$total items • Saved ${updatedAt != null ? _formatTimestamp(updatedAt) : "unknown"}',
+                                                  '${(total as num).humanizedCount()} items • Saved ${updatedAt != null ? updatedAt.formattedDateTime(Localizations.localeOf(context).languageCode) : "unknown"}',
                                                   style: TextStyle(
                                                     fontSize: 12,
                                                     color: isDark
@@ -2989,27 +3078,6 @@ class _ScanListingScreenState extends State<ScanListingScreen>
         );
       },
     );
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final period = dt.hour >= 12 ? 'PM' : 'AM';
-    final hour = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
-    final min = dt.minute.toString().padLeft(2, '0');
-    return '${months[dt.month - 1]} ${dt.day}, $hour:$min $period';
   }
 
   void _loadDraft(Map<String, dynamic> draft) {

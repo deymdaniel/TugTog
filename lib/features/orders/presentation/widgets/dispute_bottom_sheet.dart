@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:video_compress/video_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -80,6 +81,7 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
 
   Future<void> _submitDispute() async {
     if (_reasonController.text.trim().isEmpty) {
+      HapticsHelper.warning();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please describe the issue.')),
       );
@@ -87,6 +89,7 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
     }
 
     if (_videoFile == null) {
+      HapticsHelper.warning();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please upload an evidence video.')),
       );
@@ -162,6 +165,7 @@ class _DisputeBottomSheetState extends State<DisputeBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error: $e')));

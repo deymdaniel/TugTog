@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/features/scanner/domain/scan_defaults.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
+import 'package:tugtog/shared/widgets/edgy.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ScanDefaultsConfigurator extends StatefulWidget {
@@ -37,6 +39,23 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
     'Fair (F)',
     'Poor (P)',
   ];
+  late final List<GlobalKey> _gradeKeys = List.generate(
+    _goldmineGrades.length,
+    (_) => GlobalKey(),
+  );
+
+  void _scrollToGrade(int index) {
+    if (index < 0 || index >= _gradeKeys.length) return;
+    final BuildContext? gradeContext = _gradeKeys[index].currentContext;
+    if (gradeContext == null) return;
+
+    Scrollable.ensureVisible(
+      gradeContext,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+    );
+  }
 
   @override
   void initState() {
@@ -66,6 +85,10 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
           _onTagChanged('${_tagsController.text},');
         }
       }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _conditionGrade == null) return;
+      _scrollToGrade(_goldmineGrades.indexOf(_conditionGrade!));
     });
   }
 
@@ -175,13 +198,21 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
               ),
             ),
           ),
-          child: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-              child: Column(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.symmetric(vertical: 20).copyWith(
+              bottom: BottomPadding.of(context, minimum: 20),
+            ),
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                   // Drag Handle
                   Center(
                     child: Container(
@@ -235,6 +266,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
+                          textInputAction: TextInputAction.next,
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -398,64 +430,85 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: _goldmineGrades.map((grade) {
-                        final isSelected = _conditionGrade == grade;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: InkWell(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() {
-                                _conditionGrade = isSelected ? null : grade;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : (isDark
-                                          ? Colors.white.withValues(alpha: 0.05)
-                                          : Colors.black.withValues(
-                                              alpha: 0.03,
-                                            )),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
+                      ],
+                    ),
+                  ),
+                  Edgy(
+                    axis: Axis.horizontal,
+                    fadeStart: false,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Row(
+                        children: List.generate(_goldmineGrades.length, (
+                          index,
+                        ) {
+                          final grade = _goldmineGrades[index];
+                          final isSelected = _conditionGrade == grade;
+                          return Padding(
+                            key: _gradeKeys[index],
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  _conditionGrade = isSelected ? null : grade;
+                                });
+                                if (!isSelected) {
+                                  _scrollToGrade(index);
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
                                   color: isSelected
                                       ? AppColors.primary
                                       : (isDark
-                                            ? Colors.white10
-                                            : Colors.black12),
+                                            ? Colors.white.withValues(alpha: 0.05)
+                                            : Colors.black.withValues(
+                                                alpha: 0.03,
+                                              )),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : (isDark
+                                              ? Colors.white10
+                                              : Colors.black12),
+                                  ),
                                 ),
-                              ),
-                              child: Text(
-                                grade,
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : (isDark
-                                            ? Colors.white70
-                                            : Colors.black87),
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  fontSize: 13,
+                                child: Text(
+                                  grade,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : (isDark
+                                              ? Colors.white70
+                                              : Colors.black87),
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
+                          );
+                        }),
+                      ),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                   const SizedBox(height: 12),
 
                   // Grading Method
@@ -528,6 +581,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
 
                   // Tags
                   GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () =>
                         FocusScope.of(context).requestFocus(_tagsFocusNode),
                     child: InputDecorator(
@@ -634,6 +688,7 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                                       TextField(
                                         controller: _tagsController,
                                         focusNode: _tagsFocusNode,
+                                        textInputAction: TextInputAction.done,
                                         onChanged: _onTagChanged,
                                         onSubmitted: (val) =>
                                             _onTagChanged('$val,'),
@@ -725,9 +780,11 @@ class _ScanDefaultsConfiguratorState extends State<ScanDefaultsConfigurator> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
           ),
         ),
       ),

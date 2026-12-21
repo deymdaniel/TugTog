@@ -5,13 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/features/chat/domain/chat_room.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/features/chat/data/chat_repository.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'dart:async';
 import 'package:tugtog/features/chat/presentation/screens/chat_room_screen.dart';
 
@@ -33,8 +38,10 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   bool _isLoading = true;
   String? _error;
   int _currentTab = 0; // 0 for Buying, 1 for Selling
+  final ScrollController _scrollController = ScrollController();
   RealtimeChannel? _chatChannel;
   StreamSubscription<AuthState>? _authStateSubscription;
+  StreamSubscription<int>? _navigationSubscription;
 
   @override
   void initState() {
@@ -61,13 +68,33 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
         });
     _loadRooms();
     _subscribeToChatUpdates();
+    _setupNavigationSubscription();
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _authStateSubscription?.cancel();
+    _navigationSubscription?.cancel();
     _chatChannel?.unsubscribe();
     super.dispose();
+  }
+
+  void _setupNavigationSubscription() {
+    _navigationSubscription = SupabaseService.instance.navigationTabTaps.listen(
+      (index) {
+        if (index == 2 &&
+            mounted &&
+            _scrollController.hasClients &&
+            _scrollController.offset > 0) {
+          _scrollController.animateTo(
+            0.0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      },
+    );
   }
 
   void _subscribeToChatUpdates() {
@@ -234,11 +261,11 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
     );
   }
 
-  String _formatTimeAgo(DateTime? time) {
+  String _formatTimeAgo(DateTime? time, String languageCode) {
     if (time == null) return '';
     final diff = DateTime.now().difference(time);
     if (diff.inDays > 7) {
-      return '${time.month}/${time.day}/${time.year}';
+      return time.formattedDate(languageCode);
     } else if (diff.inDays > 0) {
       return '${diff.inDays}d';
     } else if (diff.inHours > 0) {
@@ -302,6 +329,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
       body: CustomScrollView(
+        controller: _scrollController,
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
@@ -368,13 +396,16 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final room = filteredRooms[index];
-                  final otherName = room.otherMember?['username'] ?? 'User';
+                  final otherName =
+                      (room.otherMember?['username']?.toString()).orPlaceholder(
+                        'User',
+                      );
                   final avatarUrl = room.otherMember?['avatar_url'] as String?;
                   final isUnread = room.unreadCount > 0;
 
                   final listing = room.listing;
-                  final String listingTitle =
-                      listing?['title'] as String? ?? 'Listing';
+                  final String listingTitle = (listing?['title'] as String?)
+                      .orPlaceholder('Listing');
 
                   final imageList = listing?['image_urls'] as List<dynamic>?;
                   String? rawCoverUrl;
@@ -429,8 +460,13 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                         : Colors.black12,
                                     width: 0.5,
                                   ),
-                                  image: coverUrl != null
-                                      ? DecorationImage(
+                                ),
+                                child: coverUrl != null
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          9.5,
+                                        ),
+                                        child: ImageFade(
                                           image: ResizeImage(
                                             CachedNetworkImageProvider(
                                               coverUrl,
@@ -438,17 +474,36 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                             width: 112,
                                             height: 112,
                                           ),
+                                          width: 56,
+                                          height: 56,
                                           fit: BoxFit.cover,
-                                        )
-                                      : null,
-                                ),
-                                child: coverUrl == null
-                                    ? const Icon(
+                                          placeholder: Container(
+                                            color: isDark
+                                                ? Colors.white10
+                                                : Colors.grey.shade100,
+                                          ),
+                                          errorBuilder: (context, exception) =>
+                                              Container(
+                                                color: isDark
+                                                    ? Colors.white10
+                                                    : Colors.grey.shade100,
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.error_outline,
+                                                    size: 20,
+                                                    color: isDark
+                                                        ? Colors.white30
+                                                        : Colors.grey.shade400,
+                                                  ),
+                                                ),
+                                              ),
+                                        ),
+                                      )
+                                    : const Icon(
                                         LucideIcons.disc,
                                         size: 28,
                                         color: Colors.grey,
-                                      )
-                                    : null,
+                                      ),
                               ),
                               Positioned(
                                 right: 0,
@@ -461,27 +516,57 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                         : AppColors.background,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: CircleAvatar(
-                                    radius: 14,
-                                    backgroundColor: isDark
-                                        ? Colors.white24
-                                        : Colors.black26,
-                                    backgroundImage: avatarUrl != null
-                                        ? ResizeImage(
-                                            CachedNetworkImageProvider(
-                                              avatarUrl,
+                                  child: ClipOval(
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      color: isDark
+                                          ? Colors.white24
+                                          : Colors.black26,
+                                      child: avatarUrl != null
+                                          ? ImageFade(
+                                              image: ResizeImage(
+                                                CachedNetworkImageProvider(
+                                                  avatarUrl,
+                                                ),
+                                                width: 56,
+                                                height: 56,
+                                              ),
+                                              width: 28,
+                                              height: 28,
+                                              fit: BoxFit.cover,
+                                              placeholder: Container(
+                                                color: isDark
+                                                    ? Colors.white10
+                                                    : Colors.grey.shade100,
+                                              ),
+                                              errorBuilder:
+                                                  (context, exception) =>
+                                                      Container(
+                                                        color: isDark
+                                                            ? Colors.white10
+                                                            : Colors
+                                                                  .grey
+                                                                  .shade100,
+                                                        child: Center(
+                                                          child: Icon(
+                                                            Icons.error_outline,
+                                                            size: 14,
+                                                            color: isDark
+                                                                ? Colors.white30
+                                                                : Colors
+                                                                      .grey
+                                                                      .shade400,
+                                                          ),
+                                                        ),
+                                                      ),
+                                            )
+                                          : const Icon(
+                                              LucideIcons.user,
+                                              size: 14,
+                                              color: Colors.white,
                                             ),
-                                            width: 56,
-                                            height: 56,
-                                          )
-                                        : null,
-                                    child: avatarUrl == null
-                                        ? const Icon(
-                                            LucideIcons.user,
-                                            size: 14,
-                                            color: Colors.white,
-                                          )
-                                        : null,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -543,8 +628,9 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        room.lastMessageContent ??
-                                            'No messages yet',
+                                        room.lastMessageContent.orPlaceholder(
+                                          'No messages yet',
+                                        ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -563,7 +649,12 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                     if (room.lastMessageAt != null) ...[
                                       const SizedBox(width: 8),
                                       Text(
-                                        _formatTimeAgo(room.lastMessageAt),
+                                        _formatTimeAgo(
+                                          room.lastMessageAt,
+                                          Localizations.localeOf(
+                                            context,
+                                          ).languageCode,
+                                        ),
                                         style: TextStyle(
                                           color: isUnread
                                               ? (isDark
@@ -586,7 +677,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                           if (isUnread) ...[
                             const SizedBox(width: 12),
                             Semantics(
-                              label: '${room.unreadCount} unread messages',
+                              label:
+                                  '${room.unreadCount.humanizedCount()} unread messages',
                               child: Container(
                                 constraints: const BoxConstraints(
                                   minWidth: 20,
@@ -606,11 +698,14 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                 child: Text(
                                   room.unreadCount > 99
                                       ? '99+'
-                                      : '${room.unreadCount}',
+                                      : room.unreadCount.humanizedCount(),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -623,6 +718,9 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                 }, childCount: filteredRooms.length),
               ),
             ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: 100 + BottomPadding.of(context)),
+          ),
         ],
       ),
     );

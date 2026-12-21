@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -63,6 +64,7 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
       );
     } catch (e) {
       if (!mounted) return;
+      HapticsHelper.error();
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Failed to cancel order: $e')));
@@ -127,6 +129,7 @@ class _PhasePendingPaymentState extends State<PhasePendingPayment> {
             style: TextStyle(
               fontSize: 48,
               fontWeight: FontWeight.w900,
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: isExpired
                   ? Colors.red
                   : (widget.isDark

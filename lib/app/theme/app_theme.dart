@@ -36,6 +36,11 @@ class AppTheme {
         },
       );
 
+  static final ButtonStyle _noSplash = ButtonStyle(
+    overlayColor: WidgetStateProperty.all(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
+  );
+
   static OutlineInputBorder _buildInputBorder(Color color) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(borderRadius),
@@ -49,6 +54,11 @@ class AppTheme {
       brightness: Brightness.light,
       primaryColor: AppColors.primary,
       scaffoldBackgroundColor: AppColors.background,
+      splashColor: Colors.transparent,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       colorScheme: const ColorScheme.light(
         primary: AppColors.primary,
         onPrimary: AppColors.onPrimary,
@@ -77,11 +87,19 @@ class AppTheme {
         buttonColor: AppColors.primary,
         textTheme: ButtonTextTheme.primary,
       ),
+      iconButtonTheme: IconButtonThemeData(style: _noSplash),
+      textButtonTheme: TextButtonThemeData(style: _noSplash),
+      filledButtonTheme: FilledButtonThemeData(style: _noSplash),
+      switchTheme: SwitchThemeData(
+        overlayColor: WidgetStateProperty.all(Colors.transparent),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           elevation: 0,
+          overlayColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(borderRadius),
@@ -91,6 +109,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.foreground,
+          overlayColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           side: const BorderSide(color: AppColors.muted, width: 1.0),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
@@ -115,6 +135,11 @@ class AppTheme {
         focusedBorder: _buildInputBorder(AppColors.border),
         errorBorder: _buildInputBorder(AppColors.error),
         focusedErrorBorder: _buildInputBorder(AppColors.error),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: AppColors.primary.withValues(alpha: 0.3),
+        selectionHandleColor: AppColors.primary,
+        cursorColor: AppColors.primary,
       ),
       pageTransitionsTheme: _pageTransitionsTheme,
       textTheme: const TextTheme(
@@ -164,6 +189,11 @@ class AppTheme {
       brightness: Brightness.dark,
       primaryColor: AppColors.darkPrimary,
       scaffoldBackgroundColor: AppColors.darkBackground,
+      splashColor: Colors.transparent,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.darkPrimary,
         onPrimary: AppColors.darkOnPrimary,
@@ -188,11 +218,19 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
+      iconButtonTheme: IconButtonThemeData(style: _noSplash),
+      textButtonTheme: TextButtonThemeData(style: _noSplash),
+      filledButtonTheme: FilledButtonThemeData(style: _noSplash),
+      switchTheme: SwitchThemeData(
+        overlayColor: WidgetStateProperty.all(Colors.transparent),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.darkPrimary,
           foregroundColor: Colors.white,
           elevation: 0,
+          overlayColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(borderRadius),
@@ -202,6 +240,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.darkForeground,
+          overlayColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           side: const BorderSide(
             color: AppColors.darkTextSecondary,
             width: 1.0,
@@ -229,6 +269,11 @@ class AppTheme {
         focusedBorder: _buildInputBorder(AppColors.darkBorder),
         errorBorder: _buildInputBorder(AppColors.error),
         focusedErrorBorder: _buildInputBorder(AppColors.error),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: AppColors.darkPrimary.withValues(alpha: 0.3),
+        selectionHandleColor: AppColors.darkPrimary,
+        cursorColor: AppColors.darkPrimary,
       ),
       pageTransitionsTheme: _pageTransitionsTheme,
       textTheme: const TextTheme(

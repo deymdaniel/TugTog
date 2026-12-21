@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/features/orders/presentation/widgets/dispute_bottom_sheet.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 
 class PhaseDelivered extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -63,6 +65,7 @@ class _PhaseDeliveredState extends State<PhaseDelivered> {
           params: {'p_order_id': orderId},
         );
         if (!context.mounted) return;
+        HapticsHelper.success();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Order marked as received! Funds released.'),
@@ -70,6 +73,7 @@ class _PhaseDeliveredState extends State<PhaseDelivered> {
         );
       } catch (e) {
         if (!context.mounted) return;
+        HapticsHelper.error();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error releasing escrow: $e')));
@@ -145,6 +149,7 @@ class _PhaseDeliveredState extends State<PhaseDelivered> {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: widget.isDark
                         ? AppColors.darkTextSecondary
                         : AppColors.textSecondary,
@@ -219,10 +224,9 @@ class _PhaseDeliveredState extends State<PhaseDelivered> {
           const SizedBox(height: 16),
           BouncingButton(
             onPressed: () {
-              showModalBottomSheet<void>(
+              showSpringBottomSheet<void>(
                 context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
+                useSheetContainer: false,
                 builder: (context) =>
                     DisputeBottomSheet(orderId: widget.order['id'] as String),
               );

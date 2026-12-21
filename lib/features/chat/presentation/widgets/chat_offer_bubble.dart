@@ -9,6 +9,9 @@ import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/features/chat/data/chat_repository.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/date_time_extensions.dart';
 
 class ChatOfferBubble extends StatefulWidget {
   final ChatMessage message;
@@ -112,6 +115,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Failed to update offer: $e')));
@@ -132,6 +136,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Failed to retract offer: $e')));
@@ -144,7 +149,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final offerAmount = widget.message.offerAmountCents ?? 0;
-    final formattedPrice = '₱${(offerAmount / 100).toStringAsFixed(2)}';
+    final formattedPrice = (offerAmount / 100).humanizedCurrency('PHP');
 
     final status = _isExpired
         ? 'expired'
@@ -217,6 +222,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isDark ? AppColors.darkPrimary : AppColors.primary,
                     ),
                   ),
@@ -252,6 +258,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: isDark ? Colors.white60 : Colors.black54,
                       ),
                     ),
@@ -353,7 +360,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
             Align(
               alignment: Alignment.bottomRight,
               child: Text(
-                _formatTimestamp(widget.message.createdAt),
+                widget.message.createdAt.formattedTime,
                 style: TextStyle(
                   fontSize: 11,
                   color: isDark ? Colors.white60 : Colors.black54,
@@ -364,15 +371,6 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
         ),
       ),
     );
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final local = dt.toLocal();
-    final hour = local.hour;
-    final minute = local.minute.toString().padLeft(2, '0');
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final formattedHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
-    return '$formattedHour:$minute $period';
   }
 
   Widget _buildStatusBadge(String status, bool isDark) {

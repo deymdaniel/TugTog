@@ -1,7 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/phone_number_formatter.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,7 +28,7 @@ class PhaseShipped extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Courier: ${order['courier_name'] ?? 'Lalamove'}\nTracking No: ${order['tracking_number'] ?? 'Pending'}',
+          'Courier: ${(order['courier_name']?.toString()).orPlaceholder('Lalamove')}\nTracking No: ${(order['tracking_number']?.toString()).orPlaceholder('Pending')}',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: isDark
@@ -34,8 +37,7 @@ class PhaseShipped extends StatelessWidget {
             fontSize: 13,
           ),
         ),
-        if (order['shipping_driver_name'] != null &&
-            order['shipping_driver_name'].toString().isNotEmpty) ...[
+        if ((order['shipping_driver_name']?.toString()).isUsable) ...[
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
@@ -65,22 +67,20 @@ class PhaseShipped extends StatelessWidget {
                     const Icon(LucideIcons.userCircle, size: 20),
                     const SizedBox(width: 8),
                     Text(
-                      order['shipping_driver_name'] as String? ?? '',
+                      (order['shipping_driver_name']?.toString()).orPlaceholder(),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
-                if (order['shipping_driver_plate'] != null &&
-                    order['shipping_driver_plate'].toString().isNotEmpty)
+                if ((order['shipping_driver_plate']?.toString()).isUsable)
                   Text(
-                    'Plate: ${order['shipping_driver_plate']}',
+                    'Plate: ${(order['shipping_driver_plate']?.toString()).orPlaceholder()}',
                     style: const TextStyle(fontSize: 12),
                   ),
-                if (order['shipping_driver_phone'] != null &&
-                    order['shipping_driver_phone'].toString().isNotEmpty)
+                if ((order['shipping_driver_phone']?.toString()).isUsable)
                   Text(
-                    'Contact: ${order['shipping_driver_phone']}',
+                    'Contact: ${(order['shipping_driver_phone']?.toString()).orPlaceholder().maskPhoneNumber}',
                     style: const TextStyle(fontSize: 12),
                   ),
               ],
@@ -96,6 +96,7 @@ class PhaseShipped extends StatelessWidget {
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
               } else {
                 if (!context.mounted) return;
+                HapticsHelper.error();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Could not open tracking link')),
                 );

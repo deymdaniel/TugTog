@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 
 class ForgotPasswordSheet extends StatefulWidget {
@@ -13,6 +14,7 @@ class ForgotPasswordSheet extends StatefulWidget {
   const ForgotPasswordSheet({super.key, this.initialEmail});
 
   static Future<void> show(BuildContext context, {String? initialEmail}) {
+    FocusManager.instance.primaryFocus?.unfocus();
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -75,6 +77,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
       );
 
       if (mounted) {
+        HapticsHelper.success();
         setState(() {
           _isRequestingOtp = false;
           _otpSent = true;
@@ -82,6 +85,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         setState(() {
           _errorMessage = _mapAuthError(e.toString());
           _isRequestingOtp = false;
@@ -106,6 +110,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
       );
 
       if (mounted) {
+        HapticsHelper.success();
         setState(() => _isVerifyingOtp = false);
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -118,6 +123,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         setState(() {
           _errorMessage = _mapAuthError(e.toString());
           _isVerifyingOtp = false;
@@ -167,6 +173,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
         ),
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
         child: Form(
           key: _formKey,
@@ -236,6 +243,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                 if (!_otpSent) ...[
                   TextFormField(
                     controller: _emailController,
+                    autofocus: true,
                     keyboardType: TextInputType.emailAddress,
                     style: const TextStyle(fontSize: 14),
                     textInputAction: TextInputAction.next,

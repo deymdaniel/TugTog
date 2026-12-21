@@ -10,9 +10,11 @@ import 'package:tugtog/features/explore/domain/saved_search.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/listing_card.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 
 class WatchlistScreen extends StatefulWidget {
   final List<SavedSearch> savedSearches;
@@ -209,6 +211,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
     }
 
     if (sellerId != null && sellerId == user.id) {
+      HapticsHelper.warning();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('You cannot favorite your own listing.'),
@@ -317,7 +320,10 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
         ),
       ),
       body: RefreshIndicator(
-        onRefresh: _fetchWatchlist,
+        onRefresh: () {
+          HapticsHelper.medium();
+          return _fetchWatchlist();
+        },
         color: isDark ? AppColors.darkPrimary : AppColors.primary,
         child: _isLoading
             ? _buildShimmerLoader(isDark, gridColumns)
@@ -335,7 +341,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
       baseColor: isDark ? Colors.white10 : Colors.grey[300]!,
       highlightColor: isDark ? Colors.white24 : Colors.grey[100]!,
       child: GridView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16).copyWith(
+          bottom: BottomPadding.of(context),
+        ),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: gridColumns,
           crossAxisSpacing: 12,
@@ -394,7 +402,9 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
 
   Widget _buildGrid(bool isIOS, int gridColumns) {
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80).copyWith(
+        bottom: BottomPadding.of(context, minimum: 80),
+      ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: gridColumns,
         crossAxisSpacing: 12,

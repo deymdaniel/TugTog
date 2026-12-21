@@ -2,16 +2,21 @@ import 'dart:async';
 import 'dart:ui';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_fade/image_fade.dart';
+import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
+import 'package:tugtog/core/utils/phone_number_formatter.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final Map<String, dynamic> listing;
@@ -37,6 +42,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _provinceController = TextEditingController();
   final _postalCodeController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _phoneInputFormatter = createPhoneNumberInputFormatter();
 
   String _selectedRegion = 'NCR'; // 'NCR', 'Luzon', 'Visayas', 'Mindanao'
   final String _shippingMethod = 'lalamove_api';
@@ -200,7 +206,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         setState(() {
           if (phone.isNotEmpty) {
-            _phoneController.text = phone;
+            _phoneController.text = phone.maskPhoneNumber;
           }
           if (addr != null) {
             _streetController.text = addr['street'] as String? ?? '';
@@ -235,6 +241,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    FocusManager.instance.primaryFocus?.unfocus();
     showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
@@ -378,7 +385,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               _showGlassDialog(
                 title: 'Price Updated',
                 message:
-                    'The seller just updated the price to ₱${(newPrice / 100).toStringAsFixed(2)}. Please review your new total before paying.',
+                    'The seller just updated the price to ${(newPrice / 100).humanizedCurrency('PHP')}. Please review your new total before paying.',
                 icon: LucideIcons.refreshCcw,
                 iconColor: Colors.blue,
               );
@@ -466,6 +473,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (_isSubmitting) return; // Guard against double-taps
     if (!_formKey.currentState!.validate()) return;
     if (_isCalculatingShipping || _shippingError != null) {
+      HapticsHelper.warning();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -497,7 +505,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'province': _provinceController.text.trim(),
             'postal_code': _postalCodeController.text.trim(),
             'region': _selectedRegion,
-            'phone': _phoneController.text.trim(),
+            'phone': _phoneController.text.unmaskPhoneNumber,
             'latitude': _latitude,
             'longitude': _longitude,
           },
@@ -526,7 +534,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
 
       if (mounted) {
-        HapticFeedback.mediumImpact();
+        HapticsHelper.heavy();
         // Direct to real-time status tracker screen and clear the shopping stack
         Navigator.pushNamedAndRemoveUntil<void>(
           context,
@@ -555,6 +563,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           final errorMessage = (e.details is Map)
               ? (e.details as Map)['error']?.toString()
               : null;
+          HapticsHelper.error();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -569,6 +578,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Checkout failed: ${e.toString()}')),
         );
@@ -603,7 +613,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         key: _formKey,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32).copyWith(
+            bottom: BottomPadding.of(context, minimum: 32),
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
@@ -626,45 +638,46 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: coverUrl != null
-                                ? CachedNetworkImage(
-                                    imageUrl: coverUrl,
-                                    httpHeaders:
-                                        SupabaseService.instance.authHeaders,
+                                ? ImageFade(
+                                    image: ResizeImage(
+                                      CachedNetworkImageProvider(
+                                        coverUrl,
+                                        headers: SupabaseService
+                                            .instance
+                                            .authHeaders,
+                                      ),
+                                      width: 150,
+                                      height: 150,
+                                    ),
+                                    width: 60,
+                                    height: 60,
                                     fit: BoxFit.cover,
-                                    memCacheWidth: 150,
-                                    memCacheHeight: 150,
-                                    placeholder: (c, u) => Container(
+                                    placeholder: Container(
                                       color: isDark
                                           ? Colors.white10
-                                          : Colors.black.withValues(
-                                              alpha: 0.04,
+                                          : Colors.grey.shade100,
+                                    ),
+                                    errorBuilder: (context, exception) =>
+                                        Container(
+                                          color: isDark
+                                              ? Colors.white10
+                                              : Colors.grey.shade100,
+                                          alignment: Alignment.center,
+                                          child: SvgPicture.asset(
+                                            _listingData['media_type'] ==
+                                                    'Vinyl'
+                                                ? 'assets/svg/vinyl.svg'
+                                                : 'assets/svg/cd.svg',
+                                            width: 32,
+                                            height: 32,
+                                            colorFilter: ColorFilter.mode(
+                                              isDark
+                                                  ? Colors.white30
+                                                  : Colors.black26,
+                                              BlendMode.srcIn,
                                             ),
-                                      child: Center(
-                                        child: SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 1.5,
-                                            color: isDark
-                                                ? Colors.white24
-                                                : Colors.black12,
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                    errorWidget: (c, u, e) => SvgPicture.asset(
-                                      _listingData['media_type'] == 'Vinyl'
-                                          ? 'assets/svg/vinyl.svg'
-                                          : 'assets/svg/cd.svg',
-                                      width: 32,
-                                      height: 32,
-                                      colorFilter: ColorFilter.mode(
-                                        isDark
-                                            ? Colors.white30
-                                            : Colors.black26,
-                                        BlendMode.srcIn,
-                                      ),
-                                    ),
                                   )
                                 : SvgPicture.asset(
                                     _listingData['media_type'] == 'Vinyl'
@@ -684,7 +697,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _listingData['title'] as String? ?? '',
+                                  (_listingData['title'] as String?)
+                                      .orPlaceholder(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -693,7 +707,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                   ),
                                 ),
                                 Text(
-                                  _listingData['artist'] as String? ?? '',
+                                  (_listingData['artist'] as String?)
+                                      .orPlaceholder(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -705,7 +720,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Media Type: ${_listingData['media_type']}',
+                                  'Media Type: ${(_listingData['media_type']?.toString()).orPlaceholder()}',
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -797,6 +812,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                   TextFormField(
                     controller: _streetController,
+                    textInputAction: TextInputAction.next,
                     decoration: _buildInputDecoration(
                       labelText: 'STREET NAME, BUILDING, HOUSE NO.',
                       hintText: 'e.g. 123 Chino Roces Avenue',
@@ -815,6 +831,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: _cityController,
+                          textInputAction: TextInputAction.next,
                           decoration: _buildInputDecoration(
                             labelText: 'CITY / MUNICIPALITY',
                             isDark: isDark,
@@ -829,6 +846,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: _provinceController,
+                          textInputAction: TextInputAction.next,
                           decoration: _buildInputDecoration(
                             labelText: 'PROVINCE',
                             isDark: isDark,
@@ -846,6 +864,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   TextFormField(
                     controller: _postalCodeController,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
                     decoration: _buildInputDecoration(
                       labelText: 'POSTAL CODE / ZIP',
                       isDark: isDark,
@@ -860,19 +879,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _proceedToPayment(),
+                    inputFormatters: [_phoneInputFormatter],
                     decoration: _buildInputDecoration(
                       labelText: 'MOBILE PHONE NUMBER',
-                      hintText: 'e.g. 09171234567',
+                      hintText: 'e.g. 0917 123 4567',
                       isDark: isDark,
                       theme: theme,
                       prefixIcon: const Icon(LucideIcons.phone, size: 18),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
+                      final rawPhone = (val ?? '').unmaskPhoneNumber;
+                      if (rawPhone.isEmpty) {
                         return 'Phone number is required for delivery';
                       }
                       final phoneRegex = RegExp(r'^(?:\+639|09)\d{9}$');
-                      if (!phoneRegex.hasMatch(val.trim())) {
+                      if (!phoneRegex.hasMatch(rawPhone)) {
                         return 'Enter valid PH number (09xxxxxxxx or +639xxxxxxxx)';
                       }
                       return null;
@@ -902,7 +925,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text('Album Subtotal'),
-                              Text('₱${(priceCents / 100).toStringAsFixed(2)}'),
+                              Text(
+                                (priceCents / 100).humanizedCurrency('PHP'),
+                                style: const TextStyle(
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -924,12 +952,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                       style: TextStyle(color: Colors.red),
                                     )
                                   : Text(
-                                      '~ ₱${(_shippingFeeCents / 100).toStringAsFixed(2)}',
+                                      '~ ${(_shippingFeeCents / 100).humanizedCurrency('PHP')}',
                                       style: TextStyle(
                                         color: isDark
                                             ? Colors.orange.shade300
                                             : Colors.orange.shade800,
                                         fontWeight: FontWeight.bold,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                             ],
@@ -954,7 +985,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             children: [
                               const Text('TugTog Protection Fee (7%)'),
                               Text(
-                                '₱${(_platformFeeCents / 100).toStringAsFixed(2)}',
+                                (_platformFeeCents / 100).humanizedCurrency('PHP'),
+                                style: const TextStyle(
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
                               ),
                             ],
                           ),
@@ -972,10 +1006,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               _isCalculatingShipping
                                   ? const Text('...')
                                   : Text(
-                                      '₱${(totalCents / 100).toStringAsFixed(2)}',
+                                      (totalCents / 100).humanizedCurrency('PHP'),
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                         color: isDark
                                             ? AppColors.darkPrimary
                                             : AppColors.primary,

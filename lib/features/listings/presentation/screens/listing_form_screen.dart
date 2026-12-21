@@ -6,11 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:dotted_border/dotted_border.dart';
+import 'package:image_fade/image_fade.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
 import 'package:tugtog/features/listings/presentation/screens/in_app_camera_screen.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
+import 'package:tugtog/shared/widgets/edgy.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 
 class ListingFormScreen extends StatefulWidget {
   final String barcode;
@@ -69,6 +72,10 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     'Fair (F)',
     'Poor (P)',
   ];
+  late final List<GlobalKey> _gradeKeys = List.generate(
+    _goldmineGrades.length,
+    (_) => GlobalKey(),
+  );
   String _conditionGrade = 'Very Good Plus (VG+)';
   String _gradingMethod = 'Visual Grade Only';
   String _mediaType = 'Vinyl';
@@ -78,6 +85,19 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
 
   String? _successMessage;
   String? _errorMessage;
+
+  void _scrollToGrade(int index) {
+    if (index < 0 || index >= _gradeKeys.length) return;
+    final BuildContext? gradeContext = _gradeKeys[index].currentContext;
+    if (gradeContext == null) return;
+
+    Scrollable.ensureVisible(
+      gradeContext,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInOut,
+    );
+  }
 
   @override
   void initState() {
@@ -96,6 +116,10 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       }
     });
     _parseDiscogsData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollToGrade(_goldmineGrades.indexOf(_conditionGrade));
+    });
   }
 
   @override
@@ -221,7 +245,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     final int remaining = 5 - _images.length;
     if (remaining <= 0) return;
 
-    final action = await showModalBottomSheet<String>(
+    FocusManager.instance.primaryFocus?.unfocus();
+    final action = await showSpringBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
         child: Wrap(
@@ -301,6 +326,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   }
 
   void _showExpandedImage(dynamic img, Map<String, String> headers) {
+    FocusManager.instance.primaryFocus?.unfocus();
     showDialog<void>(
       context: context,
       builder: (context) => Dialog(
@@ -316,7 +342,21 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
             ),
             InteractiveViewer(
               child: img is String
-                  ? Image.network(img, headers: headers, fit: BoxFit.contain)
+                  ? ImageFade(
+                      image: NetworkImage(img, headers: headers),
+                      fit: BoxFit.contain,
+                      placeholder: Container(color: Colors.white10),
+                      errorBuilder: (context, exception) => Container(
+                        color: Colors.white10,
+                        child: const Center(
+                          child: Icon(
+                            Icons.error_outline,
+                            size: 24,
+                            color: Colors.white30,
+                          ),
+                        ),
+                      ),
+                    )
                   : Image.file(File((img as XFile).path), fit: BoxFit.contain),
             ),
             Positioned(
@@ -422,11 +462,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     Map<String, String> imageHeaders,
   ) {
     final bool hasImage = slotIndex < _images.length;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Widget slotContent;
     if (hasImage) {
       final img = _images[slotIndex];
       slotContent = GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _showExpandedImage(img, imageHeaders),
         child: Container(
           decoration: BoxDecoration(
@@ -442,14 +484,23 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
             fit: StackFit.expand,
             children: [
               img is String
-                  ? Image.network(
-                      img,
+                  ? ImageFade(
+                      image: NetworkImage(img, headers: imageHeaders),
                       fit: BoxFit.cover,
-                      headers: imageHeaders,
-                      errorBuilder: (context, error, stackTrace) => Icon(
-                        Icons.album,
-                        size: isLarge ? 48 : 24,
-                        color: AppColors.foreground,
+                      placeholder: Container(
+                        color: isDark ? Colors.white10 : Colors.grey.shade100,
+                      ),
+                      errorBuilder: (context, exception) => Container(
+                        color: isDark ? Colors.white10 : Colors.grey.shade100,
+                        child: Center(
+                          child: Icon(
+                            Icons.error_outline,
+                            size: isLarge ? 24 : 20,
+                            color: isDark
+                                ? Colors.white30
+                                : Colors.grey.shade400,
+                          ),
+                        ),
                       ),
                     )
                   : Image.file(File((img as XFile).path), fit: BoxFit.cover),
@@ -619,6 +670,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     String? prefixText,
     bool isNumber = false,
     int maxLines = 1,
+    TextInputAction? textInputAction,
+    ValueChanged<String>? onFieldSubmitted,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
@@ -626,6 +679,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       keyboardType: isNumber
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
       maxLines: maxLines,
       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       decoration: InputDecoration(
@@ -812,9 +867,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         body: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(
+            0,
             16.0,
-            16.0,
-            16.0,
+            0,
             108.0 + MediaQuery.paddingOf(context).bottom,
           ),
           child: Center(
@@ -825,6 +880,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     // 5-Slot Image Grid (1 Large, 4 Small)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -933,6 +993,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                       isDark: isDark,
                       labelText: 'ALBUM TITLE',
                       hintText: 'e.g. Hybrid Theory',
+                      textInputAction: TextInputAction.next,
                       validator: (val) => val == null || val.trim().isEmpty
                           ? 'Title is required'
                           : null,
@@ -945,6 +1006,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                       isDark: isDark,
                       labelText: 'ARTIST',
                       hintText: 'e.g. Linkin Park',
+                      textInputAction: TextInputAction.next,
                       validator: (val) => val == null || val.trim().isEmpty
                           ? 'Artist is required'
                           : null,
@@ -958,11 +1020,13 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                       isNumber: true,
                       labelText: 'RELEASE YEAR',
                       hintText: 'e.g. 2000',
+                      textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: 16),
 
                     // Tags Input
                     GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () =>
                           FocusScope.of(context).requestFocus(_tagFocusNode),
                       child: InputDecorator(
@@ -1087,6 +1151,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                                         TextField(
                                           controller: _tagController,
                                           focusNode: _tagFocusNode,
+                                          textInputAction: TextInputAction.done,
                                           onChanged: _onTagChanged,
                                           onSubmitted: (val) =>
                                               _onTagChanged('$val,'),
@@ -1202,6 +1267,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                       isNumber: true,
                       labelText: 'PRICE (PHP)',
                       prefixText: '₱ ',
+                      textInputAction: TextInputAction.done,
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
                           return 'Price is required';
@@ -1218,66 +1284,84 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                     // Condition Grade Title
                     _buildSectionHeader('GOLDMINE CONDITION GRADE'),
                     const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
 
                     // Condition Grade Selection (horizontal scrollable row)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: _goldmineGrades.map((grade) {
-                          final isSelected = _conditionGrade == grade;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: InkWell(
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _conditionGrade = grade);
-                              },
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : (isDark
-                                            ? Colors.white.withValues(
-                                                alpha: 0.05,
-                                              )
-                                            : Colors.black.withValues(
-                                                alpha: 0.03,
-                                              )),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
+                    Edgy(
+                      axis: Axis.horizontal,
+                      fadeStart: false,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Row(
+                          children: List.generate(_goldmineGrades.length, (
+                            index,
+                          ) {
+                            final grade = _goldmineGrades[index];
+                            final isSelected = _conditionGrade == grade;
+                            return Padding(
+                              key: _gradeKeys[index],
+                              padding: const EdgeInsets.only(right: 8.0),
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _conditionGrade = grade);
+                                  _scrollToGrade(index);
+                                },
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
                                     color: isSelected
                                         ? AppColors.primary
                                         : (isDark
-                                              ? Colors.white10
-                                              : Colors.black12),
+                                              ? Colors.white.withValues(
+                                                  alpha: 0.05,
+                                                )
+                                              : Colors.black.withValues(
+                                                  alpha: 0.03,
+                                                )),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : (isDark
+                                                ? Colors.white10
+                                                : Colors.black12),
+                                    ),
                                   ),
-                                ),
-                                child: Text(
-                                  grade,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : (isDark
-                                              ? Colors.white70
-                                              : Colors.black87),
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
-                                    fontSize: 13,
+                                  child: Text(
+                                    grade,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : (isDark
+                                                ? Colors.white70
+                                                : Colors.black87),
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                            );
+                          }),
+                        ),
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     const SizedBox(height: 24),
 
                     // Grading Method Title
@@ -1423,6 +1507,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
                           'Any other details about the condition, sleeve, or inclusions...',
                     ),
                     const SizedBox(height: 16),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/features/chat/domain/chat_message.dart';
 import 'package:tugtog/features/chat/domain/chat_room.dart';
 
@@ -140,11 +141,11 @@ class ChatRepository {
       throw Exception('User not authenticated');
     }
 
-    final amountStr = (amountCents / 100).toStringAsFixed(2);
+    final amountStr = (amountCents / 100).humanizedCurrency('PHP');
     await _client.from('messages').insert({
       'room_id': roomId,
       'sender_id': currentUserId,
-      'content': 'Sent an offer for ₱$amountStr',
+      'content': 'Sent an offer for $amountStr',
       'offer_amount_cents': amountCents,
     });
   }

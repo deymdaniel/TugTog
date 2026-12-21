@@ -6,8 +6,12 @@ import 'package:tugtog/features/profile/presentation/screens/edit_profile_screen
 import 'package:tugtog/core/services/revenuecat_service.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/forgot_password_sheet.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
+import 'package:tugtog/shared/widgets/version_indicator.dart';
+import 'package:tugtog/shared/widgets/bottom_padding.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -60,12 +64,8 @@ class SettingsScreen extends StatelessWidget {
     VoidCallback? onAction,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      backgroundColor: isDark ? AppColors.darkSurface : AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -152,7 +152,9 @@ class SettingsScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(16.0).copyWith(
+              bottom: BottomPadding.of(context),
+            ),
             children: [
               _buildSettingsSection(
                 context: context,
@@ -210,6 +212,7 @@ class SettingsScreen extends StatelessWidget {
                         await RevenueCatUI.presentCustomerCenter();
                       } else {
                         if (context.mounted) {
+                          HapticsHelper.warning();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
@@ -321,7 +324,9 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 48),
+              const SizedBox(height: 16),
+              const Center(child: VersionIndicator()),
+              const SizedBox(height: 32),
             ],
           ),
         ),

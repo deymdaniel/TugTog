@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
+import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/features/chat/data/chat_repository.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 
@@ -51,6 +53,7 @@ class OfferDialogSheetState extends State<OfferDialogSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Form(
           key: _formKey,
           child: Column(
@@ -89,9 +92,10 @@ class OfferDialogSheetState extends State<OfferDialogSheet> {
                     ),
                   ),
                   Text(
-                    '₱${(widget.listingPriceCents / 100).toStringAsFixed(2)}',
+                    (widget.listingPriceCents / 100).humanizedCurrency('PHP'),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isDark ? Colors.white : Colors.black87,
                       fontSize: 14,
                     ),
@@ -110,9 +114,10 @@ class OfferDialogSheetState extends State<OfferDialogSheet> {
                     ),
                   ),
                   Text(
-                    '₱${(minOfferCents / 100).toStringAsFixed(2)}',
+                    (minOfferCents / 100).humanizedCurrency('PHP'),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: isDark ? AppColors.darkPrimary : AppColors.primary,
                       fontSize: 14,
                     ),
@@ -122,6 +127,7 @@ class OfferDialogSheetState extends State<OfferDialogSheet> {
               const SizedBox(height: 20),
               TextFormField(
                 controller: _controller,
+                autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -169,7 +175,7 @@ class OfferDialogSheetState extends State<OfferDialogSheet> {
                   }
                   final cents = (amount * 100).round();
                   if (cents < minOfferCents) {
-                    return 'Offer must be at least ₱${(minOfferCents / 100).toStringAsFixed(2)}';
+                    return 'Offer must be at least ${(minOfferCents / 100).humanizedCurrency('PHP')}';
                   }
                   return null;
                 },
@@ -198,6 +204,7 @@ class OfferDialogSheetState extends State<OfferDialogSheet> {
                         );
                       }
                     } catch (e) {
+                      HapticsHelper.error();
                       messenger.showSnackBar(
                         SnackBar(content: Text('Failed to send offer: $e')),
                       );

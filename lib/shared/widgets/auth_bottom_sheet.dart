@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/forgot_password_sheet.dart';
 
@@ -20,6 +21,7 @@ class AuthBottomSheet extends StatefulWidget {
     VoidCallback? onSuccess,
     bool isSignUp = false,
   }) {
+    FocusManager.instance.primaryFocus?.unfocus();
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -97,6 +99,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
 
         if (response.session == null) {
           if (mounted) {
+            HapticsHelper.warning();
             setState(() {
               _showVerification = true;
               _isLoadingAuth = false;
@@ -115,6 +118,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
           if (e.toString().contains('Email not confirmed') ||
               e.toString().contains('email_not_confirmed')) {
             if (mounted) {
+              HapticsHelper.warning();
               setState(() {
                 _showVerification = true;
                 _errorMessage =
@@ -129,6 +133,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
       }
 
       if (mounted) {
+        HapticsHelper.success();
         setState(() => _isLoadingAuth = false);
         Navigator.of(context).pop();
         if (widget.onSuccess != null) {
@@ -137,6 +142,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         setState(() {
           _errorMessage = _mapAuthError(e.toString());
           _isLoadingAuth = false;
@@ -162,6 +168,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
       );
 
       if (mounted) {
+        HapticsHelper.success();
         setState(() => _isLoadingAuth = false);
         Navigator.of(context).pop();
         if (widget.onSuccess != null) {
@@ -170,6 +177,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         setState(() {
           _errorMessage = _mapAuthError(e.toString());
           _isLoadingAuth = false;
@@ -192,6 +200,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
       );
 
       if (mounted) {
+        HapticsHelper.success();
         setState(() => _isLoadingAuth = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -201,6 +210,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
       }
     } catch (e) {
       if (mounted) {
+        HapticsHelper.error();
         setState(() {
           _errorMessage = _mapAuthError(e.toString());
           _isLoadingAuth = false;
@@ -256,6 +266,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
         ),
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
         child: Form(
           key: _formKey,
@@ -323,11 +334,17 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                   const SizedBox(height: 32),
                   TextFormField(
                     controller: _otpController,
+                    autofocus: true,
                     keyboardType: TextInputType.number,
                     style: const TextStyle(fontSize: 14, letterSpacing: 4.0),
                     maxLength: 6,
                     textInputAction: TextInputAction.done,
                     autofillHints: const [AutofillHints.oneTimeCode],
+                    onChanged: (val) {
+                      if (val.trim().length == 6 && !_isLoadingAuth) {
+                        _handleVerifyEmail();
+                      }
+                    },
                     onFieldSubmitted: (_) => _handleVerifyEmail(),
                     decoration: InputDecoration(
                       labelText: '6-DIGIT CODE',

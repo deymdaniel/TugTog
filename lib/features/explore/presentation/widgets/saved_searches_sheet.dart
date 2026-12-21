@@ -65,6 +65,7 @@ class SavedSearchesSheetState extends State<SavedSearchesSheet> {
             sigmaY: DevicePerformance.isLowPerformanceDevice ? 0.0 : 10.0,
           ),
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
