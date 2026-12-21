@@ -179,13 +179,16 @@ jobs:
           sha256sum build/app/outputs/bundle/prodRelease/app-prod-release.aab > android-sha256.txt
 
       - name: Upload Dart debug symbols to Sentry
-        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: |
           set -euo pipefail
+          if [[ -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+            echo "SENTRY_AUTH_TOKEN not configured; skipping."
+            exit 0
+          fi
           curl -sL https://sentry.io/get-cli/ | bash
           sentry-cli debug-files upload build/symbols/android-prod
 
@@ -297,13 +300,16 @@ jobs:
           shasum -a 256 build/ios/ipa/*.ipa > ios-sha256.txt
 
       - name: Upload dSYMs & Dart debug symbols to Sentry
-        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: |
           set -euo pipefail
+          if [[ -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+            echo "SENTRY_AUTH_TOKEN not configured; skipping."
+            exit 0
+          fi
           curl -sL https://sentry.io/get-cli/ | bash
           sentry-cli debug-files upload build/symbols/ios-prod build/ios/archive/Runner.xcarchive/dSYMs
 

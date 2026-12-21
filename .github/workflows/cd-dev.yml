@@ -87,8 +87,20 @@ jobs:
           path: ${{ steps.build_apk.outputs.apk_path }}
           retention-days: 14
 
+      - name: Check Firebase App Distribution config
+        id: check_firebase
+        env:
+          APP_ID: ${{ secrets.FIREBASE_APP_ID_ANDROID_DEV }}
+          CRED: ${{ secrets.FIREBASE_CREDENTIAL_FILE_CONTENT }}
+        run: |
+          if [[ -n "${APP_ID:-}" && -n "${CRED:-}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Distribute via Firebase App Distribution (optional)
-        if: ${{ secrets.FIREBASE_APP_ID_ANDROID_DEV != '' && secrets.FIREBASE_CREDENTIAL_FILE_CONTENT != '' }}
+        if: steps.check_firebase.outputs.enabled == 'true'
         uses: wzieba/Firebase-Distribution-Github-Action@v1
         with:
           appId: ${{ secrets.FIREBASE_APP_ID_ANDROID_DEV }}

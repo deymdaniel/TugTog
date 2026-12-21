@@ -109,13 +109,16 @@ jobs:
             --split-debug-info=build/symbols/android-staging
 
       - name: Upload Dart debug symbols to Sentry (optional)
-        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: |
           set -euo pipefail
+          if [[ -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+            echo "SENTRY_AUTH_TOKEN not configured; skipping."
+            exit 0
+          fi
           curl -sL https://sentry.io/get-cli/ | bash
           sentry-cli debug-files upload build/symbols/android-staging
 
@@ -129,15 +132,21 @@ jobs:
           retention-days: 14
 
       - name: Prepare Play Store service account & deploy to Internal Testing
-        if: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        id: prepare_play
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
+          if [[ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]]; then
+            echo "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON not configured; skipping Play Store deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "${RUNNER_TEMP}/play-service-account.json"
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Publish to Google Play Internal Testing
-        if: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        if: steps.prepare_play.outputs.enabled == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: ${{ runner.temp }}/play-service-account.json
@@ -211,13 +220,16 @@ jobs:
             --export-options-plist=ios/ExportOptions-staging.plist
 
       - name: Upload dSYMs & Dart debug symbols to Sentry (optional)
-        if: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: |
           set -euo pipefail
+          if [[ -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+            echo "SENTRY_AUTH_TOKEN not configured; skipping."
+            exit 0
+          fi
           curl -sL https://sentry.io/get-cli/ | bash
           sentry-cli debug-files upload build/symbols/ios-staging build/ios/archive/Runner.xcarchive/dSYMs
 
@@ -231,13 +243,16 @@ jobs:
           retention-days: 14
 
       - name: Upload to TestFlight Internal
-        if: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 != '' }}
         env:
           APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           set -euo pipefail
+          if [[ -z "${APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64:-}" ]]; then
+            echo "APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 not configured; skipping."
+            exit 0
+          fi
           mkdir -p "${HOME}/.appstoreconnect/private_keys"
           KEY_PATH="${HOME}/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
           echo -n "$APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64" | base64 --decode > "$KEY_PATH"
