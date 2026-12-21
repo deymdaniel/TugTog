@@ -1,7 +1,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 
 class PhaseTerminal extends StatelessWidget {
@@ -21,11 +23,7 @@ class PhaseTerminal extends StatelessWidget {
       case 'completed':
         return Column(
           children: [
-            const Icon(
-              LucideIcons.checkCircle2,
-              size: 48,
-              color: Color(0xFF10B981),
-            ),
+            const _CompletedCheckIcon(),
             const SizedBox(height: 24),
             const Text(
               'Transaction Completed',
@@ -121,5 +119,70 @@ class PhaseTerminal extends StatelessWidget {
       default:
         return const SizedBox.shrink();
     }
+  }
+}
+
+class _CompletedCheckIcon extends StatefulWidget {
+  const _CompletedCheckIcon();
+
+  @override
+  State<_CompletedCheckIcon> createState() => _CompletedCheckIconState();
+}
+
+class _CompletedCheckIconState extends State<_CompletedCheckIcon>
+    with SingleTickerProviderStateMixin {
+  static const SpringDescription _spring = SpringDescription(
+    mass: 1,
+    stiffness: 300,
+    damping: 20,
+  );
+
+  late final AnimationController _controller = AnimationController.unbounded(
+    vsync: this,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.animateTo(
+        1.0,
+        duration: AppMotion.normal,
+        curve: AppMotion.easeColor,
+      );
+    } else {
+      _controller.animateWith(
+        SpringSimulation(_spring, 0.0, 1.0, 0.0, snapToEnd: true),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    const icon = Icon(
+      LucideIcons.checkCircle2,
+      size: 48,
+      color: Color(0xFF10B981),
+    );
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final value = _controller.value;
+        final faded = Opacity(opacity: value.clamp(0.0, 1.0), child: child);
+        if (disableAnimations) return faded;
+        return Transform.scale(scale: 0.90 + (0.10 * value), child: faded);
+      },
+      child: icon,
+    );
   }
 }

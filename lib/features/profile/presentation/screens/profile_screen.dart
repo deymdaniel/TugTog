@@ -1,7 +1,6 @@
 import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_fade/image_fade.dart';
@@ -10,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/core/utils/date_time_extensions.dart';
@@ -1121,7 +1121,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       borderRadius: 100,
       backgroundColor: Colors.transparent,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.fast,
+        curve: AppMotion.easeColor,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: _isFollowing
@@ -1257,17 +1258,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          MediaQuery.disableAnimationsOf(context)
-                              ? _buildVinylAvatar(avatarUrl, username, isDark)
-                              : _buildVinylAvatar(
-                                  avatarUrl,
-                                  username,
-                                  isDark,
-                                ).animate().scale(
-                                  delay: 100.ms,
-                                  duration: 300.ms,
-                                  curve: Curves.easeOutBack,
-                                ),
+                          _buildVinylAvatar(avatarUrl, username, isDark),
                           const SizedBox(width: 16),
                           Expanded(
                             child: Column(
@@ -1913,6 +1904,7 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -1958,9 +1950,11 @@ class _ProfileTabBarState extends State<ProfileTabBar> {
                   bottom: 0,
                   width: itemWidth,
                   child: AnimatedScale(
-                    scale: _isPressed ? 0.90 : 1.0,
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutBack,
+                    scale: (disableAnimations || !_isPressed) ? 1.0 : 0.90,
+                    duration: disableAnimations
+                        ? Duration.zero
+                        : AppMotion.press,
+                    curve: AppMotion.easeOut,
                     child: Container(
                       decoration: BoxDecoration(
                         color: activeColor,

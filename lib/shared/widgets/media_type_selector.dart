@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 
 class MediaTypeSelector extends StatefulWidget {
   final String selectedType;
@@ -64,32 +65,40 @@ class _MediaTypeSelectorState extends State<MediaTypeSelector> {
             onHorizontalDragCancel: () => setState(() => _isPressed = false),
             child: Stack(
               children: [
-                AnimatedPositioned(
-                  duration: disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  left: selectedIndex * itemWidth,
-                  top: 0,
-                  bottom: 0,
-                  width: itemWidth,
-                  child: AnimatedScale(
-                    scale: (disableAnimations || !_isPressed) ? 1.0 : 0.90,
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    curve: Curves.easeOutBack,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: activeColor,
-                        borderRadius: BorderRadius.circular(100),
-                        boxShadow: [
-                          BoxShadow(
-                            color: activeColor.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: 1 / types.length,
+                      heightFactor: 1.0,
+                      child: AnimatedSlide(
+                        offset: Offset(selectedIndex.toDouble(), 0),
+                        duration: disableAnimations
+                            ? Duration.zero
+                            : AppMotion.normal,
+                        curve: AppMotion.easeInOut,
+                        child: AnimatedScale(
+                          scale: (disableAnimations || !_isPressed)
+                              ? 1.0
+                              : 0.90,
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : AppMotion.press,
+                          curve: AppMotion.easeOut,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: activeColor,
+                              borderRadius: BorderRadius.circular(100),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: activeColor.withValues(alpha: 0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

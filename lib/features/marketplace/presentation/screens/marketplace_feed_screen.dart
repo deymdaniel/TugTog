@@ -5,7 +5,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:shimmer/shimmer.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -21,7 +20,6 @@ import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/notification_bell.dart';
 import 'package:tugtog/shared/widgets/edgy.dart';
 import 'package:tugtog/shared/widgets/bottom_padding.dart';
-import 'package:tugtog/core/utils/device_performance.dart';
 import 'package:tugtog/features/marketplace/data/feed_cache_service.dart';
 import 'package:tugtog/features/marketplace/presentation/screens/favorites_screen.dart';
 
@@ -455,7 +453,6 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
     final isDark = theme.brightness == Brightness.dark;
     final isIOS = !kIsWeb && Platform.isIOS;
     final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     // Only display full-page skeletons on fresh load with empty lists
     final showInitialShimmer =
@@ -698,27 +695,13 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                               ),
                             );
 
-                            if (DevicePerformance.isLowPerformanceDevice ||
-                                disableAnimations) {
-                              return Container(
-                                width: 170,
-                                margin: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                ),
-                                child: card,
-                              );
-                            }
-
                             return Container(
-                                  width: 170,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
-                                  child: card,
-                                )
-                                .animate()
-                                .fadeIn(duration: 200.ms)
-                                .slideY(begin: 0.05);
+                              width: 170,
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              child: card,
+                            );
                           },
                         ),
                         ),
@@ -807,17 +790,7 @@ class _MarketplaceFeedScreenState extends State<MarketplaceFeedScreen>
                         ),
                       );
 
-                      // Disable entrance animations for low performance devices, Reduce Motion, or items beyond the first screen to save resources
-                      if (DevicePerformance.isLowPerformanceDevice ||
-                          disableAnimations ||
-                          index >= 10) {
-                        return card;
-                      }
-
-                      return card
-                          .animate()
-                          .fadeIn(duration: 200.ms)
-                          .slideY(begin: 0.05);
+                      return card;
                     }, childCount: _listings.length),
                   ),
                 ),

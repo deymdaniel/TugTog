@@ -2,7 +2,6 @@ import 'dart:async';
 // ignore: deprecated_member_use
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
@@ -200,7 +199,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final user = SupabaseService.instance.client.auth.currentUser;
     final gridColumns = _gridCrossAxisCount(MediaQuery.sizeOf(context).width);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Widget bodyWidget;
     if (user == null) {
@@ -293,8 +291,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               },
               onFavoriteTap: () => _toggleFavorite(listingId),
             );
-            if (disableAnimations) return card;
-            return card.animate().fadeIn(duration: 200.ms).slideY(begin: 0.1);
+            return card;
           },
         ),
       );

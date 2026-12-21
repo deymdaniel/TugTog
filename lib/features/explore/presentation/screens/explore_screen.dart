@@ -17,6 +17,7 @@ import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
@@ -28,6 +29,7 @@ import 'package:tugtog/features/explore/presentation/widgets/saved_searches_shee
 import 'package:tugtog/shared/widgets/media_type_selector.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
 import 'package:tugtog/shared/widgets/notification_bell.dart';
 import 'package:tugtog/core/utils/device_performance.dart';
@@ -2147,11 +2149,9 @@ class ExploreScreenState extends State<ExploreScreen>
 
   void _showSavedSearchesBottomSheet() {
     FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      barrierColor: Colors.black.withValues(alpha: 0.4),
+      useSheetContainer: false,
       builder: (context) => SavedSearchesSheet(
         getSavedSearches: () => _savedSearches,
         parentGenres: _parentGenres,
@@ -2164,11 +2164,9 @@ class ExploreScreenState extends State<ExploreScreen>
   void _showFilterBottomSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      barrierColor: Colors.black.withValues(alpha: 0.4),
+      useSheetContainer: false,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -2348,9 +2346,8 @@ class ExploreScreenState extends State<ExploreScreen>
                                       _fetchListings();
                                     },
                                     child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 150,
-                                      ),
+                                      duration: AppMotion.fast,
+                                      curve: AppMotion.easeColor,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 14,
                                         vertical: 8,

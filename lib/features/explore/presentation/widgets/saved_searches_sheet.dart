@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/device_performance.dart';
 import 'package:tugtog/features/explore/domain/saved_search.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
@@ -268,12 +269,8 @@ class SavedSearchesSheetState extends State<SavedSearchesSheet> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    AnimatedCrossFade(
-                      duration: const Duration(milliseconds: 200),
-                      crossFadeState: _activeTab == 0
-                          ? CrossFadeState.showFirst
-                          : CrossFadeState.showSecond,
-                      firstChild: Wrap(
+                    if (_activeTab == 0)
+                      Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: widget.parentGenres.map((genre) {
@@ -292,7 +289,8 @@ class SavedSearchesSheetState extends State<SavedSearchesSheet> {
                                     if (mounted) setState(() {});
                                   },
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
+                              duration: AppMotion.fast,
+                              curve: AppMotion.easeColor,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 8,
@@ -342,8 +340,9 @@ class SavedSearchesSheetState extends State<SavedSearchesSheet> {
                             ),
                           );
                         }).toList(),
-                      ),
-                      secondChild: Padding(
+                      )
+                    else
+                      Padding(
                         padding: const EdgeInsets.only(top: 24.0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -438,7 +437,6 @@ class SavedSearchesSheetState extends State<SavedSearchesSheet> {
                           ],
                         ),
                       ),
-                    ),
                   ] else ...[
                     Container(
                       width: double.infinity,
@@ -521,13 +519,11 @@ class SavedSearchSheetTabBar extends StatelessWidget {
           final itemWidth = constraints.maxWidth / tabs.length;
           return Stack(
             children: [
-              AnimatedPositioned(
+              Positioned(
                 left: selectedIndex * itemWidth,
                 top: 0,
                 bottom: 0,
                 width: itemWidth,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
                 child: Container(
                   decoration: BoxDecoration(
                     color: activeColor,

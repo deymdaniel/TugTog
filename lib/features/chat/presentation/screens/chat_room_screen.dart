@@ -13,6 +13,7 @@ import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/features/chat/data/chat_repository.dart';
 import 'package:tugtog/features/chat/presentation/widgets/offer_dialog_sheet.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/features/chat/presentation/widgets/chat_offer_bubble.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
@@ -662,10 +663,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   void _showOfferDialog(BuildContext context, int listingPriceCents) {
     FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet<void>(
+    showSpringBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSheetContainer: false,
       builder: (sheetContext) => OfferDialogSheet(
         listingPriceCents: listingPriceCents,
         roomId: widget.room.id,

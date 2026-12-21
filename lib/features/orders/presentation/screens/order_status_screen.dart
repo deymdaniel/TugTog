@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/shared/widgets/empty_state_view.dart';
 import 'package:tugtog/shared/widgets/bottom_padding.dart';
 import 'package:tugtog/features/orders/presentation/widgets/order_summary_panel.dart';
@@ -96,6 +97,7 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -156,7 +158,40 @@ class _OrderStatusScreenState extends State<OrderStatusScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           // Core status content
-                          _buildStatusContent(status, order, isDark, context),
+                          AnimatedSwitcher(
+                            duration: disableAnimations
+                                ? AppMotion.fast
+                                : AppMotion.normal,
+                            switchInCurve: disableAnimations
+                                ? AppMotion.easeColor
+                                : AppMotion.easeOut,
+                            switchOutCurve: disableAnimations
+                                ? AppMotion.easeColor
+                                : AppMotion.easeOut,
+                            transitionBuilder: (child, animation) {
+                              final fade = FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              );
+                              if (disableAnimations) return fade;
+                              return ScaleTransition(
+                                scale: Tween<double>(
+                                  begin: 0.97,
+                                  end: 1.0,
+                                ).animate(animation),
+                                child: fade,
+                              );
+                            },
+                            child: KeyedSubtree(
+                              key: ValueKey<String>(status),
+                              child: _buildStatusContent(
+                                status,
+                                order,
+                                isDark,
+                                context,
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: 40),
 
                           // Order Summary Panel (Items + Breakdown)

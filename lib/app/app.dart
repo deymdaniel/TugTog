@@ -120,6 +120,9 @@ class AlwaysScrollbarBehavior extends MaterialScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) {
+    if (axisDirectionToAxis(details.direction) == Axis.horizontal) {
+      return child;
+    }
     return Scrollbar(
       controller: details.controller,
       child: child,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/app/theme/app_theme.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 
 /// Modal bottom sheet displaying unseen release notes after an app update.
 class ChangelogSheet extends StatelessWidget {
@@ -20,10 +21,9 @@ class ChangelogSheet extends StatelessWidget {
     required String version,
     required List<String> changes,
   }) {
-    return showModalBottomSheet<void>(
+    return showSpringBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSheetContainer: false,
       builder: (_) => ChangelogSheet(version: version, changes: changes),
     );
   }

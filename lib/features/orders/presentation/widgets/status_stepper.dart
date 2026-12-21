@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/shared/widgets/edgy.dart';
 
 class StatusStepper extends StatelessWidget {
@@ -118,10 +119,10 @@ class StatusStepper extends StatelessWidget {
                   ),
                 ),
               AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isActive ? 16 : 12,
+                duration: AppMotion.normal,
+                curve: AppMotion.easeOut,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(

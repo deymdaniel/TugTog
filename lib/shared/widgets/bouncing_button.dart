@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 
 class BouncingButton extends StatefulWidget {
   final Widget child;
@@ -64,15 +65,12 @@ class _BouncingButtonState extends State<BouncingButton> {
         behavior: HitTestBehavior.opaque,
         child: AnimatedScale(
           scale: disableAnimations ? 1.0 : (_isPressed ? 0.95 : 1.0),
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 120),
-          curve: Curves.easeOutCubic,
+          duration: disableAnimations ? Duration.zero : AppMotion.press,
+          curve: AppMotion.easeOut,
           child: AnimatedOpacity(
             opacity: isDisabled ? 0.5 : 1.0,
-            duration: disableAnimations
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
+            duration: AppMotion.normal,
+            curve: AppMotion.easeColor,
             child: Container(
               padding: widget.padding,
               decoration: BoxDecoration(

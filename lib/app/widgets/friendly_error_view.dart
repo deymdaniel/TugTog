@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 
 /// Friendly replacement for Flutter's red error screen, installed via
 /// [ErrorWidget.builder]. Release builds show no technical details; debug
@@ -270,7 +271,9 @@ class _Badge extends StatelessWidget {
         ),
       ),
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.normal,
+        switchInCurve: AppMotion.easeOut,
+        switchOutCurve: AppMotion.easeOut,
         child: Icon(
           copied ? Icons.check_rounded : Icons.priority_high_rounded,
           key: ValueKey<bool>(copied),

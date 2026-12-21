@@ -1,12 +1,13 @@
 import 'dart:ui';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 
 class ForgotPasswordSheet extends StatefulWidget {
   final String? initialEmail;
@@ -15,10 +16,9 @@ class ForgotPasswordSheet extends StatefulWidget {
 
   static Future<void> show(BuildContext context, {String? initialEmail}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    return showModalBottomSheet(
+    return showSpringBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSheetContainer: false,
       builder: (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -178,7 +178,13 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
         child: Form(
           key: _formKey,
           child: AutofillGroup(
-            child: Column(
+            child: AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppMotion.normal,
+              curve: AppMotion.easeOut,
+              alignment: Alignment.topCenter,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -212,9 +218,6 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                               ? AppColors.darkPrimary
                               : AppColors.primary,
                         ),
-                      ).animate().scale(
-                        duration: 400.ms,
-                        curve: Curves.easeOutBack,
                       ),
                 ),
                 const SizedBox(height: 24),
@@ -502,7 +505,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                       fontSize: 12,
                     ),
                     textAlign: TextAlign.center,
-                  ).animate().fadeIn(),
+                  ),
                   const SizedBox(height: 12),
                 ],
 
@@ -561,6 +564,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
                   ),
                 ],
               ],
+            ),
             ),
           ),
         ),

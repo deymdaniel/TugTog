@@ -109,7 +109,7 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
 
   void _startFeatureTimer() {
     _featureTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (!mounted) return;
+      if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
       setState(() {
         _currentFeatureIndex = (_currentFeatureIndex + 1) % _features.length;
       });

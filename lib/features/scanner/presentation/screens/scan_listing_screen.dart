@@ -15,6 +15,7 @@ import 'package:tugtog/core/services/metadata_engine_service.dart';
 import 'package:tugtog/features/scanner/data/scan_drafts_service.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/core/utils/date_time_extensions.dart';
 import 'package:tugtog/shared/widgets/app_snackbar.dart';
@@ -508,8 +509,10 @@ class _ScanListingScreenState extends State<ScanListingScreen>
         _sheetController.size < _sheetMaxSize) {
       _sheetController.animateTo(
         _sheetMaxSize,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 380),
+        curve: AppMotion.easeDrawer,
       );
     }
   }
@@ -519,8 +522,10 @@ class _ScanListingScreenState extends State<ScanListingScreen>
     if (_sheetController.isAttached) {
       _sheetController.animateTo(
         _sheetMinSize,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 380),
+        curve: AppMotion.easeDrawer,
       );
     }
     if (_listScrollController != null && _listScrollController!.hasClients) {
@@ -1655,10 +1660,9 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                             _stopScanner();
                             FocusManager.instance.primaryFocus?.unfocus();
                             final result =
-                                await showModalBottomSheet<ScanDefaults>(
+                                await showSpringBottomSheet<ScanDefaults>(
                                   context: context,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
+                                  useSheetContainer: false,
                                   builder: (context) =>
                                       ScanDefaultsConfigurator(
                                         initialDefaults: _scanDefaults,
@@ -1715,6 +1719,7 @@ class _ScanListingScreenState extends State<ScanListingScreen>
               maxChildSize: _sheetMaxSize,
               snap: true,
               snapSizes: const [_sheetMinSize, _sheetMidSize, _sheetMaxSize],
+              snapAnimationDuration: const Duration(milliseconds: 350),
               builder: (context, scrollController) {
                 _listScrollController = scrollController;
                 final sheetContainer = Container(
@@ -1749,7 +1754,9 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                       controller: scrollController,
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      physics: const ClampingScrollPhysics(),
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
                       slivers: [
                         SliverToBoxAdapter(
                           child: Padding(
@@ -1761,10 +1768,13 @@ class _ScanListingScreenState extends State<ScanListingScreen>
                                       _sheetMaxSize - 0.05) {
                                     _sheetController.animateTo(
                                       _sheetMaxSize,
-                                      duration: const Duration(
-                                        milliseconds: 300,
-                                      ),
-                                      curve: Curves.easeOutCubic,
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 380),
+                                      curve: AppMotion.easeDrawer,
                                     );
                                   } else {
                                     _collapseSheet();
@@ -2788,10 +2798,9 @@ class _ScanListingScreenState extends State<ScanListingScreen>
 
   Future<void> _showDraftsSheet() {
     FocusManager.instance.primaryFocus?.unfocus();
-    return showModalBottomSheet<dynamic>(
+    return showSpringBottomSheet<dynamic>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSheetContainer: false,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {

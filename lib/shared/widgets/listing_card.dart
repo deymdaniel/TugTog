@@ -6,8 +6,65 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:tugtog/core/extensions/string_extensions.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/shared/widgets/interactive_card.dart';
+
+class _FavoriteHeartIcon extends StatefulWidget {
+  const _FavoriteHeartIcon({required this.isFavorited});
+
+  final bool isFavorited;
+
+  @override
+  State<_FavoriteHeartIcon> createState() => _FavoriteHeartIconState();
+}
+
+class _FavoriteHeartIconState extends State<_FavoriteHeartIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotion.fast,
+      value: 1.0,
+    );
+    _scale = Tween<double>(begin: 0.85, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: AppMotion.easeOut),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _FavoriteHeartIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isFavorited &&
+        widget.isFavorited &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: Icon(
+        widget.isFavorited ? Icons.favorite : Icons.favorite_border,
+        color: widget.isFavorited ? Colors.redAccent : Colors.white,
+        size: 14,
+      ),
+    );
+  }
+}
 
 class ListingCard extends StatelessWidget {
   final Map<String, dynamic> listing;
@@ -234,14 +291,8 @@ class ListingCard extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
-                                        isFavorited
-                                            ? Icons.favorite
-                                            : Icons.favorite_border,
-                                        color: isFavorited
-                                            ? Colors.redAccent
-                                            : Colors.white,
-                                        size: 14,
+                                      _FavoriteHeartIcon(
+                                        isFavorited: isFavorited,
                                       ),
                                       if (favoriteCount > 0) ...[
                                         const SizedBox(width: 4),

@@ -1,14 +1,15 @@
 import 'dart:ui';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/shared/widgets/forgot_password_sheet.dart';
+import 'package:tugtog/shared/widgets/spring_bottom_sheet.dart';
 
 class AuthBottomSheet extends StatefulWidget {
   final VoidCallback? onSuccess;
@@ -22,10 +23,9 @@ class AuthBottomSheet extends StatefulWidget {
     bool isSignUp = false,
   }) {
     FocusManager.instance.primaryFocus?.unfocus();
-    return showModalBottomSheet(
+    return showSpringBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      useSheetContainer: false,
       builder: (context) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -271,7 +271,13 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
         child: Form(
           key: _formKey,
           child: AutofillGroup(
-            child: Column(
+            child: AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppMotion.normal,
+              curve: AppMotion.easeOut,
+              alignment: Alignment.topCenter,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -307,9 +313,6 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                                 ? AppColors.darkPrimary
                                 : AppColors.primary,
                           ),
-                        ).animate().scale(
-                          duration: 400.ms,
-                          curve: Curves.easeOutBack,
                         ),
                   ),
                   const SizedBox(height: 24),
@@ -402,7 +405,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                         fontSize: 12,
                       ),
                       textAlign: TextAlign.center,
-                    ).animate().fadeIn(),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   BouncingButton(
@@ -473,9 +476,6 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                                 ? AppColors.darkPrimary
                                 : AppColors.primary,
                           ),
-                        ).animate().scale(
-                          duration: 400.ms,
-                          curve: Curves.easeOutBack,
                         ),
                   ),
                   const SizedBox(height: 24),
@@ -800,7 +800,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                         fontSize: 12,
                       ),
                       textAlign: TextAlign.center,
-                    ).animate().fadeIn(),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   BouncingButton(
@@ -854,6 +854,7 @@ class _AuthBottomSheetState extends State<AuthBottomSheet> {
                   ],
                 ],
               ],
+            ),
             ),
           ),
         ),

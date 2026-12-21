@@ -516,6 +516,7 @@ class _NotificationSlidableItemState extends State<_NotificationSlidableItem>
   }
 
   Future<void> _maybeRunPreview() async {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
     final box = Hive.isBoxOpen('ui_hints')
         ? Hive.box<bool>('ui_hints')
         : await Hive.openBox<bool>('ui_hints');

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 
 class InteractiveCard extends StatefulWidget {
   final Widget child;
@@ -51,7 +52,7 @@ class _InteractiveCardState extends State<InteractiveCard> {
         duration: disableAnimations
             ? Duration.zero
             : const Duration(milliseconds: 100),
-        curve: Curves.easeOutCubic,
+        curve: AppMotion.easeOut,
         child: widget.child,
       ),
     );

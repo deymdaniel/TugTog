@@ -1,7 +1,10 @@
 // ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart' show CupertinoSheetTransition;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 
 /// Shows a modal sheet anchored to the bottom edge of the screen.
 ///
@@ -45,26 +48,17 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
   /// Whether to wrap the content in [SheetContainer].
   final bool useSheetContainer;
 
-  // SwiftUI's .smooth spring written out as plain numbers: critically
-  // damped, stiffness 4pi^2 / duration^2, at 300ms in and 200ms out.
-  static const SpringDescription _enterSpring = SpringDescription(
-    mass: 1,
-    stiffness: 438.6,
-    damping: 41.9,
-  );
-  static const SpringDescription _exitSpring = SpringDescription(
-    mass: 1,
-    stiffness: 987.0,
-    damping: 62.8,
-  );
+  // SwiftUI's .smooth spring from AppMotion: critically damped, at 300ms in and 200ms out.
+  static const SpringDescription _enterSpring = AppMotion.sheetEnterSpring;
+  static const SpringDescription _exitSpring = AppMotion.sheetExitSpring;
 
-  // Resistance applied when dragging past fully open.
-  static const double _overdragResistance = 100;
+  // Resistance applied when dragging past fully open (iOS-style rubber-band).
+  static const double _overdragResistance = 14;
 
   // Thresholds past which a released drag closes the sheet: fling speed in
   // sheet heights per second, or resting position as a fraction of height.
-  static const double _closeVelocity = 0.9;
-  static const double _closePosition = 0.5;
+  static const double _closeVelocity = 0.65;
+  static const double _closePosition = 0.35;
 
   // Release velocity in sheet heights per second (positive is downward),
   // carried from the drag into the close simulation.
@@ -82,10 +76,31 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
   String? get barrierLabel => null;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration => AppMotion.sheetEnter;
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
+  Duration get reverseTransitionDuration => AppMotion.sheetExit;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      (
+        BuildContext context,
+        Animation<double> animation,
+        Animation<double> secondaryAnimation,
+        bool allowSnapshotting,
+        Widget? child,
+      ) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          return child;
+        }
+        return CupertinoSheetTransition.delegateTransition(
+          context,
+          animation,
+          secondaryAnimation,
+          allowSnapshotting,
+          child,
+        );
+      };
 
   // The scrim fades with the clamped animation so that dragging past fully
   // open does not push the barrier curve out of range. The slide reads the
@@ -126,6 +141,11 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
     _popped = true;
 
     return super.didPop(result);
+  }
+
+  void _startDrag() {
+    if (_popped) return;
+    controller?.stop();
   }
 
   void _dragBy(double relativeDelta) {
@@ -187,6 +207,50 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final Widget sheetChild = Builder(
+      builder: (context) {
+        // Drag deltas are normalized by the sheet's own height, so the
+        // gesture and the route animation share one coordinate space.
+        double height() => context.size?.height ?? 1;
+
+        final Widget content = useSheetContainer
+            ? SheetContainer(child: builder(context))
+            : Material(
+                type: MaterialType.transparency,
+                child: builder(context),
+              );
+
+        return GestureDetector(
+          excludeFromSemantics: true,
+          onVerticalDragDown: (_) => _startDrag(),
+          onVerticalDragUpdate: (details) {
+            _dragBy(details.primaryDelta! / height());
+          },
+          onVerticalDragEnd: (details) {
+            _endDrag(details.velocity.pixelsPerSecond.dy / height());
+          },
+          onVerticalDragCancel: () {
+            _endDrag(0);
+          },
+          child: SizedBox(
+            width: double.infinity,
+            child: content,
+          ),
+        );
+      },
+    );
+
+    if (disableAnimations) {
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: FadeTransition(
+          opacity: _ClampedAnimation(controller!),
+          child: sheetChild,
+        ),
+      );
+    }
+
     return Align(
       alignment: Alignment.bottomCenter,
       child: AnimatedBuilder(
@@ -197,37 +261,7 @@ class SpringSheetRoute<T> extends PopupRoute<T> {
             child: child,
           );
         },
-        child: Builder(
-          builder: (context) {
-            // Drag deltas are normalized by the sheet's own height, so the
-            // gesture and the route animation share one coordinate space.
-            double height() => context.size?.height ?? 1;
-
-            final Widget content = useSheetContainer
-                ? SheetContainer(child: builder(context))
-                : Material(
-                    type: MaterialType.transparency,
-                    child: builder(context),
-                  );
-
-            return GestureDetector(
-              excludeFromSemantics: true,
-              onVerticalDragUpdate: (details) {
-                _dragBy(details.primaryDelta! / height());
-              },
-              onVerticalDragEnd: (details) {
-                _endDrag(details.velocity.pixelsPerSecond.dy / height());
-              },
-              onVerticalDragCancel: () {
-                _endDrag(0);
-              },
-              child: SizedBox(
-                width: double.infinity,
-                child: content,
-              ),
-            );
-          },
-        ),
+        child: sheetChild,
       ),
     );
   }

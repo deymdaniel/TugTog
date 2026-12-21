@@ -185,9 +185,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
         builder: (context, constraints) {
           return Stack(
             children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
+              Positioned(
                 top: 0,
                 bottom: 0,
                 left: _currentTab == 0 ? 0 : constraints.maxWidth / 2,

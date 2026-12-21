@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/services/supabase_service.dart';
 import 'package:tugtog/shared/widgets/auth_bottom_sheet.dart';
 import 'package:tugtog/features/marketplace/presentation/screens/marketplace_feed_screen.dart';
@@ -250,34 +251,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                       setState(() => _pressedIndex = null),
                                   child: Stack(
                                     children: [
-                                      // Sliding highlight background indicator
-                                      AnimatedPositioned(
-                                        duration: disableAnimations
-                                            ? Duration.zero
-                                            : const Duration(milliseconds: 300),
-                                        curve: Curves.easeOutCubic,
+                                      // Highlight background indicator
+                                      Positioned(
                                         left: _currentIndex * itemWidth,
                                         top: 0,
                                         bottom: 0,
                                         width: itemWidth,
-                                        child: AnimatedScale(
-                                          scale: disableAnimations
-                                              ? 1.0
-                                              : (_pressedIndex != null
-                                                    ? 0.90
-                                                    : 1.0),
-                                          duration: disableAnimations
-                                              ? Duration.zero
-                                              : const Duration(
-                                                  milliseconds: 200,
-                                                ),
-                                          curve: Curves.easeOutBack,
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: activeBgColor,
-                                              borderRadius:
-                                                  BorderRadius.circular(34),
-                                            ),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: activeBgColor,
+                                            borderRadius:
+                                                BorderRadius.circular(34),
                                           ),
                                         ),
                                       ),
@@ -291,16 +275,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                             LucideIcons.home,
                                             'Home',
                                             isDark,
-                                            disableAnimations:
-                                                disableAnimations,
                                           ),
                                           _buildNavItem(
                                             1,
                                             LucideIcons.compass,
                                             'Explore',
                                             isDark,
-                                            disableAnimations:
-                                                disableAnimations,
                                           ),
                                           _buildNavItem(
                                             2,
@@ -308,16 +288,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                             'Inbox',
                                             isDark,
                                             hasBadge: _hasUnreadMessages,
-                                            disableAnimations:
-                                                disableAnimations,
                                           ),
                                           _buildNavItem(
                                             3,
                                             LucideIcons.user,
                                             'Profile',
                                             isDark,
-                                            disableAnimations:
-                                                disableAnimations,
                                           ),
                                         ],
                                       ),
@@ -388,16 +364,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                           child: AnimatedScale(
                             scale: disableAnimations
                                 ? 1.0
-                                : (_isAddButtonPressed ? 0.88 : 1.0),
+                                : (_isAddButtonPressed ? 0.95 : 1.0),
                             duration: disableAnimations
                                 ? Duration.zero
-                                : const Duration(milliseconds: 200),
-                            curve: Curves.easeOutBack,
-                            child: AnimatedContainer(
-                              duration: disableAnimations
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
+                                : AppMotion.press,
+                            curve: AppMotion.easeOut,
+                            child: Container(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 boxShadow: [
@@ -406,16 +378,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                         (isDark
                                                 ? AppColors.darkPrimary
                                                 : AppColors.primary)
-                                            .withValues(
-                                              alpha: _isAddButtonPressed
-                                                  ? 0.1
-                                                  : 0.3,
-                                            ),
-                                    blurRadius: _isAddButtonPressed ? 8 : 16,
-                                    spreadRadius: _isAddButtonPressed ? 0 : 2,
-                                    offset: _isAddButtonPressed
-                                        ? const Offset(0, 4)
-                                        : const Offset(0, 8),
+                                            .withValues(alpha: 0.25),
+                                    blurRadius: 12,
+                                    spreadRadius: 0,
+                                    offset: const Offset(0, 6),
                                   ),
                                 ],
                               ),
@@ -423,8 +389,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                                 borderRadius: BorderRadius.circular(36),
                                 child: BackdropFilter(
                                   filter: ImageFilter.blur(
-                                    sigmaX: useOpaqueSurface ? 0.0 : 30.0,
-                                    sigmaY: useOpaqueSurface ? 0.0 : 30.0,
+                                    sigmaX: useOpaqueSurface ? 0.0 : 12.0,
+                                    sigmaY: useOpaqueSurface ? 0.0 : 12.0,
                                   ),
                                   child: Container(
                                     height: 72,
@@ -491,7 +457,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     String label,
     bool isDark, {
     bool hasBadge = false,
-    bool disableAnimations = false,
   }) {
     final isSelected = _currentIndex == index;
     final activeColor = isDark ? AppColors.darkPrimary : AppColors.primary;
@@ -505,69 +470,44 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         selected: isSelected,
         label: label,
         excludeSemantics: true,
-        child: AnimatedScale(
-          scale: disableAnimations
-              ? 1.0
-              : (_pressedIndex == index ? 0.90 : 1.0),
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          curve: Curves.easeOutBack,
-          child: Container(
-            decoration: const BoxDecoration(color: Colors.transparent),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    begin: isSelected ? 1.0 : 0.0,
-                    end: isSelected ? 1.0 : 0.0,
-                  ),
-                  duration: disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, value, child) {
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          icon,
-                          color: Color.lerp(inactiveColor, activeColor, value),
-                          size: 22.0 + (value * 2.0),
-                        ),
-                        if (hasBadge)
-                          Positioned(
-                            top: -2,
-                            right: -4,
-                            child: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: const BoxDecoration(
-                                color: Colors.redAccent,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+        child: Container(
+          decoration: const BoxDecoration(color: Colors.transparent),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    icon,
                     color: isSelected ? activeColor : inactiveColor,
+                    size: 22.0,
                   ),
-                  child: Text(label),
+                  if (hasBadge)
+                    Positioned(
+                      top: -2,
+                      right: -4,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(
+                          color: Colors.redAccent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? activeColor : inactiveColor,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

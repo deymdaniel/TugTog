@@ -9,6 +9,7 @@ import 'package:tugtog/shared/widgets/bouncing_button.dart';
 import 'package:tugtog/core/navigation/app_routes.dart';
 import 'package:tugtog/features/chat/data/chat_repository.dart';
 import 'package:tugtog/core/theme/app_colors.dart';
+import 'package:tugtog/core/theme/app_motion.dart';
 import 'package:tugtog/core/utils/haptics_helper.dart';
 import 'package:tugtog/core/utils/num_extensions.dart';
 import 'package:tugtog/core/utils/date_time_extensions.dart';
@@ -148,6 +149,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final offerAmount = widget.message.offerAmountCents ?? 0;
     final formattedPrice = (offerAmount / 100).humanizedCurrency('PHP');
 
@@ -171,35 +173,47 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header Row
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.tag,
-                  size: 16,
-                  color: isDark ? AppColors.darkPrimary : AppColors.primary,
-                ),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text(
-                    'SPECIAL OFFER',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 11,
-                      letterSpacing: 0.5,
+        child: AnimatedSize(
+          duration: disableAnimations ? Duration.zero : AppMotion.normal,
+          curve: AppMotion.easeOut,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header Row
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.tag,
+                    size: 16,
+                    color: isDark ? AppColors.darkPrimary : AppColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'SPECIAL OFFER',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 11,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                _buildStatusBadge(status, isDark),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    switchInCurve: AppMotion.easeOut,
+                    switchOutCurve: AppMotion.easeOut,
+                    child: KeyedSubtree(
+                      key: ValueKey<String>(status),
+                      child: _buildStatusBadge(status, isDark),
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 12),
 
             // Inner Content Box (Concentric inner corner radius: 16 - 8 = 8)
@@ -368,6 +382,7 @@ class _ChatOfferBubbleState extends State<ChatOfferBubble> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
